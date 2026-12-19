@@ -1,102 +1,145 @@
-# Research and plan: a local, self-hosted SpaceTraders
+# Research and plan: our own SpaceTraders server, and one command to run everything
 
-Written 2026-12-19. Goal: play and automate SpaceTraders against our own server, started with one
-`docker compose up`, without the official API (rate limits, resets, `AccountToken`).
+Written 2026-12-19, second pass the same day (supersedes the first draft). Goal: play and automate SpaceTraders against
+a server we own, in Kotlin, started with one command, with no dependency on the official API.
 
-## What exists
+## 1. Findings
 
-- The official game is hosted only: `https://api.spacetraders.io/v2`, OpenAPI spec published (`SpaceTraders.json`,
-  currently v2.3.0). No official server or emulator. The server is closed source.
-- Community server found: [FxIII/forktraders](https://github.com/FxIII/forktraders), "Unofficial SpaceTraders v2.3.0
-  compatible server (FastAPI + SurrealDB) and lo-fi CRT TUI client", 64 operations implemented, Docker option for
-  SurrealDB or embedded, universe generation and account tokens included. README mostly Italian. Check licence,
-  activity and which of the ~100 operations are missing before depending on it (verify).
-- Other repos found are clients of the real API, not servers: bturney/spacetraders (Elixir), RafeSymonds/
-  space_traders_monolith (Go + React). Useful for ideas, not for the server.
-- Our repo: `SpaceTradersService` (Spring Boot, WebFlux, JPA, a proxy to the official API with a generated client from
-  the local spec v2.0.0) and `SpaceTradersUI` (Compose Multiplatform desktop and wasm, only a splash screen). The
-  roadmap in `roadmap.md` already plans updating to v2.3.0 and a bot scheduler.
+### The contract
+- Official spec checked by download on 2026-12-19: OpenAPI 3.0.1, **version 2.3.0, 55 paths, 59 operations, 74 schemas**.
+  A copy is in `docs/reference/SpaceTraders-2.3.0.json`. Operations by tag: Fleet 37, Systems 9, Contracts 5, Agents 3,
+  Global 2, Factions 2, Data 1. Server `https://api.spacetraders.io/v2`.
+- The spec documents success responses only: no error schema and no numeric error codes. Rate limits, travel and fuel
+  formulas, cooldown seconds, price formulas, reset frequency and universe generation are not in the spec. The docs site
+  pages for game concepts could not be read automatically (they render client side), so these values must be
+  measured against the real API (see section 4) or read by a person from <https://docs.spacetraders.io>.
+- What the spec does state, and the server must honour: flight modes DRIFT, STEALTH, CRUISE, BURN (default CRUISE);
+  one active or offered contract per agent; contract types PROCUREMENT, TRANSPORT, SHUTTLE; supply levels SCARCE to
+  ABUNDANT and activity WEAK, GROWING, STRONG, RESTRICTED; `tradeVolume` limits units per trade; each fuel unit
+  bought restores 100 fuel; a jump consumes one ANTIMATTER bought from the market; refining turns 100 raw units into 10
+  processed; surveys carry a signature and a size (SMALL, MODERATE, LARGE) and extract-with-survey fails if the survey
+  was altered; registration takes `symbol` (3 to 14 characters, uppercased), `faction` (19 symbols), optional `email`,
+  and gives 175,000 credits, a command ship and a probe; pagination `page` from 1, `limit` 1 to 20 (default 10);
+  `GET /` returns `serverResets.next`, `serverResets.frequency` and `resetDate`; tokens are scoped to one reset.
+- Community knowledge, not confirmed here (verify by calibration): travel time of the form
+  `round(distance * modeMultiplier / engineSpeed + 15)` with multipliers roughly CRUISE 25, DRIFT 250, BURN 12.5,
+  STEALTH 30, and fuel roughly distance for CRUISE, 1 for DRIFT, twice the distance for BURN. Treat these as defaults in
+  configuration, never as constants in code.
 
-## Decision to make: where does the game server come from
+### Existing servers
+- [FxIII/forktraders](https://github.com/FxIII/forktraders): Python 3.14, FastAPI, SurrealDB, Socket.IO, TUI client.
+  Read on 2026-12-19: **5 commits, all from 13 to 15 December 2026, 0 stars, 0 forks, no releases, no licence file
+  (so no right to reuse it), no Dockerfile.** It claims v2.3.0 and 64 operations, but the official 2.3.0 file has 59, so
+  it follows a different revision or counts extras. Its design notes are worth reading as a reference: lazy
+  reconciliation of state on read and write (no background workers), cooldown stored as `totalSeconds` plus
+  `expiration`, optimistic concurrency, `reset_id`, `token_version` for revocation, CLI commands `reset-universe`,
+  `create-account`, `issue-account-token`, `revoke-agent-token`.
+- No other server exists. bturney/spacetraders mentions a private simulator whose source is not public. The official
+  docs list a hosted mock server at stoplight.io, which only returns example responses and needs the network.
+- Conclusion: do not depend on forktraders (days old, unlicensed, one author, Python 3.14). Write our own, using its
+  design notes as ideas only, from the public spec and measured behaviour.
 
-| Option | Effort | Pros | Cons |
-|--------|--------|------|------|
-| A. Run forktraders as is | Days | Immediate, unblocks UI and bots, spec-compatible | Python and SurrealDB in our stack, unknown quality and gaps, one maintainer |
-| B. Write our own Kotlin server (Ktor) from the OpenAPI spec | Weeks | Our stack, our tests, full control, can share models with the client | Must design the whole simulation |
-| C. A first, then B only for what forktraders lacks or gets wrong | Days, then incremental | Fast start, no lock-in because the contract is the OpenAPI spec | Two systems for a while |
+## 2. Decision
 
-Recommendation: C. The contract is the official OpenAPI spec, so the server is replaceable by design. Prove the whole
-chain (service, UI, bots) against forktraders in a week, record the gaps, and write the Kotlin server only if the gaps
-or the maintenance risk justify it.
+Build `SpaceTradersServer`, a Kotlin server in this repository, spec first.
 
-## Cutting the tie to the official servers
+- Stack: Ktor 3 server, kotlinx.serialization, Exposed, Flyway, Postgres for deployment and H2 or SQLite file mode for
+  a zero-dependency local run (the standards allow Exposed with Flyway). Models are generated from the spec with the
+  openapi-generator already used for the client (models only, routes by hand, so game logic stays readable).
+- Shared module `spacetraders-api` (KMP) holding the generated models so the service, the server and later the UI use
+  the same types.
+- No real-time loop. As in forktraders' design, state is reconciled lazily: a ship in transit arrives when read after its
+  `arrival`; cooldowns expire by timestamp; markets drift when read. This makes the server restartable, testable with a
+  fake clock, and cheap.
+- A configurable clock speed `ST_TIME_SCALE` (1 = real, 60 = a minute per second) so a local game is playable in an
+  evening. Rate limiting off by default locally, on by config with the official numbers once confirmed.
 
-The official dependencies are few and all in `SpaceTradersService`:
+## 3. Server design
 
-1. Base URL: the generated client takes it from configuration. Make it `SPACETRADERS_BASE_URL`, default
-   `http://spacetraders-server:8000/v2` in compose, official URL only as an opt-in profile.
-2. Registration: the official `POST /register` needs an `AccountToken`. The local server issues one at start (forktraders
-   has an account token command); store it in a compose secret, not in git. Keep the code path that sends it, so the
-   official API still works.
-3. Rate limiting: the shared limiter from roadmap phase 2 stays but its limits come from config, set high or off
-   locally.
-4. Resets: the service reads `resetDate` and `serverResets` from `GET /`. The local server controls this, so a local
-   reset is one command and does not need the service to care.
-5. Spec drift check from roadmap phase 3 compares against the official spec. Keep it, local server compatibility
-   is then measured by running the same contract tests against both.
-6. UI: no change, it only talks to our service.
+Packages by feature (standards): `universe`, `agents`, `fleet`, `navigation`, `mining`, `markets`, `shipyards`, `contracts`,
+`jumpgates`, `construction`, `admin`, plus `common` (error body, clock, config, auth).
 
-## Contract tests (the safety net)
+- Auth: two bearer token kinds as in the spec. AccountToken issued by an admin command; AgentToken issued by `POST /register`,
+  stored hashed, bound to `reset_id`, revocable. 401 for missing or stale tokens, 403 where the spec implies it.
+- Errors: one error mapper with the official shape `{ "error": { "message", "code", "data" } }`, codes copied from the
+  real API as they are observed (section 4). Unknown code is a bug, not a guess.
+- Universe: deterministic from `ST_SEED`: systems on a plane, waypoint types and traits, jump-gate graph, factions with
+  headquarters, markets and shipyards by waypoint trait, starting system per faction. Seeded RNG injected, never global.
+- Reset: `POST /admin/reset` (admin token) creates a new `reset_id`, `reset_date`, regenerates the universe, invalidates all
+  AgentTokens. `GET /` serves `serverResets` from the schedule in config.
+- Concurrency: one optimistic version per agent aggregate; actions of one agent are serialised, different agents run in
+  parallel.
+- Admin API (not in the official spec): reset, time scale, grant credits, list agents, export and import a universe seed,
+  health and ready routes (`/health/live`, `/health/ready`) as in the runtime contract.
+- Order of work, each step ends with the contract suite green for its operations:
+  1. `GET /`, `POST /register`, agents, factions, systems and waypoints (read side), universe generator, reset.
+  2. Fleet read, orbit, dock, navigate, flight mode, refuel, cargo; lazy arrival.
+  3. Contracts: negotiate, accept, deliver, fulfil.
+  4. Markets: tradeGoods, buy and sell, supply and price drift, transactions.
+  5. Mining: survey, extract, extract with survey, siphon, jettison, refine, cooldowns.
+  6. Shipyards, mounts and modules, scan, chart.
+  7. Jump gates, jump, warp, construction supply, supply chain, scrap and repair (preview features last).
 
-- Take the OpenAPI spec as the single source. Generate the Kotlin client from it (done already) and write a small suite
-  that registers an agent, accepts a contract, buys and flies a ship, mines, sells, fulfils.
-- Run the suite against the local server in CI (compose). Run it against the official API manually when a change is
-  made, since the real API has rate limits and resets.
-- Any behaviour the suite needs that the local server lacks becomes an issue for forktraders or a task for option B.
+## 4. Calibration against the real API (so we are not guessing)
 
-## If we write the server (option B): what it needs
+A small CLI `calibrate` in the repo, run by hand with a real AccountToken, never in CI:
+- registers an agent, then records raw responses for a fixed script of actions (navigate in each mode over several
+  distances, extract, survey, refuel, buy and sell with several volumes, contract negotiation) into
+  `calibration/*.json`, together with timestamps and rate-limit headers;
+- a Kotlin test fits the travel and fuel formulas, cooldown seconds, price steps and error codes from those files and
+  fails when the server's configuration disagrees by more than a tolerance;
+- the recording respects 2 requests per second and a burst of 30 per minute (to be confirmed from the headers it
+  records), so one run takes minutes, not seconds.
+This gives a repeatable, honest compatibility measure and keeps the numbers out of code.
 
-Scope is a simulation more than a CRUD service.
+## 5. Everything with one command
 
-- Universe generator: seed, systems, waypoints by type and traits, factions, headquarters, distances. Deterministic
-  from a seed so tests are repeatable.
-- Time: arrival times, cooldowns and fuel are computed from a clock that can be sped up (`TIME_SCALE`). A scheduler
-  completes arrivals lazily on read, so there is no tick loop to keep alive.
-- Economy: market supply and activity, price formulas, trade goods per waypoint type, supply chain endpoint.
-- Agents and ships: registration, tokens (hashed, as in the standards), contracts (negotiate, accept, deliver,
-  fulfil), shipyards, mounts and modules, mining and surveys, navigation modes, jump gates, construction.
-- Errors: the same codes and HTTP statuses as the spec (4xxx game errors), rate limit headers optional.
-- Storage: Postgres with Flyway migrations, Exposed or JPA, one writer per agent to keep actions ordered.
-- Admin: reset endpoint, time scale, seed, `GET /` with `resetDate` and `serverResets`.
-- Order of work: universe and registration, contracts and the first mining loop, markets, shipyards and fleet, then
-  jump gates and construction. Each step ends with the contract suite green for those operations.
+Target experience on a clean machine with Docker: `cp .env.example .env && docker compose up`.
 
-## Deployment: a local game with one command
+Components and compose services:
 
-`docker-compose.yml` at the repo root:
+| Service | Image | Notes |
+|---------|-------|-------|
+| `postgres` | `postgres:17`, pinned | volume, healthcheck `pg_isready` |
+| `spacetraders-server` | built from `SpaceTradersServer` (Gradle `jibDockerBuild` or a COPY-only Dockerfile) | env `ST_SEED`, `ST_TIME_SCALE`, `ST_ADMIN_TOKEN`; on first start it generates the universe |
+| `spacetraders-service` | built from `SpaceTradersService` | env `SPACETRADERS_BASE_URL=http://spacetraders-server:8080/v2`, account token from the server |
+| `spacetraders-ui` | nginx-unprivileged serving the wasm build, `/api` proxied to the service | one origin, no CORS |
+| `pgadmin` | optional, behind a `tools` profile | as today |
 
-- `spacetraders-server` (forktraders image, later ours) with its database volume and an admin token from `.env`.
-- `postgres` for `SpaceTradersService`, image pinned.
-- `spacetraders-service` built from `SpaceTradersService`, env `SPACETRADERS_BASE_URL`, `SPACETRADERS_ACCOUNT_TOKEN`.
-- `spacetraders-ui` serving the wasm build with nginx-unprivileged.
-- A `make reset` or script that wipes the server volume, regenerates the universe and prints the new account token.
-- Health checks and `depends_on: condition: service_healthy`, as in the homelab runtime contract.
-- Later: a Helm chart for the homelab (Flux, Vault for the tokens), same images.
+- Start order by `depends_on: condition: service_healthy`. A one-shot `bootstrap` service waits for the server, creates the
+  account token and writes it to a shared volume the service reads, so no copy and paste is needed.
+- Files to add: `docker-compose.yml`, `.env.example`, `Makefile` with `up`, `down`, `reset` (wipes the server volume and
+  regenerates the universe with a new seed), `logs`, `test`, and `docs/running-locally.md`.
+- Without Docker: `./gradlew runLocal` starts the server with H2 on port 8080 and the service on 8081 (a composite
+  Gradle task), and `./gradlew :SpaceTradersUI:composeApp:wasmJsBrowserDevelopmentRun` or the desktop app for the UI.
+  The roadmap's existing `runLocal` idea fits here.
+- Homelab later: the same images, a Helm chart, Flux, secrets in Vault, as in the homelab runtime contract.
+- CI: build all modules, run the contract suite against the server container, push images to GHCR on tags, as in
+  roadmap phase 7.
 
-## Phases
+## 6. Contract tests
 
-1. Week 1: compose with forktraders, point the service at it, fix the v2.3.0 items from roadmap phase 1, run the contract
-   suite, list the gaps.
-2. Week 2: secure `/api/auth/*` (roadmap phase 2), pin versions, README written, `make reset`.
-3. Week 3: UI foundations and the first screens (register, dashboard), then roadmap phases 4 and 5 as planned.
-4. Decision point: keep forktraders or start the Kotlin server, based on the gap list and licence.
-5. Optional: Kotlin server in the order given above, behind the same compose service name.
-6. Release: images to GHCR, wasm to Pages, desktop packages on tags (roadmap phase 7).
+- Spec-driven: a test walks the spec and checks every operation of the server returns a body valid against its response
+  schema (JSON schema validation of the generated schemas). This catches drift cheaply.
+- Scenario tests per feature step (section 3) with a fake clock: register, buy a miner, mine, sell, fulfil a contract.
+- The same scenario suite is parametrised by base URL, so it can be pointed at the official API by hand.
 
-## Risks
+## 7. Phases and estimate
 
-- forktraders may diverge from the official behaviour (prices, cooldown rules). Fine for a local game, but bots tuned
-  locally may not transfer. Say so in the README.
-- The official terms of service: using the real API is fine, copying its server logic is not applicable since we do not
-  have its code. A clean-room server built from the public spec and observed behaviour avoids that.
-- Maintainer risk on a single-author project: pin the image by digest and keep the contract suite.
+1. Foundations (1 week): modules, shared models, Ktor skeleton with auth, error mapper, health, config, Flyway, compose.
+2. Universe and read side (1 week).
+3. Fleet, navigation, contracts (2 weeks).
+4. Markets and mining (2 weeks).
+5. Shipyards, mounts, scans, jump gates, construction (2 weeks).
+6. Calibration run and tuning, README and `running-locally.md` (1 week).
+7. Then the existing roadmap items for service and UI continue unchanged (phases 1, 2 and 4 to 6 of `roadmap.md`).
+Roughly two months of part-time work for full coverage. A playable slice (phases 1 to 4) is about six weeks.
+
+## 8. Risks
+
+- Fidelity: the real game's economy is not public, so prices and yields will differ. Fine for a local game; say so in
+  the README. Bots tuned locally need recalibration for the real API.
+- The spec changes between resets. Keep the weekly spec diff job from roadmap phase 3 and the vendored spec copy
+  versioned.
+- Scope: 59 operations with real simulation. Cut preview features (scrap, repair) and construction if time runs out.
+- Legal: building from the public spec and observed behaviour is fine. Do not copy the official docs text or assets.
