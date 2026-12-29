@@ -8,17 +8,22 @@ import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.parameter
 import io.ktor.client.request.request
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
+import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.appendPathSegments
+import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.http.takeFrom
 import io.ktor.serialization.ContentConvertException
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 
 class ApiException(
     message: String,
@@ -32,6 +37,7 @@ fun HttpClientConfig<*>.jsonDefaults() {
             Json {
                 ignoreUnknownKeys = true
                 explicitNulls = false
+                coerceInputValues = true
             },
         )
     }
@@ -45,6 +51,165 @@ class GameApi(
     suspend fun status(): ServerStatus = call(HttpMethod.Get, "status")
 
     suspend fun myAgent(): Agent = call(HttpMethod.Get, "agents", "me")
+
+    suspend fun factions(): List<Faction> = allPages("factions")
+
+    suspend fun register(request: RegisterRequest) = execute(HttpMethod.Post, "register") { json(request) }
+
+    suspend fun contracts(): List<Contract> = allPages("contracts")
+
+    suspend fun acceptContract(id: String): Contract = call(HttpMethod.Post, "contracts", id, "accept")
+
+    suspend fun deliver(
+        contractId: String,
+        request: ShipCargoRequest,
+    ): Contract = call(HttpMethod.Post, "contracts", contractId, "deliver-cargo") { json(request) }
+
+    suspend fun ships(): List<Ship> = allPages("fleet")
+
+    suspend fun ship(symbol: String): Ship = call(HttpMethod.Get, "fleet", symbol)
+
+    suspend fun buyShip(request: PurchaseShipRequest) = execute(HttpMethod.Post, "fleet") { json(request) }
+
+    suspend fun orbit(ship: String) = shipAction(ship, "orbit")
+
+    suspend fun dock(ship: String) = shipAction(ship, "dock")
+
+    suspend fun navigate(
+        ship: String,
+        waypoint: String,
+    ) = shipAction(ship, "navigate") { json(DestinationRequest(waypoint)) }
+
+    suspend fun warp(
+        ship: String,
+        waypoint: String,
+    ) = shipAction(ship, "warp") { json(DestinationRequest(waypoint)) }
+
+    suspend fun jump(
+        ship: String,
+        waypoint: String,
+    ) = shipAction(ship, "jump") { json(DestinationRequest(waypoint)) }
+
+    suspend fun setFlightMode(
+        ship: String,
+        mode: String,
+    ) = execute(HttpMethod.Patch, "fleet", ship, "flight-mode") { json(FlightModeRequest(mode)) }
+
+    suspend fun refuel(ship: String): TradeResult =
+        call(HttpMethod.Post, "fleet", ship, "refuel-ship") { json(JsonObject(emptyMap())) }
+
+    suspend fun jettison(
+        ship: String,
+        cargo: CargoRequest,
+    ) = shipAction(ship, "jettison-resources") { json(cargo) }
+
+    suspend fun sell(
+        ship: String,
+        cargo: CargoRequest,
+    ): TradeResult = call(HttpMethod.Post, "fleet", ship, "sell-cargo") { json(cargo) }
+
+    suspend fun buy(
+        ship: String,
+        cargo: CargoRequest,
+    ): TradeResult = call(HttpMethod.Post, "fleet", ship, "purchase-cargo") { json(cargo) }
+
+    suspend fun survey(ship: String): SurveyResult = call(HttpMethod.Post, "fleet", ship, "create-survey")
+
+    suspend fun extract(
+        ship: String,
+        survey: Survey? = null,
+    ): ExtractResult =
+        if (survey == null) {
+            call(HttpMethod.Post, "fleet", ship, "extract-resource")
+        } else {
+            call(HttpMethod.Post, "fleet", ship, "extract-from-waypoint") { json(ExtractRequest(survey)) }
+        }
+
+    suspend fun siphon(ship: String): SiphonResult = call(HttpMethod.Post, "fleet", ship, "extract-gas")
+
+    suspend fun refine(
+        ship: String,
+        product: String,
+    ) = shipAction(ship, "refine-on-ship") { json(RefineRequest(product)) }
+
+    suspend fun negotiateContract(ship: String) = shipAction(ship, "negotiate-contract")
+
+    suspend fun install(
+        ship: String,
+        part: String,
+    ) = execute(HttpMethod.Post, "fleet", ship, partKind(part)) { json(PartRequest(part)) }
+
+    suspend fun remove(
+        ship: String,
+        part: String,
+    ) = execute(HttpMethod.Delete, "fleet", ship, partKind(part)) { json(PartRequest(part)) }
+
+    suspend fun systems(page: Int): Page<StarSystem> = call(HttpMethod.Get, "solar-system") { parameter("page", page) }
+
+    suspend fun system(symbol: String): StarSystem = call(HttpMethod.Get, "solar-system", symbol)
+
+    suspend fun waypointsWithTrait(
+        system: String,
+        trait: String,
+    ): List<Waypoint> = allPages("solar-system", system, "waypoints") { parameter("traits", trait) }
+
+    suspend fun waypoint(symbol: String): Waypoint = call(HttpMethod.Get, *waypointPath(symbol))
+
+    suspend fun market(waypoint: String): Market = call(HttpMethod.Get, *waypointPath(waypoint), "market")
+
+    suspend fun shipyard(waypoint: String): Shipyard = call(HttpMethod.Get, *waypointPath(waypoint), "shipyard")
+
+    suspend fun jumpGate(waypoint: String): JumpGate = call(HttpMethod.Get, *waypointPath(waypoint), "jump-gate")
+
+    suspend fun construction(waypoint: String): Construction =
+        call(HttpMethod.Get, *waypointPath(waypoint), "construction")
+
+    suspend fun supplyConstruction(
+        waypoint: String,
+        request: ShipCargoRequest,
+    ) = execute(HttpMethod.Post, *waypointPath(waypoint), "construction") { json(request) }
+
+    suspend fun supplyChain(): Map<String, List<String>> = call(HttpMethod.Get, "market", "supply-chain")
+
+    private fun partKind(symbol: String) = if (symbol.startsWith("MOUNT_")) "mount" else "module"
+
+    private fun waypointPath(symbol: String) = arrayOf("solar-system", systemOf(symbol), "waypoints", symbol)
+
+    private suspend fun shipAction(
+        ship: String,
+        action: String,
+        configure: HttpRequestBuilder.() -> Unit = {},
+    ) = execute(HttpMethod.Post, "fleet", ship, action, configure = configure)
+
+    private suspend inline fun <reified T> allPages(
+        vararg path: String,
+        noinline configure: HttpRequestBuilder.() -> Unit = {},
+    ): List<T> {
+        val items = mutableListOf<T>()
+        var page = 1
+        do {
+            val current =
+                call<Page<T>>(HttpMethod.Get, *path) {
+                    parameter("page", page++)
+                    configure()
+                }
+            items += current.data
+        } while (current.data.isNotEmpty() && items.size < current.meta.total)
+        return items
+    }
+
+    private suspend fun execute(
+        method: HttpMethod,
+        vararg path: String,
+        configure: HttpRequestBuilder.() -> Unit = {},
+    ) {
+        send(method, path.toList(), configure)
+    }
+
+    private inline fun <reified T> HttpRequestBuilder.json(body: T) {
+        contentType(ContentType.Application.Json)
+        setBody(body)
+    }
 
     private suspend inline fun <reified T> call(
         method: HttpMethod,

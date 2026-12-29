@@ -1,0 +1,143 @@
+package com.anjo.spacetraders
+
+import com.anjo.spacetraders.api.Agent
+import com.anjo.spacetraders.api.CargoItem
+import com.anjo.spacetraders.api.Contract
+import com.anjo.spacetraders.api.ContractPayment
+import com.anjo.spacetraders.api.ContractTerms
+import com.anjo.spacetraders.api.Cooldown
+import com.anjo.spacetraders.api.Delivery
+import com.anjo.spacetraders.api.Deposit
+import com.anjo.spacetraders.api.Faction
+import com.anjo.spacetraders.api.Market
+import com.anjo.spacetraders.api.Meta
+import com.anjo.spacetraders.api.Page
+import com.anjo.spacetraders.api.PricedGood
+import com.anjo.spacetraders.api.RouteWaypoint
+import com.anjo.spacetraders.api.ServerResets
+import com.anjo.spacetraders.api.ServerStatus
+import com.anjo.spacetraders.api.Ship
+import com.anjo.spacetraders.api.ShipCargo
+import com.anjo.spacetraders.api.ShipFuel
+import com.anjo.spacetraders.api.ShipNav
+import com.anjo.spacetraders.api.ShipOffer
+import com.anjo.spacetraders.api.ShipPart
+import com.anjo.spacetraders.api.ShipRegistration
+import com.anjo.spacetraders.api.ShipRoute
+import com.anjo.spacetraders.api.ShipTypeEntry
+import com.anjo.spacetraders.api.Shipyard
+import com.anjo.spacetraders.api.StarSystem
+import com.anjo.spacetraders.api.Survey
+import com.anjo.spacetraders.api.SystemWaypoint
+import com.anjo.spacetraders.api.TradeGood
+import com.anjo.spacetraders.api.Trait
+import com.anjo.spacetraders.api.Waypoint
+import kotlinx.serialization.json.Json
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
+
+object Samples {
+    val now = Instant.parse("2026-12-29T12:00:00Z")
+    val clock =
+        object : Clock {
+            override fun now() = now
+        }
+    val status = ServerStatus("Online", "v2.3.0", "2026-12-27", ServerResets(now + 97.hours, "weekly"))
+    val agent = Agent("ORION", "X1-UA6-A1", 175_000, "COSMIC", 2)
+    val factions =
+        listOf(
+            Faction("COSMIC", "Cosmic Engineers", "Scientists and engineers who terraform new worlds.", isRecruiting = true),
+            Faction("VOID", "Voidfarers", "Nomads of deep space.", isRecruiting = true),
+            Faction("ANCIENTS", "The Ancients", "Closed to newcomers.", isRecruiting = false),
+        )
+    val delivery = Delivery("IRON_ORE", "X1-UA6-H50", unitsRequired = 60, unitsFulfilled = 12)
+    val contract =
+        Contract(
+            "contract-1",
+            "COSMIC",
+            "PROCUREMENT",
+            ContractTerms(now + 150.hours, ContractPayment(12_000, 48_500), listOf(delivery)),
+            accepted = true,
+            fulfilled = false,
+        )
+    val offeredContract = contract.copy(id = "contract-2", accepted = false)
+    val ship =
+        Ship(
+            "ORION-1",
+            ShipRegistration("COMMAND"),
+            nav(ShipNav.IN_ORBIT),
+            Cooldown(),
+            listOf(ShipPart("MODULE_CARGO_HOLD_I", "Cargo Hold"), ShipPart("MODULE_ORE_REFINERY_I", "Ore Refinery")),
+            listOf(ShipPart("MOUNT_MINING_LASER_I", "Mining Laser I"), ShipPart("MOUNT_SURVEYOR_I", "Surveyor I")),
+            ShipCargo(80, 65, listOf(CargoItem("IRON_ORE", "Iron Ore", 60), CargoItem("MOUNT_GAS_SIPHON_I", "Gas Siphon I", 5))),
+            ShipFuel(320, 400),
+        )
+    val dockedShip = ship.copy(nav = nav(ShipNav.DOCKED))
+    val flyingShip = ship.copy(symbol = "ORION-2", nav = nav(ShipNav.IN_TRANSIT))
+    val survey = Survey("signature-1", "X1-UA6-H50", listOf(Deposit("IRON_ORE"), Deposit("COPPER_ORE")), now + 20.minutes, "LARGE")
+    val system =
+        StarSystem(
+            "X1-UA6",
+            "ORANGE_STAR",
+            10,
+            -20,
+            (0 until 24).map {
+                val distance = 40 + it * 25
+                SystemWaypoint(
+                    if (it == 0) "X1-UA6-H50" else "X1-UA6-B$it",
+                    if (it % 4 == 0) "PLANET" else "ASTEROID",
+                    (distance * cos(it * 1.7)).toInt(),
+                    (distance * sin(it * 1.7)).toInt(),
+                )
+            },
+        )
+    val systems = Page(listOf(system, system.copy(symbol = "X1-ZZ9")), Meta(total = 8_498, page = 1, limit = 20))
+    val waypoint =
+        Waypoint(
+            "X1-UA6-H50",
+            "PLANET",
+            "X1-UA6",
+            12,
+            -40,
+            listOf(Trait(Trait.MARKETPLACE, "Marketplace"), Trait(Trait.SHIPYARD, "Shipyard")),
+            isUnderConstruction = false,
+        )
+    val market =
+        Market(
+            waypoint.symbol,
+            exports = listOf(TradeGood("IRON", "Iron")),
+            imports = listOf(TradeGood("IRON_ORE", "Iron Ore")),
+            exchange = emptyList(),
+            tradeGoods =
+                listOf(
+                    PricedGood("IRON", "EXPORT", 20, "MODERATE", purchasePrice = 210, sellPrice = 190),
+                    PricedGood("IRON_ORE", "IMPORT", 40, "SCARCE", purchasePrice = 62, sellPrice = 58),
+                ),
+        )
+    val shipyard =
+        Shipyard(
+            waypoint.symbol,
+            listOf(ShipTypeEntry("SHIP_MINING_DRONE")),
+            listOf(ShipOffer("SHIP_MINING_DRONE", "Mining Drone", "A small unmanned vessel for mining.", 41_200)),
+        )
+
+    private fun nav(status: String) =
+        ShipNav(
+            "X1-UA6",
+            "X1-UA6-H50",
+            ShipRoute(RouteWaypoint("X1-UA6-H50", "PLANET", 40, 0), if (status == ShipNav.IN_TRANSIT) now + 7.minutes else now),
+            status,
+            "CRUISE",
+        )
+}
+
+inline fun <reified T> FakeBackend.on(
+    route: String,
+    body: T,
+) = on(route, Json.encodeToString(body))
+
+fun <T> pageOf(vararg items: T) = Page(items.toList(), Meta(items.size, 1, 20))

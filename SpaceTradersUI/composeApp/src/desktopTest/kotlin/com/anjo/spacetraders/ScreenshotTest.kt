@@ -12,6 +12,25 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
+import com.anjo.spacetraders.api.Construction
+import com.anjo.spacetraders.api.ConstructionMaterial
+import com.anjo.spacetraders.api.Ship
+import com.anjo.spacetraders.presentation.ContractsContent
+import com.anjo.spacetraders.presentation.ContractsState
+import com.anjo.spacetraders.presentation.FleetContent
+import com.anjo.spacetraders.presentation.HomeContent
+import com.anjo.spacetraders.presentation.Player
+import com.anjo.spacetraders.presentation.ShipContent
+import com.anjo.spacetraders.presentation.ShipState
+import com.anjo.spacetraders.presentation.ShipViewModel
+import com.anjo.spacetraders.presentation.SystemContent
+import com.anjo.spacetraders.presentation.SystemState
+import com.anjo.spacetraders.presentation.SystemsContent
+import com.anjo.spacetraders.presentation.WaypointContent
+import com.anjo.spacetraders.presentation.WaypointState
+import com.anjo.spacetraders.presentation.WaypointViewModel
+import com.anjo.spacetraders.ui.Loadable
+import com.anjo.spacetraders.ui.LoadableContent
 import com.anjo.spacetraders.presentation.LoginScreen
 import com.anjo.spacetraders.presentation.LoginState
 import com.anjo.spacetraders.presentation.SplashContent
@@ -23,10 +42,50 @@ import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.Test
 
+private val unusedApi = FakeBackend().services().api
+private val shipModel = ShipViewModel(unusedApi, "ORION-1", Samples.clock)
+private val waypointModel = WaypointViewModel(unusedApi, "X1-UA6-H50")
+
+private fun home(player: Player): @Composable () -> Unit =
+    { HomeContent(Loadable.Ready(Samples.status), Loadable.Ready(player), {}, { _, _ -> }, {}, Samples.clock) }
+
+private fun ship(ship: Ship): @Composable () -> Unit =
+    { ShipContent(Loadable.Ready(ShipState(ship, listOf(Samples.survey))), shipModel, {}, Samples.clock) }
+
 private val SCREENS: Map<String, @Composable () -> Unit> =
     mapOf(
         "splash" to { SplashContent(progress = 1f) },
         "login" to { LoginScreen(LoginState(error = "The identity provider is not available"), requiresAccount = true) {} },
+        "home" to home(Player.Registered(Samples.agent)),
+        "register" to home(Player.Unregistered(Samples.factions)),
+        "contracts" to {
+            val contracts = listOf(Samples.contract, Samples.offeredContract)
+            ContractsContent(
+                Loadable.Ready(ContractsState(contracts, listOf(Samples.dockedShip))),
+                {},
+                {},
+                { _, _, _ -> },
+                Samples.clock,
+            )
+        },
+        "fleet" to { FleetContent(Loadable.Ready(listOf(Samples.ship, Samples.flyingShip)), {}, {}, Samples.clock) },
+        "ship" to ship(Samples.ship),
+        "ship-docked" to ship(Samples.dockedShip),
+        "systems" to { SystemsContent(Loadable.Ready(Samples.systems), {}, {}, {}) },
+        "system" to { SystemContent(Loadable.Ready(SystemState(Samples.system)), {}, {}, {}) },
+        "waypoint" to {
+            val state =
+                WaypointState(
+                    Samples.waypoint,
+                    listOf(Samples.dockedShip),
+                    Samples.market,
+                    mapOf("IRON" to listOf("IRON_ORE")),
+                    Samples.shipyard,
+                    construction = Construction(listOf(ConstructionMaterial("IRON_ORE", 1600, 40)), isComplete = false),
+                )
+            WaypointContent(Loadable.Ready(state), waypointModel, {}, {})
+        },
+        "failed" to { LoadableContent<Unit>(Loadable.Failed("No connection to the server"), {}) {} },
     )
 
 private enum class Variant(

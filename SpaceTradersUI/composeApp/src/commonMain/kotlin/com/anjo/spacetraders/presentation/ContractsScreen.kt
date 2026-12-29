@@ -1,0 +1,84 @@
+package com.anjo.spacetraders.presentation
+
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import com.anjo.spacetraders.api.Contract
+import com.anjo.spacetraders.api.Delivery
+import com.anjo.spacetraders.api.Ship
+import com.anjo.spacetraders.ui.Fact
+import com.anjo.spacetraders.ui.ItemRow
+import com.anjo.spacetraders.ui.Loadable
+import com.anjo.spacetraders.ui.LoadableContent
+import com.anjo.spacetraders.ui.MessageState
+import com.anjo.spacetraders.ui.Note
+import com.anjo.spacetraders.ui.ScreenList
+import com.anjo.spacetraders.ui.Section
+import com.anjo.spacetraders.ui.credits
+import com.anjo.spacetraders.ui.formatRemaining
+import com.anjo.spacetraders.ui.readable
+import com.anjo.spacetraders.ui.rememberRemaining
+import kotlin.time.Clock
+
+@Composable
+fun ContractsContent(
+    state: Loadable<ContractsState>,
+    onRetry: () -> Unit,
+    onAccept: (Contract) -> Unit,
+    onDeliver: (Contract, Delivery, Ship) -> Unit,
+    clock: Clock = Clock.System,
+) {
+    LoadableContent(state, onRetry) { (contracts, ships) ->
+        if (contracts.isEmpty()) {
+            MessageState("No contracts", "Dock a ship at a faction waypoint and negotiate a contract from the ship screen.")
+        } else {
+            ScreenList(contracts, { it.id }) { contract ->
+                ContractSection(contract, ships, clock, { onAccept(contract) }) { delivery, ship ->
+                    onDeliver(contract, delivery, ship)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ContractSection(
+    contract: Contract,
+    ships: List<Ship>,
+    clock: Clock,
+    onAccept: () -> Unit,
+    onDeliver: (Delivery, Ship) -> Unit,
+) {
+    val active = contract.accepted && !contract.fulfilled
+    Section("${readable(contract.type)} for ${readable(contract.factionSymbol)}") {
+        Fact("State", contract.stateLabel())
+        Fact("Paid on acceptance", credits(contract.terms.payment.onAccepted))
+        Fact("Paid on fulfilment", credits(contract.terms.payment.onFulfilled))
+        if (!contract.fulfilled) {
+            Fact("Time left", formatRemaining(rememberRemaining(contract.terms.deadline, clock)))
+        }
+        contract.terms.deliver.forEach { delivery ->
+            val ship = ships.readyToDeliver(delivery).takeIf { active && delivery.unitsLeft > 0 }
+            ItemRow(
+                readable(delivery.tradeSymbol),
+                "${delivery.unitsFulfilled} of ${delivery.unitsRequired} units delivered to ${delivery.destinationSymbol}",
+            ) {
+                if (ship != null) {
+                    FilledTonalButton(onClick = { onDeliver(delivery, ship) }) { Text("Deliver from ${ship.symbol}") }
+                }
+            }
+            if (active && ship == null && delivery.unitsLeft > 0) {
+                Note("To deliver, dock a ship with this cargo at ${delivery.destinationSymbol}.")
+            }
+        }
+        if (!contract.accepted) Button(onClick = onAccept) { Text("Accept contract") }
+    }
+}
+
+private fun Contract.stateLabel() =
+    when {
+        fulfilled -> "Fulfilled"
+        accepted -> "In progress"
+        else -> "Offered"
+    }

@@ -43,6 +43,20 @@ class GameApiTest {
         }
 
     @Test
+    fun `should read empty lists when the backend sends null`() =
+        runTest {
+            // given
+            val body = """{"symbol":"A","exports":[],"imports":[],"exchange":[],"tradeGoods":null,"transactions":null}"""
+            val api = backend.on("GET /api/solar-system/X1-A/waypoints/X1-A-1/market", body, HttpStatusCode.OK).services().api
+
+            // when
+            val market = api.market("X1-A-1")
+
+            // then
+            market.tradeGoods shouldBe emptyList()
+        }
+
+    @Test
     fun `should sign out when the backend answers 401`() =
         runTest {
             // given

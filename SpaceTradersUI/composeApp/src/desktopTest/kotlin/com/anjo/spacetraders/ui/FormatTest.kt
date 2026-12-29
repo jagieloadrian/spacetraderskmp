@@ -1,0 +1,39 @@
+package com.anjo.spacetraders.ui
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import com.anjo.spacetraders.api.SystemWaypoint
+import com.anjo.spacetraders.api.systemOf
+import io.kotest.matchers.shouldBe
+import kotlin.test.Test
+
+class FormatTest {
+    @Test
+    fun `should group digits when a number is long`() {
+        formatNumber(0) shouldBe "0"
+        formatNumber(999) shouldBe "999"
+        formatNumber(1_234_567) shouldBe "1\u00A0234\u00A0567"
+        formatNumber(-123_456) shouldBe "-123\u00A0456"
+    }
+
+    @Test
+    fun `should read like a sentence when a symbol is shown`() {
+        readable("IRON_ORE") shouldBe "Iron ore"
+        readable("MOUNT_GAS_SIPHON_II") shouldBe "Mount gas siphon II"
+        systemOf("X1-UA6-AB1C") shouldBe "X1-UA6"
+    }
+
+    @Test
+    fun `should find the closest waypoint when the map is tapped`() {
+        // given
+        val near = SystemWaypoint("A", "PLANET", 100, 0)
+        val far = SystemWaypoint("B", "PLANET", 0, 100)
+        val projection = MapProjection(listOf(near, far), Size(200f, 200f))
+
+        // then
+        projection.position(near) shouldBe Offset(195f, 100f)
+        projection.position(far) shouldBe Offset(100f, 5f)
+        projection.nearest(listOf(near, far), Offset(190f, 104f), within = 24f) shouldBe near
+        projection.nearest(listOf(near, far), Offset(50f, 150f), within = 24f) shouldBe null
+    }
+}

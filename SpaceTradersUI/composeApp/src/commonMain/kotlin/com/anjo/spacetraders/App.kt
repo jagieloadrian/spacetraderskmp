@@ -16,8 +16,6 @@ import com.anjo.spacetraders.api.GameApi
 import com.anjo.spacetraders.api.jsonDefaults
 import com.anjo.spacetraders.auth.OidcClient
 import com.anjo.spacetraders.auth.Session
-import com.anjo.spacetraders.presentation.HomeScreen
-import com.anjo.spacetraders.presentation.HomeViewModel
 import com.anjo.spacetraders.presentation.LoginScreen
 import com.anjo.spacetraders.presentation.LoginViewModel
 import com.anjo.spacetraders.presentation.SplashScreen
@@ -77,17 +75,9 @@ fun App(services: AppServices = remember { createServices() }) {
                     LaunchedEffect(signedIn) {
                         if (!signedIn) navigation.navigate(LoginRoute) { popUpTo(MainRoute) { inclusive = true } }
                     }
-                    MainContent(services.api)
+                    MainNavigation(services.api)
                 }
             }
         }
     }
-}
-
-@Composable
-private fun MainContent(api: GameApi) {
-    val home = viewModel { HomeViewModel(api) }
-    val status by home.status.collectAsState()
-    LaunchedEffect(Unit) { home.refresh() }
-    HomeScreen(status, home::refresh)
 }

@@ -1,18 +1,65 @@
 package com.anjo.spacetraders.presentation
 
+import com.anjo.spacetraders.api.Agent
+import com.anjo.spacetraders.api.ApiException
+import com.anjo.spacetraders.api.Faction
 import com.anjo.spacetraders.api.GameApi
+import com.anjo.spacetraders.api.RegisterRequest
 import com.anjo.spacetraders.api.ServerStatus
 import com.anjo.spacetraders.ui.Loadable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+private const val NOT_FOUND = 404
+private val CALLSIGN_LENGTH = 3..14
+private val CALLSIGN = Regex("[A-Za-z0-9_-]+")
+
+sealed interface Player {
+    data class Registered(
+        val agent: Agent,
+    ) : Player
+
+    data class Unregistered(
+        val factions: List<Faction>,
+    ) : Player
+}
+
+fun callsignError(callsign: String): String? =
+    when {
+        callsign.length !in CALLSIGN_LENGTH -> "Use from ${CALLSIGN_LENGTH.first} to ${CALLSIGN_LENGTH.last} characters"
+        !CALLSIGN.matches(callsign) -> "Use letters, digits, hyphens and underscores"
+        else -> null
+    }
+
 class HomeViewModel(
     private val api: GameApi,
 ) : GameViewModel() {
     private val mutableStatus = MutableStateFlow<Loadable<ServerStatus>>(Loadable.Loading)
+    private val mutablePlayer = MutableStateFlow<Loadable<Player>>(Loadable.Loading)
 
     val status: StateFlow<Loadable<ServerStatus>> = mutableStatus.asStateFlow()
+    val player: StateFlow<Loadable<Player>> = mutablePlayer.asStateFlow()
 
-    fun refresh() = load(mutableStatus) { api.status() }
+    fun refresh() {
+        load(mutableStatus) { api.status() }
+        load(mutablePlayer) { fetchPlayer() }
+    }
+
+    fun register(
+        callsign: String,
+        faction: String,
+    ) = perform {
+        api.register(RegisterRequest(callsign.uppercase(), faction))
+        load(mutablePlayer) { fetchPlayer() }
+        "Agent ${callsign.uppercase()} is registered"
+    }
+
+    private suspend fun fetchPlayer(): Player =
+        try {
+            Player.Registered(api.myAgent())
+        } catch (e: ApiException) {
+            if (e.status != NOT_FOUND) throw e
+            Player.Unregistered(api.factions().filter { it.isRecruiting })
+        }
 }

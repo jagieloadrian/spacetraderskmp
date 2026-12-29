@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -28,7 +27,6 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.anjo.spacetraders.ui.quickSilver
@@ -130,48 +128,15 @@ fun DrawScope.drawRainbowLongShadowText(
     val shadowLength = 80
     val animatedColor = Color(red = animatedProgress, green = animatedProgress, blue = animatedProgress)
 
+    val style = TextStyle(fontSize = textSize.toSp(), fontWeight = FontWeight.Bold, fontFamily = fontFamily)
+
     text.forEachIndexed { index, char ->
-        val shadowColor = colors[index % colors.size]
-
+        val letter = textMeasurer.measure(char.toString(), style)
+        val left = startX + index * charSpacing
         for (i in 0 until shadowLength) {
-            translate(
-                    left = startX + index * charSpacing + i * shadowOffset * animatedProgress,
-                    top = startY + i * shadowOffset * animatedProgress
-            ) {
-                drawText(
-                        text = char.toString(),
-                        textSize = textSize,
-                        color = shadowColor,
-                        textMeasurer = textMeasurer,
-                        fontFamily = fontFamily
-                )
-            }
+            val offset = i * shadowOffset * animatedProgress
+            drawText(letter, colors[index % colors.size], Offset(left + offset, startY + offset))
         }
-
-        translate(left = startX + index * charSpacing, top = startY) {
-            drawText(
-                    text = char.toString(),
-                    textSize = textSize,
-
-                    color = animatedColor,
-                    textMeasurer = textMeasurer,
-                    fontFamily = fontFamily
-            )
-        }
+        drawText(letter, animatedColor, Offset(left, startY))
     }
-}
-
-fun DrawScope.drawText(text: String, textSize: Dp, color: Color, textMeasurer: TextMeasurer,
-                       fontFamily: FontFamily) {
-    val textLayoutResult = textMeasurer.measure(
-            text = text,
-            style = TextStyle(
-                    color = color,
-                    fontSize = textSize.toSp(),
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    fontFamily = fontFamily
-            )
-    )
-    drawText(textLayoutResult, topLeft = Offset.Zero)
 }
