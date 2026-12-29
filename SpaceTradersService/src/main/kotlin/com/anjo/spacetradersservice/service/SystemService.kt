@@ -14,6 +14,7 @@ import com.anjo.spacetradersservice.generated.models.SystemWaypointsResponse
 import com.anjo.spacetradersservice.generated.models.Waypoint
 import com.anjo.spacetradersservice.generated.models.WaypointTraitSymbol
 import com.anjo.spacetradersservice.generated.models.WaypointType
+import com.anjo.spacetradersservice.utils.Constants.MAX_PAGE_SIZE
 import com.anjo.spacetradersservice.utils.prepareToken
 import kotlinx.coroutines.reactor.awaitSingle
 import org.springframework.stereotype.Service
@@ -22,7 +23,7 @@ import org.springframework.stereotype.Service
 class SystemService(private val systemsApi: SystemsApi) {
 
     suspend fun getAllSystems(page: Int): SystemResponse {
-        return systemsApi.getSystems(page)
+        return systemsApi.getSystems(page, MAX_PAGE_SIZE)
                 .awaitSingle()
     }
 
@@ -33,10 +34,10 @@ class SystemService(private val systemsApi: SystemsApi) {
     }
 
     suspend fun getSystemWaypoints(
-            systemId: String, page: Int, type: WaypointType,
+            systemId: String, page: Int, type: WaypointType?,
             traits: List<WaypointTraitSymbol>,
     ): SystemWaypointsResponse {
-        return systemsApi.getSystemWaypoints(systemSymbol = systemId, page = page, type = type, traits = traits)
+        return systemsApi.getSystemWaypoints(systemSymbol = systemId, page = page, limit = MAX_PAGE_SIZE, type = type, traits = traits)
                 .awaitSingle()
     }
 

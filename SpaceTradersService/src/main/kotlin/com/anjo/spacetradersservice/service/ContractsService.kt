@@ -4,6 +4,7 @@ import com.anjo.spacetradersservice.generated.apis.ContractsApi
 import com.anjo.spacetradersservice.generated.models.Contract
 import com.anjo.spacetradersservice.generated.models.ContractsResponse
 import com.anjo.spacetradersservice.generated.models.DeliverContractRequest
+import com.anjo.spacetradersservice.utils.Constants.MAX_PAGE_SIZE
 import com.anjo.spacetradersservice.utils.prepareToken
 import kotlinx.coroutines.reactive.awaitFirst
 import kotlinx.coroutines.reactor.awaitSingle
@@ -13,7 +14,7 @@ import org.springframework.stereotype.Service
 class ContractsService(private val contractsApi: ContractsApi) {
 
     suspend fun getMyContracts(token: String, page: Int): ContractsResponse {
-        return contractsApi.getContracts(prepareToken(token), page)
+        return contractsApi.getContracts(prepareToken(token), page, MAX_PAGE_SIZE)
                 .awaitSingle()
     }
 

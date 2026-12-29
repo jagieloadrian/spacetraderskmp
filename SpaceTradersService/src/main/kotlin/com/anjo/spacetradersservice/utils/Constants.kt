@@ -22,6 +22,7 @@ import com.anjo.spacetradersservice.generated.models.ShipMount.Symbol.MOUNT_SURV
 
 object Constants {
     const val BEARER_PREFIX = "Bearer"
+    const val MAX_PAGE_SIZE = 20
 
     val REFINERY_MODULES = listOf(MODULE_MICRO_REFINERY_I, MODULE_ORE_REFINERY_I, MODULE_FUEL_REFINERY_I)
     val SURVEYOR_MOUNTS = listOf(MOUNT_SURVEYOR_I, MOUNT_SURVEYOR_II, MOUNT_SURVEYOR_III)

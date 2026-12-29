@@ -41,7 +41,7 @@ class SystemController(val systemService: SystemService) {
             @PathVariable systemId: String,
             @RequestParam(required = false) page: Int = 1,
             @RequestParam(required = false) traits: List<WaypointTraitSymbol> = listOf(),
-            @RequestParam(required = true) type: WaypointType): SystemWaypointsResponse {
+            @RequestParam(required = false) type: WaypointType?): SystemWaypointsResponse {
         return systemService.getSystemWaypoints(systemId, page, type, traits)
     }
 

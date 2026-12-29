@@ -48,6 +48,7 @@ import com.anjo.spacetradersservice.generated.models.SystemScanShipResponseData
 import com.anjo.spacetradersservice.generated.models.TransferCargoRequest
 import com.anjo.spacetradersservice.generated.models.WarpShipResponseData
 import com.anjo.spacetradersservice.generated.models.WaypointScanShipResponseData
+import com.anjo.spacetradersservice.utils.Constants.MAX_PAGE_SIZE
 import com.anjo.spacetradersservice.utils.Constants.EXTRACT_MOUNTS
 import com.anjo.spacetradersservice.utils.Constants.GAS_SIPHON_MODULES
 import com.anjo.spacetradersservice.utils.Constants.GAS_SIPHON_MOUNTS
@@ -66,7 +67,7 @@ class FleetService(
 ) {
 
     suspend fun getMyShips(page: Int, token: String): ShipsResponse {
-        return fleetApi.getMyShips(prepareToken(token), page)
+        return fleetApi.getMyShips(prepareToken(token), page, MAX_PAGE_SIZE)
                 .awaitSingle()
     }
 

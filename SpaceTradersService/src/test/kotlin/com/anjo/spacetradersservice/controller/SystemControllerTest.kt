@@ -1,5 +1,7 @@
 package com.anjo.spacetradersservice.controller
 
+import org.mockserver.model.HttpRequest.request
+import org.mockserver.verify.VerificationTimes
 import org.hamcrest.CoreMatchers.`is`
 import com.anjo.spacetradersservice.IntegrationTest
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.GET
@@ -55,6 +57,26 @@ class SystemControllerTest : IntegrationTest() {
 
         //then
         mockServerClient.verifyMockServerRequest(GET.name, path, 1)
+    }
+
+    @Test
+    fun `should list full pages of shipyards when only a trait is given`() {
+        // given
+        val path = "/systems/string/waypoints"
+        mockExternalQuery(mockServerClient, GET, path, "/jsonresponses/system/systemWaypointsResponse.json")
+
+        // when
+        given()
+            .queryParam("traits", "SHIPYARD")
+            .get("/api/solar-system/string/waypoints")
+            .then()
+            .statusCode(200)
+
+        // then
+        mockServerClient.verify(
+            request(path).withQueryStringParameter("traits", "SHIPYARD").withQueryStringParameter("limit", "20"),
+            VerificationTimes.once(),
+        )
     }
 
     @Test
