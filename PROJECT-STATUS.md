@@ -1,5 +1,14 @@
 # Project status
 
+## Completed (2026-12-29, branch `feature-6/api-2-3-0`)
+
+- Roadmap phase 1 finished: the service uses the official 2.3.0 specification.
+- `POST /api/register` sends the `AccountToken` from `SPACETRADERS_ACCOUNT_TOKEN` and reads the reset date from `GET /`. The `nextResetDate` parameter is gone.
+- `PATCH /api/fleet/{shipId}/flight-mode` returns `{ nav, fuel, events }`.
+- New endpoints: `GET`, `POST`, `DELETE /api/fleet/{shipId}/module` and `GET /api/market/supply-chain`.
+- Game errors keep their status and expose the game message and `gameErrorCode`.
+- Checked against the live API without a token: status, factions, systems, 401 and 404 errors. Registration and the endpoints that need an agent were tested only with MockServer.
+
 ## Completed (2026-12-29, branch `feature-5/repo-cleanup`)
 
 - Roadmap phase 0 finished: project README, `yarn.lock` tracked, `.fleet/` removed, `.idea/` untracked.
@@ -13,6 +22,10 @@
 
 ## Decisions
 
+- The client is generated from the unmodified file in `docs/reference`. The Gradle task `adaptSpec` adds the `Authorization` parameter and response names, so a new spec version needs no hand editing.
+- `feature-6/api-2-3-0` is based on `feature-5/repo-cleanup`.
+- Module installation and removal are checked locally first, which costs one extra game request per call.
+
 - Compose uses `postgres:16`, not 17: existing local volumes hold version 16 data. The local server plan uses 17 for its own new stack.
 - `.idea/` is not shared; it was already listed in `.gitignore` but still tracked.
 - `feature-5/repo-cleanup` is based on `feature-4/local-server-plan`, because the roadmap is not on `main` yet.
@@ -23,7 +36,7 @@
 
 ## Next steps
 
-- Roadmap phase 1: update local spec v2.0.0 to v2.3.0 — `POST /register` now needs `AccountToken`, `PATCH /my/ships/{shipSymbol}/nav` response changed (both broken against live API).
+- Register an agent with a real `AccountToken` once. The spec defines `ships` in the response but lists `ship` as required, so the real field name is unconfirmed.
 - Roadmap phase 2: secure `/api/auth/*` (returns game tokens unauthenticated).
 - Pin the `postgres` image used by Testcontainers (`TestcontainersConfiguration.kt`).
 - First workflow run on GitHub has not been observed yet — check Actions tab after push.

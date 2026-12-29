@@ -12,9 +12,11 @@ The project consists of a Kotlin backend and a Compose Multiplatform UI.
 | `.devops/postgres` | Docker Compose file with PostgreSQL and pgAdmin. |
 | `docs` | Plan of a self-hosted game server and a copy of the 2.3.0 API specification. |
 
-The service calls `https://api.spacetraders.io/v2` through a client that `openapi-generator` builds from
-`SpaceTradersService/src/main/resources/specification/SpaceTraders.yml` during compilation. PostgreSQL stores the
-registered agents and their tokens. The UI shows a splash screen and does not call the backend yet.
+The service calls `https://api.spacetraders.io/v2` through a client that `openapi-generator` builds during compilation
+from the unmodified official specification in `docs/reference/SpaceTraders-2.3.0.json`. The Gradle task `adaptSpec` first
+adds the `Authorization` header parameter and names the responses after
+`SpaceTradersService/specification/response-names.properties`. A new operation needs a line in that file. PostgreSQL
+stores the registered agents and their tokens. The UI shows a splash screen and does not call the backend yet.
 
 ## Requirements
 
@@ -33,10 +35,12 @@ Database, on port 5432, with pgAdmin on <http://localhost:5050>:
 docker compose -f .devops/postgres/docker-compose.yml up -d
 ```
 
-Backend, on <http://localhost:8080>, with Swagger UI on <http://localhost:8080/swagger-ui.html>:
+Backend, on <http://localhost:8080>, with Swagger UI on <http://localhost:8080/swagger-ui.html>. The account token is
+needed only for registration, see [Tokens](#tokens):
 
 ```bash
 cd SpaceTradersService
+export SPACETRADERS_ACCOUNT_TOKEN=<account token>
 ./gradlew bootRun
 ```
 
@@ -64,8 +68,8 @@ to a network: `/api/auth/*` returns agent tokens without authentication.
 | `AccountToken` | Create an account on <https://my.spacetraders.io> and generate the token in its dashboard. | Only for `POST /register`, which creates an agent. |
 | `AgentToken` | Returned when an agent is registered. Valid until the next server reset. | Pass it in the `token` header of the service endpoints that act for an agent. |
 
-`POST /api/register` does not send an `AccountToken` yet, so the live game API rejects it. Until roadmap phase 1 is
-done, create the agent in the dashboard and use its `AgentToken`. Never commit a token.
+The service reads the `AccountToken` from the `SPACETRADERS_ACCOUNT_TOKEN` environment variable. Without it,
+`POST /api/register` returns 503 and the other endpoints work. Never commit a token.
 
 ## Build and tests
 

@@ -47,19 +47,19 @@
 
 ## Faza 1 — Zgodność z aktualnym API v2.3.0 (blokujące — część funkcji nie działa z produkcyjnym API)
 
-- [ ] Podmienić `src/main/resources/specification/SpaceTraders.yml` na aktualny spec i przegenerować klienta.
+- [x] Podmienić `src/main/resources/specification/SpaceTraders.yml` na aktualny spec i przegenerować klienta.
       Testy na MockServerze tego nie złapią — fixtury JSON w `src/test/resources/jsonresponses` są w formacie v2.0,
       trzeba je zaktualizować.
-- [ ] **Rejestracja:** `RegisterService` woła `register` bez tokena — produkcyjne API odrzuci to (401).
+- [x] **Rejestracja:** `RegisterService` woła `register` bez tokena — produkcyjne API odrzuci to (401).
       Dodać `AccountToken` jako sekret serwisu (zmienna środowiskowa, np. `SPACETRADERS_ACCOUNT_TOKEN`)
       i przekazywać go w `Authorization: Bearer`.
-- [ ] **Nawigacja:** dostosować `FleetService.patchShipNav` i kontroler do odpowiedzi `{ nav, fuel, events }`
+- [x] **Nawigacja:** dostosować `FleetService.patchShipNav` i kontroler do odpowiedzi `{ nav, fuel, events }`
       (obecny model `ShipNav` nie zdeserializuje nowej odpowiedzi).
-- [ ] `Faction.headquarters` opcjonalne — sprawdzić, czy `GET /factions` nie wywala się na frakcjach bez HQ.
-- [ ] Nowe endpointy w serwisie: moduły statku (list/install/remove) — analogicznie do mounts,
+- [x] `Faction.headquarters` opcjonalne — sprawdzić, czy `GET /factions` nie wywala się na frakcjach bez HQ.
+- [x] Nowe endpointy w serwisie: moduły statku (list/install/remove) — analogicznie do mounts,
       z walidacją w `ShipActionValidatorService`; `GET /market/supply-chain`.
-- [ ] `nextResetDate` w `/api/register` podawany przez klienta — zastąpić odczytem `serverResets.next` z `GET /`.
-- [ ] Mapowanie kodów błędów gry (pole `error.code`, np. 4266–4268) na czytelne odpowiedzi.
+- [x] `nextResetDate` w `/api/register` podawany przez klienta — zastąpić odczytem `serverResets.next` z `GET /`.
+- [x] Mapowanie kodów błędów gry (pole `error.code`, np. 4266–4268) na czytelne odpowiedzi.
 
 ## Faza 2 — Bezpieczeństwo i stabilność backendu
 
@@ -76,8 +76,8 @@
       `resetDate` w zapytaniu albo dezaktywować agentów, gdy `GET /` zwróci nowy `resetDate`.
 - [ ] Blokujące wywołania JPA w WebFlux (`RegisterService.save` bez `Dispatchers.IO`) — opakować spójnie
       albo przejść na R2DBC.
-- [ ] Obsługa błędów API gry: `ExceptionControllerAdvice` łapie tylko `NotFound`; 400/401/409/422/429/502
-      kończą się 500. Mapować `WebClientResponseException` na właściwe statusy i treść błędu z API.
+- [ ] Obsługa błędów API gry: statusy i treść błędu z API są już przekazywane (faza 1). Zostają błędy połączenia
+      i timeouty (`WebClientRequestException`), które nadal kończą się 500.
 - [ ] **Rate limit** zgodnie z docs: jeden wspólny limiter na konto (2 req/s, burst 30/60 s), bo limit liczy się
       per konto i per IP — wszystkie agenty i boty dzielą tę samą pulę. Retry z backoffem na 429 wg
       `x-ratelimit-reset`, retry na 502.
