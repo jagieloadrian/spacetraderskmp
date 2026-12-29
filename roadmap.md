@@ -105,15 +105,15 @@
 
 ## Faza 5 — Funkcje gry w UI (kolejność wg Quickstart z docs)
 
-- [ ] Rejestracja agenta (symbol 3–14 znaków, wybór frakcji) i logowanie.
-- [ ] Dashboard agenta: kredyty, siedziba, frakcja, liczba statków.
-- [ ] Kontrakty: lista, akceptacja, dostawa, realizacja (pierwsza misja z Quickstartu).
-- [ ] Stocznie: znalezienie waypointu z `SHIPYARD`, zakup statku (np. mining drone).
-- [ ] Flota: lista statków, szczegóły, dock/orbit, nawigacja i zmiana `flightMode` w locie, tankowanie, ładownia.
-- [ ] Wydobycie: survey → extract na asteroidach, jettison, refine/siphon dla statków z modułami.
-- [ ] Rynki: ceny, kupno/sprzedaż towarów, supply chain (`/market/supply-chain`).
-- [ ] Systemy i waypointy: lista + prosta mapa 2D systemu (Canvas), jump gate / warp, budowa jump gate'ów.
-- [ ] Outfitting: mounts i moduły (install/remove).
+- [x] Rejestracja agenta (symbol 3–14 znaków, wybór frakcji) i logowanie.
+- [x] Dashboard agenta: kredyty, siedziba, frakcja, liczba statków.
+- [x] Kontrakty: lista, akceptacja, dostawa, realizacja (pierwsza misja z Quickstartu).
+- [x] Stocznie: znalezienie waypointu z `SHIPYARD`, zakup statku (np. mining drone).
+- [x] Flota: lista statków, szczegóły, dock/orbit, nawigacja i zmiana `flightMode` w locie, tankowanie, ładownia.
+- [x] Wydobycie: survey → extract na asteroidach, jettison, refine/siphon dla statków z modułami.
+- [x] Rynki: ceny, kupno/sprzedaż towarów, supply chain (`/market/supply-chain`).
+- [x] Systemy i waypointy: lista + prosta mapa 2D systemu (Canvas), jump gate / warp, budowa jump gate'ów.
+- [x] Outfitting: mounts i moduły (install/remove).
 
 ## Faza 6 — Automatyzacja (boty)
 

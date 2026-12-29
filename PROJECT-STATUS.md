@@ -1,5 +1,11 @@
 # Project status
 
+## Completed (2026-12-29, branch `feature-10/game-screens`)
+
+- Roadmap phase 5 finished: agent registration, home, contracts, fleet, ship (navigation, cargo, extraction, equipment), systems with a map, waypoints (shipyard, market, jump gate, construction).
+- Three defects found while running the UI against the service: markets and shipyards were requested without the agent token, so the game hid the prices; the service sent `null` fields to the game; waypoints could not be listed by trait alone.
+- The flows were checked in headless Chrome with the real service and a fake game server, because no `AccountToken` was available.
+
 ## Completed (2026-12-29, branch `feature-9/ui-foundations`)
 
 - Roadmap phase 4 finished: Ktor client for the service, navigation, sign-in with OIDC (Authorization Code with PKCE, browser redirect on the web and a loopback address on desktop), Material 3 theme, countdown to the next reset.
@@ -41,6 +47,9 @@
 
 ## Decisions
 
+- An optional `@AgentToken` is `null` when the user has no agent, a required one answers 404.
+- Screens reload the ship after every action instead of merging partial responses.
+- No `@Preview` functions: `ScreenshotTest` renders every screen in light, dark and with doubled text.
 - No `shared` module: the UI declares only the fields it shows, the service uses generated models.
 - Access tokens stay in memory. After a page reload the user signs in again through the session of the identity provider.
 - The UI has no DI framework, one object graph is created in `createServices()`.
@@ -68,6 +77,7 @@
 
 ## Next steps
 
+- Scrapping and repairing ships have endpoints but no screen.
 - Register an agent with a real `AccountToken` once. The spec defines `ships` in the response but lists `ship` as required, so the real field name is unconfirmed.
 - Create the Authentik provider in the infra repository: group `spacetraders-user`, `groups` in the access token.
 - First workflow run on GitHub has not been observed yet — check Actions tab after push.
