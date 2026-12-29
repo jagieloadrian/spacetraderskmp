@@ -27,6 +27,13 @@ class RegisteredAgentService(
         withContext(Dispatchers.IO) { repository.save(agent) }
     }
 
+    suspend fun forgetAfterEarlyReset(ownerSub: String, nextReset: Instant): Boolean {
+        val agent = findActive(ownerSub) ?: return false
+        if (agent.resetDate == nextReset) return false
+        withContext(Dispatchers.IO) { repository.delete(agent) }
+        return true
+    }
+
     private suspend fun findActive(ownerSub: String): RegisteredAgent? =
         withContext(Dispatchers.IO) {
             repository.findFirstByOwnerSubAndResetDateAfterOrderByResetDateDesc(ownerSub, Instant.now())

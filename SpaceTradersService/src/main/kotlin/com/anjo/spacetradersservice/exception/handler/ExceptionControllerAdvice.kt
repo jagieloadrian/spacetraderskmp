@@ -1,12 +1,11 @@
 package com.anjo.spacetradersservice.exception.handler
 
+import com.anjo.spacetradersservice.exception.parseGameError
 import com.anjo.spacetradersservice.exception.AgentAlreadyRegisteredException
 import com.anjo.spacetradersservice.exception.MissingAccountTokenException
 import com.anjo.spacetradersservice.exception.NoActiveAgentException
 import com.anjo.spacetradersservice.exception.NonSpaceTraderValidException
 import com.anjo.spacetradersservice.exception.NonValidActionException
-import tools.jackson.core.JacksonException
-import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import io.netty.handler.timeout.ReadTimeoutException
 import org.springframework.http.HttpStatus
@@ -57,22 +56,15 @@ class ExceptionControllerAdvice(private val objectMapper: ObjectMapper) {
 
     @ExceptionHandler(WebClientResponseException::class)
     suspend fun handleGameError(gameExc: WebClientResponseException): ResponseEntity<ErrorMessageModel> {
-        val error = parseGameError(gameExc.responseBodyAsString)
+        val error = parseGameError(gameExc, objectMapper)
         val status = if (gameExc.statusCode == HttpStatus.UNAUTHORIZED) HttpStatus.BAD_GATEWAY else gameExc.statusCode
         val errorResponse = ErrorMessageModel(
-                errorMessage = error?.path("message")?.takeIf { it.isString }?.stringValue() ?: gameExc.message,
+                errorMessage = error.message,
                 httpStatusCode = status.value(),
-                gameErrorCode = error?.path("code")?.takeIf { it.isInt }?.intValue(),
+                gameErrorCode = error.code,
         )
         return ResponseEntity(errorResponse, status)
     }
-
-    private fun parseGameError(body: String): JsonNode? =
-        try {
-            objectMapper.readTree(body)?.path("error")
-        } catch (_: JacksonException) {
-            null
-        }
 }
 
 data class ErrorMessageModel(val errorMessage: String, val httpStatusCode: Int, val gameErrorCode: Int? = null)

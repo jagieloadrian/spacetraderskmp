@@ -49,6 +49,6 @@ class RegisterService(
         return registered.toResult()
     }
 
-    private suspend fun fetchNextReset(): Instant =
+    suspend fun fetchNextReset(): Instant =
         OffsetDateTime.parse(globalApi.getStatus().awaitSingle().serverResets.next).toInstant()
 }

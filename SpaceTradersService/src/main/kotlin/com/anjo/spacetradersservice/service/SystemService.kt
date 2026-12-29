@@ -20,7 +20,10 @@ import kotlinx.coroutines.reactor.awaitSingle
 import org.springframework.stereotype.Service
 
 @Service
-class SystemService(private val systemsApi: SystemsApi) {
+class SystemService(
+    private val systemsApi: SystemsApi,
+    private val marketPriceService: MarketPriceService,
+) {
 
     suspend fun getAllSystems(page: Int): SystemResponse {
         return systemsApi.getSystems(page, MAX_PAGE_SIZE)
@@ -51,6 +54,7 @@ class SystemService(private val systemsApi: SystemsApi) {
         return systemsApi.getMarket(systemId, waypointSymbol, token?.let(::prepareToken))
                 .awaitSingle()
                 .data
+                .also { marketPriceService.record(it) }
     }
 
     suspend fun getShipyard(systemId: String, waypointSymbol: String, token: String?): Shipyard {

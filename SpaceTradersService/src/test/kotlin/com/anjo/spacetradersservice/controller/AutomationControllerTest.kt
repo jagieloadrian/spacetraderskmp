@@ -1,0 +1,132 @@
+package com.anjo.spacetradersservice.controller
+
+import com.anjo.spacetradersservice.IntegrationTest
+import com.anjo.spacetradersservice.automation.ResetService
+import com.anjo.spacetradersservice.repository.AutomaticRegistrationRepository
+import com.anjo.spacetradersservice.repository.MarketPriceRepository
+import com.anjo.spacetradersservice.repository.RegisteredAgentRepository
+import com.anjo.spacetradersservice.testutils.mockExternalError
+import com.anjo.spacetradersservice.testutils.mockExternalQuery
+import io.kotest.assertions.nondeterministic.eventually
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldContain
+import io.restassured.RestAssured.get
+import io.restassured.RestAssured.given
+import io.restassured.http.ContentType
+import kotlinx.coroutines.runBlocking
+import org.hamcrest.Matchers.contains
+import org.hamcrest.Matchers.empty
+import org.hamcrest.Matchers.equalTo
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.GET
+import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.POST
+import kotlin.time.Duration.Companion.seconds
+
+class AutomationControllerTest : IntegrationTest() {
+
+    @Autowired
+    private lateinit var resetService: ResetService
+
+    @Autowired
+    private lateinit var registrations: AutomaticRegistrationRepository
+
+    @Autowired
+    private lateinit var agents: RegisteredAgentRepository
+
+    @Autowired
+    private lateinit var prices: MarketPriceRepository
+
+    @BeforeEach
+    fun clear() {
+        registrations.deleteAll()
+        prices.deleteAll()
+        agents.deleteAll()
+    }
+
+    @Test
+    fun `should show the bot only to its owner when it is started`() {
+        // given
+        testAgents.signIn()
+        mockExternalQuery(mockServerClient, GET, "/my/ships/SHIP-1", "/jsonresponses/fleet/nonValidShipResponse.json")
+
+        // when
+        startBot("SHIP-1", "MINING").then().statusCode(200).body("task", equalTo("MINING")).body("active", equalTo(true))
+
+        // then
+        get("/api/automation/bots").then().body("shipSymbol", contains("SHIP-1"))
+        given().delete("/api/automation/bots/SHIP-1").then().statusCode(204)
+        get("/api/automation/bots").then().body("", empty<Any>())
+        startBot("SHIP-1", "TRADING").then().statusCode(200)
+        testAgents.signIn()
+        get("/api/automation/bots").then().body("", empty<Any>())
+    }
+
+    @Test
+    fun `should stop the bot when its ship does not exist`() {
+        // given
+        testAgents.signIn()
+        mockExternalError(mockServerClient, GET, "/my/ships/GHOST", 404, """{"error":{"code":404,"message":"No ship"}}""")
+
+        // when
+        startBot("GHOST", "MINING")
+
+        // then
+        runBlocking {
+            eventually(10.seconds) {
+                get("/api/automation/bots").asString() shouldContain "\"active\":false"
+            }
+        }
+    }
+
+    @Test
+    fun `should reject the request when the task is unknown`() {
+        testAgents.signIn()
+        startBot("SHIP-1", "DANCING").then().statusCode(400)
+    }
+
+    @Test
+    fun `should register the agent again when the server was reset`() {
+        // given
+        testAgents.signIn()
+        mockExternalQuery(mockServerClient, GET, "/my/agent", "/jsonresponses/agentResponse.json")
+        mockExternalQuery(mockServerClient, GET, "/", "/jsonresponses/statusResponse.json")
+        mockExternalQuery(mockServerClient, POST, "/register", "/jsonresponses/registerResponse.json")
+        registrations.deleteAll()
+        given().put("/api/automation/registration").then().statusCode(200).body("enabled", equalTo(true))
+        val owner = registrations.findAll().single().ownerSub
+
+        // when
+        val beforeReset = agents.findAll().single { it.ownerSub == owner }
+        runBlocking { resetService.registerMissingAgents() }
+        agents.findAll().single { it.ownerSub == owner }.id shouldBe beforeReset.id
+        runBlocking { resetService.handleRejectedToken(owner) }
+        val afterReset = agents.findAll().single { it.ownerSub == owner }
+        runBlocking { resetService.handleRejectedToken(owner) }
+
+        // then
+        afterReset.id shouldNotBe beforeReset.id
+        agents.findAll().single { it.ownerSub == owner }.id shouldBe afterReset.id
+        given().delete("/api/automation/registration").then().statusCode(204)
+        get("/api/automation/registration").then().body("enabled", equalTo(false))
+    }
+
+    @Test
+    fun `should store one price per good when the market is read twice`() {
+        // given
+        val path = "/systems/X1-T/waypoints/X1-T-A1/market"
+        mockExternalQuery(mockServerClient, GET, path, "/jsonresponses/system/systemMarketResponse.json")
+
+        // when
+        repeat(2) { get("/api/solar-system/X1-T/waypoints/X1-T-A1/market").then().statusCode(200) }
+
+        // then
+        prices.findAll().toList() shouldHaveSize 1
+    }
+
+    private fun startBot(ship: String, task: String) =
+        given().contentType(ContentType.JSON).body("""{"task":"$task"}""").put("/api/automation/bots/$ship")
+}
