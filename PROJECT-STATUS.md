@@ -1,5 +1,10 @@
 # Project status
 
+## Completed (2026-12-29, branch `feature-11/automation`)
+
+- Roadmap phase 6 finished: bots for mining, contracts and trading, stored market prices, automatic registration after a server reset, a screen to control them.
+- Three bots played against a fake game server: contracts were fulfilled, ore was delivered and sold, the service was restarted and the server was reset. Not checked with a real agent.
+
 ## Completed (2026-12-29, branch `feature-10/game-screens`)
 
 - Roadmap phase 5 finished: agent registration, home, contracts, fleet, ship (navigation, cargo, extraction, equipment), systems with a map, waypoints (shipyard, market, jump gate, construction).
@@ -47,6 +52,10 @@
 
 ## Decisions
 
+- A bot step looks at the ship and does the next action, so bots keep no progress of their own and continue after a restart.
+- Bots stay inside one system and never buy ships, modules or mounts.
+- A trading bot spends at most half of the credits on one purchase.
+- Goods are dropped only when they were extracted and no market in the system buys them.
 - An optional `@AgentToken` is `null` when the user has no agent, a required one answers 404.
 - Screens reload the ship after every action instead of merging partial responses.
 - No `@Preview` functions: `ScreenshotTest` renders every screen in light, dark and with doubled text.
@@ -77,6 +86,7 @@
 
 ## Next steps
 
+- Trade routes between systems, siphoning and refining have no bot.
 - Scrapping and repairing ships have endpoints but no screen.
 - Register an agent with a real `AccountToken` once. The spec defines `ships` in the response but lists `ship` as required, so the real field name is unconfirmed.
 - Create the Authentik provider in the infra repository: group `spacetraders-user`, `groups` in the access token.

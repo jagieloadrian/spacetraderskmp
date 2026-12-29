@@ -100,6 +100,19 @@ Every `/api/**` request needs a bearer JWT whose `groups` claim contains `spacet
 All game requests share one limiter: 2 per second plus a burst of 30 per minute. The limit is kept in memory, so run
 one instance of the service.
 
+## Bots
+
+The service can play for a ship. The "Bots" screen or `/api/automation/bots` starts one bot per ship:
+
+| Task | Behaviour | Ship |
+|------|-----------|------|
+| `CONTRACTS` | Accepts or negotiates a contract, buys or mines the goods, delivers them and collects the payment. | Cargo hold; a mining laser when no market sells the good. |
+| `MINING` | Surveys when the ship has a surveyor, extracts, delivers to an active contract and sells the rest. | Mining laser and cargo hold. |
+| `TRADING` | Buys and sells on the most profitable known route within the system, using at most half of the credits. | Cargo hold. A ship without one records market prices. |
+
+Bots work in the system where the ship is, continue after a restart of the service and share the request limit with
+the UI. The screen also turns on automatic registration, which registers the same callsign after a server reset.
+
 ## Tokens
 
 | Token | Source | Use |

@@ -117,13 +117,13 @@
 
 ## Faza 6 — Automatyzacja (boty)
 
-- [ ] Scheduler w backendzie (coroutines) z poszanowaniem cooldownów, czasu przelotu (`route.arrival`)
+- [x] Scheduler w backendzie (coroutines) z poszanowaniem cooldownów, czasu przelotu (`route.arrival`)
       i wspólnego limitu zapytań z Fazy 2.
-- [ ] Pętla wydobycia: survey → extract → sprzedaż lub dostawa do kontraktu.
-- [ ] Automatyczna realizacja kontraktów (accept → zakup/wydobycie → deliver → fulfill → negotiate nowy).
-- [ ] Zapisywanie danych rynkowych (ceny, supply/activity) do bazy i wybór tras handlowych.
-- [ ] Obsługa resetu: wykrycie nowego `resetDate`, automatyczna rejestracja nowego agenta `AccountToken`em.
-- [ ] Podgląd i sterowanie botami z UI.
+- [x] Pętla wydobycia: survey → extract → sprzedaż lub dostawa do kontraktu.
+- [x] Automatyczna realizacja kontraktów (accept → zakup/wydobycie → deliver → fulfill → negotiate nowy).
+- [x] Zapisywanie danych rynkowych (ceny, supply/activity) do bazy i wybór tras handlowych.
+- [x] Obsługa resetu: wykrycie nowego `resetDate`, automatyczna rejestracja nowego agenta `AccountToken`em.
+- [x] Podgląd i sterowanie botami z UI.
 
 ## Faza 7 — Wdrożenie i dystrybucja
 
