@@ -16,7 +16,6 @@ import org.springframework.test.context.DynamicPropertySource
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(TestcontainersConfiguration::class, TestSignInConfiguration::class)
 abstract class IntegrationTest {
-
     protected val mockServerClient = TestMockServer.client
 
     @Autowired

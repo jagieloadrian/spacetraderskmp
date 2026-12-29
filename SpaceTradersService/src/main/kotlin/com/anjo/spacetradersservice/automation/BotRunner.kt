@@ -24,11 +24,14 @@ class BotRunner(
     private val objectMapper: ObjectMapper,
     routines: List<BotRoutine>,
 ) {
-
     private val log = LoggerFactory.getLogger(javaClass)
     private val routines = routines.associateBy { it.task }
 
-    suspend fun step(ownerSub: String, shipSymbol: String, task: BotTask): BotStep =
+    suspend fun step(
+        ownerSub: String,
+        shipSymbol: String,
+        task: BotTask,
+    ): BotStep =
         try {
             nextStep(ownerSub, shipSymbol, task)
         } catch (e: CancellationException) {
@@ -42,29 +45,50 @@ class BotRunner(
             BotStep("Stopped by an unexpected error, trying again", FAILURE_WAIT)
         }
 
-    private suspend fun nextStep(ownerSub: String, shipSymbol: String, task: BotTask): BotStep {
-        val token = registeredAgents.findActiveToken(ownerSub)
-            ?: return BotStep("Waiting for an agent in the current server reset", RETRY_WAIT)
+    private suspend fun nextStep(
+        ownerSub: String,
+        shipSymbol: String,
+        task: BotTask,
+    ): BotStep {
+        val token =
+            registeredAgents.findActiveToken(ownerSub)
+                ?: return BotStep("Waiting for an agent in the current server reset", RETRY_WAIT)
         val ship = operations.ship(shipSymbol, token)
         if (ship.nav.status == ShipNavStatus.IN_TRANSIT) {
             return BotStep(
                 "Flying to ${ship.nav.route.destination.symbol}",
-                timeUntil(ship.nav.route.arrival.toInstant()),
+                timeUntil(
+                    ship.nav.route.arrival
+                        .toInstant(),
+                ),
             )
         }
         return routines.getValue(task).step(ship, token)
     }
 
-    private suspend fun refused(response: WebClientResponseException, ownerSub: String): BotStep =
+    private suspend fun refused(
+        response: WebClientResponseException,
+        ownerSub: String,
+    ): BotStep =
         when {
             response.statusCode == HttpStatus.UNAUTHORIZED -> {
                 resets.handleRejectedToken(ownerSub)
                 BotStep("The game rejected the agent token", RETRY_WAIT)
             }
-            response.statusCode == HttpStatus.NOT_FOUND && response.isShipRequest() ->
+
+            response.statusCode == HttpStatus.NOT_FOUND && response.isShipRequest() -> {
                 BotStep("The ship does not exist", finished = true)
-            else -> BotStep("The game refused: ${parseGameError(response, objectMapper).message}", RETRY_WAIT)
+            }
+
+            else -> {
+                BotStep("The game refused: ${parseGameError(response, objectMapper).message}", RETRY_WAIT)
+            }
         }
 }
 
-private fun WebClientResponseException.isShipRequest() = request?.uri?.path?.substringBeforeLast('/')?.endsWith("/my/ships") == true
+private fun WebClientResponseException.isShipRequest() =
+    request
+        ?.uri
+        ?.path
+        ?.substringBeforeLast('/')
+        ?.endsWith("/my/ships") == true

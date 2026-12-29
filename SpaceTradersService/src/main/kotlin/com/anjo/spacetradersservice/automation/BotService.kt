@@ -36,8 +36,10 @@ class BotService(
     private val runner: BotRunner,
     private val resets: ResetService,
 ) : DisposableBean {
-
-    private data class Key(val ownerSub: String, val shipSymbol: String)
+    private data class Key(
+        val ownerSub: String,
+        val shipSymbol: String,
+    )
 
     private val log = LoggerFactory.getLogger(javaClass)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -64,33 +66,40 @@ class BotService(
         }
     }
 
-    suspend fun list(ownerSub: String): List<ShipBot> =
-        withContext(Dispatchers.IO) { repository.findByOwnerSubOrderByShipSymbol(ownerSub) }
+    suspend fun list(ownerSub: String): List<ShipBot> = withContext(Dispatchers.IO) { repository.findByOwnerSubOrderByShipSymbol(ownerSub) }
 
-    suspend fun start(ownerSub: String, shipSymbol: String, task: BotTask): ShipBot =
+    suspend fun start(
+        ownerSub: String,
+        shipSymbol: String,
+        task: BotTask,
+    ): ShipBot =
         lock.withLock {
             jobs.remove(Key(ownerSub, shipSymbol))?.cancelAndJoin()
-            val bot = withContext(Dispatchers.IO) {
-                val now = Instant.now()
-                val bot = repository.findByOwnerSubAndShipSymbol(ownerSub, shipSymbol)
-                    ?: ShipBot(ownerSub, shipSymbol, task, active = true, "", now)
-                bot.task = task
-                bot.active = true
-                bot.status = "Starting"
-                bot.updatedAt = now
-                repository.save(bot)
-            }
+            val bot =
+                withContext(Dispatchers.IO) {
+                    val now = Instant.now()
+                    val bot =
+                        repository.findByOwnerSubAndShipSymbol(ownerSub, shipSymbol)
+                            ?: ShipBot(ownerSub, shipSymbol, task, active = true, "", now)
+                    bot.task = task
+                    bot.active = true
+                    bot.status = "Starting"
+                    bot.updatedAt = now
+                    repository.save(bot)
+                }
             launchBot(bot)
             bot
         }
 
-    suspend fun stop(ownerSub: String, shipSymbol: String) =
-        lock.withLock {
-            jobs.remove(Key(ownerSub, shipSymbol))?.cancelAndJoin()
-            withContext(Dispatchers.IO) {
-                repository.findByOwnerSubAndShipSymbol(ownerSub, shipSymbol)?.let { repository.delete(it) }
-            }
+    suspend fun stop(
+        ownerSub: String,
+        shipSymbol: String,
+    ) = lock.withLock {
+        jobs.remove(Key(ownerSub, shipSymbol))?.cancelAndJoin()
+        withContext(Dispatchers.IO) {
+            repository.findByOwnerSubAndShipSymbol(ownerSub, shipSymbol)?.let { repository.delete(it) }
         }
+    }
 
     override fun destroy() {
         scope.cancel()
@@ -112,7 +121,10 @@ class BotService(
         } while (!step.finished)
     }
 
-    private fun record(bot: ShipBot, step: BotStep) {
+    private fun record(
+        bot: ShipBot,
+        step: BotStep,
+    ) {
         val stored = repository.findByOwnerSubAndShipSymbol(bot.ownerSub, bot.shipSymbol) ?: return
         stored.status = step.status.take(STATUS_LENGTH)
         stored.active = !step.finished

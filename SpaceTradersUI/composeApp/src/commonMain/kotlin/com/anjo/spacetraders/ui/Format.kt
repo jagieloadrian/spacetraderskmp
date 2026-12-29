@@ -5,7 +5,12 @@ private const val SEPARATOR = "\u00A0"
 
 fun formatNumber(value: Long): String {
     val digits = value.toString().removePrefix("-")
-    val grouped = digits.reversed().chunked(GROUP).joinToString(SEPARATOR) { it }.reversed()
+    val grouped =
+        digits
+            .reversed()
+            .chunked(GROUP)
+            .joinToString(SEPARATOR) { it }
+            .reversed()
     return if (value < 0) "-$grouped" else grouped
 }
 

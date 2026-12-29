@@ -19,9 +19,15 @@ class CargoSeller(
     private val atlas: SystemAtlas,
     private val prices: MarketPriceService,
 ) {
-
-    suspend fun unload(ship: Ship, token: String, keep: String? = null): BotStep? {
-        val goods = ship.cargo.inventory.map { it.symbol.value }.filter { it != keep && !isEquipment(it) }
+    suspend fun unload(
+        ship: Ship,
+        token: String,
+        keep: String? = null,
+    ): BotStep? {
+        val goods =
+            ship.cargo.inventory
+                .map { it.symbol.value }
+                .filter { it != keep && !isEquipment(it) }
         val good = goods.firstOrNull() ?: return null
         val map = atlas.map(ship.nav.systemSymbol)
         val target = bestBuyer(good, ship, map) ?: return dropUnsellable(ship, good, token)
@@ -29,15 +35,21 @@ class CargoSeller(
 
         operations.dock(ship, token)
         val market = operations.market(target, token)
-        val income = goods.sumOf { sellable ->
-            val offer = market.tradeGoods.orEmpty().firstOrNull { it.symbol.value == sellable }
-            if (offer == null) 0 else sellAll(ship, sellable, offer.tradeVolume, token)
-        }
+        val income =
+            goods.sumOf { sellable ->
+                val offer = market.tradeGoods.orEmpty().firstOrNull { it.symbol.value == sellable }
+                if (offer == null) 0 else sellAll(ship, sellable, offer.tradeVolume, token)
+            }
         operations.market(target, token)
         return BotStep("Sold cargo at $target for $income credits")
     }
 
-    private suspend fun sellAll(ship: Ship, good: String, tradeVolume: Int, token: String): Int {
+    private suspend fun sellAll(
+        ship: Ship,
+        good: String,
+        tradeVolume: Int,
+        token: String,
+    ): Int {
         var left = ship.unitsOf(good)
         var income = 0
         while (left > 0) {
@@ -48,12 +60,21 @@ class CargoSeller(
         return income
     }
 
-    private suspend fun bestBuyer(good: String, ship: Ship, map: SystemMap): String? {
-        val candidates = map.posts.filter { it.trades(good) }.map { it.waypoint.symbol }.toSet()
-        val bestKnown = prices
-            .inSystem(ship.nav.systemSymbol)
-            .filter { it.tradeSymbol == good && it.waypointSymbol in candidates }
-            .maxByOrNull { it.sellPrice }
+    private suspend fun bestBuyer(
+        good: String,
+        ship: Ship,
+        map: SystemMap,
+    ): String? {
+        val candidates =
+            map.posts
+                .filter { it.trades(good) }
+                .map { it.waypoint.symbol }
+                .toSet()
+        val bestKnown =
+            prices
+                .inSystem(ship.nav.systemSymbol)
+                .filter { it.tradeSymbol == good && it.waypointSymbol in candidates }
+                .maxByOrNull { it.sellPrice }
         if (bestKnown != null) return bestKnown.waypointSymbol
         val importers = map.posts.filter { good in it.imports }.map { it.waypoint.symbol }
         return importers
@@ -61,7 +82,11 @@ class CargoSeller(
             .minByOrNull { map.distance(ship.nav.waypointSymbol, it) }
     }
 
-    private suspend fun dropUnsellable(ship: Ship, good: String, token: String): BotStep {
+    private suspend fun dropUnsellable(
+        ship: Ship,
+        good: String,
+        token: String,
+    ): BotStep {
         if (!isExtracted(good)) return BotStep("No market in this system buys $good", NO_BUYER_WAIT)
         operations.jettison(ship, good, ship.unitsOf(good), token)
         return BotStep("Dropped $good, no market in this system buys it")

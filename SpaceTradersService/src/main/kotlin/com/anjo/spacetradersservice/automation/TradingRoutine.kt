@@ -21,10 +21,12 @@ class TradingRoutine(
     private val prices: MarketPriceService,
     private val seller: CargoSeller,
 ) : BotRoutine {
-
     override val task = BotTask.TRADING
 
-    override suspend fun step(ship: Ship, token: String): BotStep {
+    override suspend fun step(
+        ship: Ship,
+        token: String,
+    ): BotStep {
         seller.unload(ship, token)?.let { return it }
         val map = atlas.map(ship.nav.systemSymbol)
         if (map.posts.isEmpty()) return BotStep("This system has no market", IDLE_WAIT)
@@ -43,12 +45,18 @@ class TradingRoutine(
         return BotStep("Bought ${fresh.units} ${fresh.good} for $cost credits to sell at ${fresh.to}")
     }
 
-    private suspend fun scout(ship: Ship, map: SystemMap, known: List<MarketPrice>, token: String): BotStep {
+    private suspend fun scout(
+        ship: Ship,
+        map: SystemMap,
+        known: List<MarketPrice>,
+        token: String,
+    ): BotStep {
         val seen = known.groupBy { it.waypointSymbol }.mapValues { (_, offers) -> offers.maxOf { it.observedAt } }
         val here = ship.nav.waypointSymbol
-        val target = map.posts
-            .map { it.waypoint.symbol }
-            .minWith(compareBy({ seen[it] ?: Instant.EPOCH }, { map.distance(here, it) }))
+        val target =
+            map.posts
+                .map { it.waypoint.symbol }
+                .minWith(compareBy({ seen[it] ?: Instant.EPOCH }, { map.distance(here, it) }))
         val fresh = Instant.now().minus(PRICE_LIFETIME.toJavaDuration())
         if (seen[target]?.isAfter(fresh) == true) return BotStep("No profitable route, prices are current", SCOUT_WAIT)
         if (target != here) return operations.travel(ship, target, token)

@@ -6,6 +6,8 @@ import java.time.Instant
 import java.util.UUID
 
 interface RegisteredAgentRepository : CrudRepository<RegisteredAgent, UUID> {
-
-    fun findFirstByOwnerSubAndResetDateAfterOrderByResetDateDesc(ownerSub: String, now: Instant): RegisteredAgent?
+    fun findFirstByOwnerSubAndResetDateAfterOrderByResetDateDesc(
+        ownerSub: String,
+        now: Instant,
+    ): RegisteredAgent?
 }

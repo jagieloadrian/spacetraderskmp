@@ -1,6 +1,5 @@
 package com.anjo.spacetradersservice.configuration
 
-import org.hamcrest.CoreMatchers.`is`
 import com.anjo.spacetradersservice.TestcontainersConfiguration
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.GET
 import com.anjo.spacetradersservice.testutils.TestMockServer
@@ -15,6 +14,7 @@ import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.SignedJWT
 import io.restassured.RestAssured
 import io.restassured.RestAssured.given
+import org.hamcrest.CoreMatchers.`is`
 import org.hamcrest.CoreMatchers.nullValue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.params.ParameterizedTest
@@ -40,7 +40,6 @@ import kotlin.test.Test
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(TestcontainersConfiguration::class)
 class SecurityConfigTest {
-
     @LocalServerPort
     val port: Int = 0
 
@@ -61,14 +60,26 @@ class SecurityConfigTest {
     @Test
     fun `should return data when the token is valid and has the role`() {
         // when & then
-        given().auth().oauth2(token()).get("/api/status").then().statusCode(200)
+        given()
+            .auth()
+            .oauth2(token())
+            .get("/api/status")
+            .then()
+            .statusCode(200)
     }
 
     @ParameterizedTest
     @MethodSource("invalidTokens")
-    fun `should return 401 when the token is invalid`(name: String, token: String) {
+    fun `should return 401 when the token is invalid`(
+        name: String,
+        token: String,
+    ) {
         // when & then
-        given().auth().oauth2(token).get("/api/status").then()
+        given()
+            .auth()
+            .oauth2(token)
+            .get("/api/status")
+            .then()
             .statusCode(401)
             .body("errorMessage", `is`("Sign in is required"))
     }
@@ -77,13 +88,21 @@ class SecurityConfigTest {
     @ValueSource(strings = ["/api/status", "/api/fleet", "/api/register", "/api/auth/email", "/actuator/env"])
     fun `should return 401 when there is no token`(path: String) {
         // when & then
-        given().get(path).then().statusCode(401).body("httpStatusCode", `is`(401))
+        given()
+            .get(path)
+            .then()
+            .statusCode(401)
+            .body("httpStatusCode", `is`(401))
     }
 
     @Test
     fun `should return 403 when the token has no role`() {
         // when & then
-        given().auth().oauth2(token(groups = listOf("family"))).get("/api/status").then()
+        given()
+            .auth()
+            .oauth2(token(groups = listOf("family")))
+            .get("/api/status")
+            .then()
             .statusCode(403)
             .body("errorMessage", `is`("Role spacetraders-user is required"))
     }
@@ -115,7 +134,10 @@ class SecurityConfigTest {
             .options("/api/status")
             .then()
 
-    private fun MockServerClient.respondWith(path: String, body: String) {
+    private fun MockServerClient.respondWith(
+        path: String,
+        body: String,
+    ) {
         `when`(request().withPath(path)).respond(response().withContentType(MediaType.APPLICATION_JSON).withBody(body))
     }
 
@@ -133,13 +155,14 @@ class SecurityConfigTest {
         }
 
         @JvmStatic
-        fun invalidTokens(): List<Arguments> = listOf(
-            arguments("wrong audience", token(audience = "other-app")),
-            arguments("wrong issuer", token(issuer = "http://evil.example.com")),
-            arguments("expired", token(expiresAt = Instant.now().minusSeconds(3600))),
-            arguments("wrong signature", token(key = otherKey)),
-            arguments("not a token", "invalid"),
-        )
+        fun invalidTokens(): List<Arguments> =
+            listOf(
+                arguments("wrong audience", token(audience = "other-app")),
+                arguments("wrong issuer", token(issuer = "http://evil.example.com")),
+                arguments("expired", token(expiresAt = Instant.now().minusSeconds(3600))),
+                arguments("wrong signature", token(key = otherKey)),
+                arguments("not a token", "invalid"),
+            )
 
         private fun token(
             audience: String = "spacetraders",
@@ -148,13 +171,15 @@ class SecurityConfigTest {
             groups: List<String> = listOf("spacetraders-user"),
             key: RSAKey = signingKey,
         ): String {
-            val claims = JWTClaimsSet.Builder()
-                .subject("sub")
-                .audience(audience)
-                .issuer(issuer)
-                .expirationTime(Date.from(expiresAt))
-                .claim("groups", groups)
-                .build()
+            val claims =
+                JWTClaimsSet
+                    .Builder()
+                    .subject("sub")
+                    .audience(audience)
+                    .issuer(issuer)
+                    .expirationTime(Date.from(expiresAt))
+                    .claim("groups", groups)
+                    .build()
             val header = JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.keyID).build()
             return SignedJWT(header, claims).apply { sign(RSASSASigner(key)) }.serialize()
         }

@@ -37,7 +37,10 @@ private const val FUEL_UNIT = 100
 private val ARRIVAL_MARGIN = 1.seconds
 
 fun timeUntil(moment: Instant): Duration =
-    java.time.Duration.between(Instant.now(), moment).toKotlinDuration().coerceAtLeast(Duration.ZERO) + ARRIVAL_MARGIN
+    java.time.Duration
+        .between(Instant.now(), moment)
+        .toKotlinDuration()
+        .coerceAtLeast(Duration.ZERO) + ARRIVAL_MARGIN
 
 fun Ship.unitsOf(good: String): Int = cargo.inventory.firstOrNull { it.symbol.value == good }?.units ?: 0
 
@@ -53,13 +56,18 @@ class ShipOperations(
     private val systemService: SystemService,
     private val atlas: SystemAtlas,
 ) {
-
-    suspend fun ship(symbol: String, token: String): Ship =
-        fleetApi.getMyShip(symbol, prepareToken(token)).awaitSingle().data
+    suspend fun ship(
+        symbol: String,
+        token: String,
+    ): Ship = fleetApi.getMyShip(symbol, prepareToken(token)).awaitSingle().data
 
     suspend fun agent(token: String): Agent = agentsApi.getMyAgent(prepareToken(token)).awaitSingle().data
 
-    suspend fun travel(ship: Ship, target: String, token: String): BotStep {
+    suspend fun travel(
+        ship: Ship,
+        target: String,
+        token: String,
+    ): BotStep {
         val map = atlas.map(ship.nav.systemSymbol)
         val fuel = refuel(ship, map, token)
         val distance = ceil(map.distance(ship.nav.waypointSymbol, target)).toInt()
@@ -69,27 +77,41 @@ class ShipOperations(
         if (ship.nav.flightMode != mode) {
             fleetApi.patchShipNav(ship.symbol, prepareToken(token), PatchShipNavRequest(mode)).awaitSingle()
         }
-        val route = fleetApi
-            .navigateShip(ship.symbol, prepareToken(token), NavigateShipRequest(target))
-            .awaitSingle()
-            .data
-            .nav
-            .route
+        val route =
+            fleetApi
+                .navigateShip(ship.symbol, prepareToken(token), NavigateShipRequest(target))
+                .awaitSingle()
+                .data
+                .nav
+                .route
         return BotStep("Flying to $target", timeUntil(route.arrival.toInstant()))
     }
 
-    suspend fun dock(ship: Ship, token: String) {
+    suspend fun dock(
+        ship: Ship,
+        token: String,
+    ) {
         if (!ship.isDocked) fleetApi.dockShip(ship.symbol, prepareToken(token)).awaitSingle()
     }
 
-    suspend fun orbit(ship: Ship, token: String) {
+    suspend fun orbit(
+        ship: Ship,
+        token: String,
+    ) {
         if (ship.isDocked) fleetApi.orbitShip(ship.symbol, prepareToken(token)).awaitSingle()
     }
 
-    suspend fun market(waypoint: String, token: String): Market =
-        systemService.getMarket(waypoint.substringBeforeLast('-'), waypoint, token)
+    suspend fun market(
+        waypoint: String,
+        token: String,
+    ): Market = systemService.getMarket(waypoint.substringBeforeLast('-'), waypoint, token)
 
-    suspend fun sell(ship: Ship, good: String, units: Int, token: String): Int =
+    suspend fun sell(
+        ship: Ship,
+        good: String,
+        units: Int,
+        token: String,
+    ): Int =
         fleetApi
             .sellCargo(ship.symbol, prepareToken(token), SellCargoRequest(TradeSymbol.decode(good), units))
             .awaitSingle()
@@ -97,7 +119,12 @@ class ShipOperations(
             .transaction
             .totalPrice
 
-    suspend fun buy(ship: Ship, good: String, units: Int, token: String): Int =
+    suspend fun buy(
+        ship: Ship,
+        good: String,
+        units: Int,
+        token: String,
+    ): Int =
         fleetApi
             .purchaseCargo(ship.symbol, prepareToken(token), PurchaseCargoRequest(TradeSymbol.decode(good), units))
             .awaitSingle()
@@ -105,19 +132,32 @@ class ShipOperations(
             .transaction
             .totalPrice
 
-    suspend fun jettison(ship: Ship, good: String, units: Int, token: String) {
+    suspend fun jettison(
+        ship: Ship,
+        good: String,
+        units: Int,
+        token: String,
+    ) {
         fleetApi
             .jettison(ship.symbol, prepareToken(token), JettisonRequest(TradeSymbol.decode(good), units))
             .awaitSingle()
     }
 
-    suspend fun survey(ship: Ship, token: String): SurveyShipResponseData =
-        fleetApi.createSurvey(ship.symbol, prepareToken(token)).awaitSingle().data
+    suspend fun survey(
+        ship: Ship,
+        token: String,
+    ): SurveyShipResponseData = fleetApi.createSurvey(ship.symbol, prepareToken(token)).awaitSingle().data
 
-    suspend fun extract(ship: Ship, token: String): ExtractShipResponseData =
-        fleetApi.extractResources(ship.symbol, prepareToken(token)).awaitSingle().data
+    suspend fun extract(
+        ship: Ship,
+        token: String,
+    ): ExtractShipResponseData = fleetApi.extractResources(ship.symbol, prepareToken(token)).awaitSingle().data
 
-    suspend fun extract(ship: Ship, survey: Survey, token: String): ExtractShipResponseData {
+    suspend fun extract(
+        ship: Ship,
+        survey: Survey,
+        token: String,
+    ): ExtractShipResponseData {
         val data = fleetApi.extractResourcesWithSurvey(ship.symbol, prepareToken(token), survey).awaitSingle().data
         return ExtractShipResponseData(data.cooldown, data.extraction, data.cargo, data.events)
     }
@@ -132,30 +172,55 @@ class ShipOperations(
         return contracts
     }
 
-    suspend fun accept(contract: Contract, token: String) {
+    suspend fun accept(
+        contract: Contract,
+        token: String,
+    ) {
         contractsApi.acceptContract(contract.id, prepareToken(token)).awaitSingle()
     }
 
-    suspend fun deliver(contract: Contract, ship: Ship, good: String, units: Int, token: String): Contract =
+    suspend fun deliver(
+        contract: Contract,
+        ship: Ship,
+        good: String,
+        units: Int,
+        token: String,
+    ): Contract =
         contractsApi
             .deliverContract(contract.id, prepareToken(token), DeliverContractRequest(ship.symbol, good, units))
             .awaitSingle()
             .data
             .contract
 
-    suspend fun fulfill(contract: Contract, token: String) {
+    suspend fun fulfill(
+        contract: Contract,
+        token: String,
+    ) {
         contractsApi.fulfillContract(contract.id, prepareToken(token)).awaitSingle()
     }
 
-    suspend fun negotiate(ship: Ship, token: String): Contract =
-        fleetApi.negotiateContract(ship.symbol, prepareToken(token)).awaitSingle().data.contract
+    suspend fun negotiate(
+        ship: Ship,
+        token: String,
+    ): Contract =
+        fleetApi
+            .negotiateContract(ship.symbol, prepareToken(token))
+            .awaitSingle()
+            .data.contract
 
-    private suspend fun refuel(ship: Ship, map: SystemMap, token: String): Int {
+    private suspend fun refuel(
+        ship: Ship,
+        map: SystemMap,
+        token: String,
+    ): Int {
         val here = map.post(ship.nav.waypointSymbol)
         if (here?.trades(FUEL) != true || ship.fuel.capacity - ship.fuel.current < FUEL_UNIT) return ship.fuel.current
         return try {
             dock(ship, token)
-            fleetApi.refuelShip(ship.symbol, prepareToken(token), RefuelShipRequest()).awaitSingle().data.fuel.current
+            fleetApi
+                .refuelShip(ship.symbol, prepareToken(token), RefuelShipRequest())
+                .awaitSingle()
+                .data.fuel.current
         } catch (_: WebClientResponseException) {
             ship.fuel.current
         }

@@ -12,32 +12,34 @@ import kotlin.test.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class GameRateLimiterTest {
-
     @Test
-    fun `should allow two requests per second when the burst is used up`() = runTest {
-        // given
-        val limiter = GameRateLimiter(requestsPerSecond = 2, testTimeSource)
+    fun `should allow two requests per second when the burst is used up`() =
+        runTest {
+            // given
+            val limiter = GameRateLimiter(requestsPerSecond = 2, testTimeSource)
 
-        // when
-        val result = List(36) {
-            limiter.acquire()
-            currentTime
+            // when
+            val result =
+                List(36) {
+                    limiter.acquire()
+                    currentTime
+                }
+
+            // then
+            result.take(32).all { it == 0L } shouldBe true
+            result.drop(32) shouldContainExactly listOf(1000L, 1000L, 2000L, 2000L)
         }
 
-        // then
-        result.take(32).all { it == 0L } shouldBe true
-        result.drop(32) shouldContainExactly listOf(1000L, 1000L, 2000L, 2000L)
-    }
-
     @Test
-    fun `should share one limit when callers are concurrent`() = runTest {
-        // given
-        val limiter = GameRateLimiter(requestsPerSecond = 2, testTimeSource)
+    fun `should share one limit when callers are concurrent`() =
+        runTest {
+            // given
+            val limiter = GameRateLimiter(requestsPerSecond = 2, testTimeSource)
 
-        // when
-        List(34) { async { limiter.acquire() } }.awaitAll()
+            // when
+            List(34) { async { limiter.acquire() } }.awaitAll()
 
-        // then
-        currentTime shouldBe 1000L
-    }
+            // then
+            currentTime shouldBe 1000L
+        }
 }

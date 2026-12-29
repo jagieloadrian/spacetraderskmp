@@ -24,22 +24,30 @@ class StatusControllerTest {
     lateinit var statusController: StatusController
 
     @Test
-    fun `given status response when getStatus then return properly Status`(): Unit = runTest {
-        //given
-        val stats = DefaultSystemResponseStats(agents = 1, ships = 1, systems = 1, waypoints = 1)
-        val expected =
-            DefaultSystemResponse(status = "ok", version = "1.0", resetDate = "2024-01-01", description = "description",
-                    stats = stats, leaderboards = DefaultSystemResponseLeaderboards(listOf(), listOf()),
-                    serverResets = DefaultSystemResponseServerResets(next = "2024-02-01", frequency = "week"), announcements = listOf(),
-                    links = listOf())
+    fun `given status response when getStatus then return properly Status`(): Unit =
+        runTest {
+            // given
+            val stats = DefaultSystemResponseStats(agents = 1, ships = 1, systems = 1, waypoints = 1)
+            val expected =
+                DefaultSystemResponse(
+                    status = "ok",
+                    version = "1.0",
+                    resetDate = "2024-01-01",
+                    description = "description",
+                    stats = stats,
+                    leaderboards = DefaultSystemResponseLeaderboards(listOf(), listOf()),
+                    serverResets = DefaultSystemResponseServerResets(next = "2024-02-01", frequency = "week"),
+                    announcements = listOf(),
+                    links = listOf(),
+                )
 
-        coEvery { statusService.returnSystemInfo() } returns expected
+            coEvery { statusService.returnSystemInfo() } returns expected
 
-        //when
-        val actual = statusController.getStatus()
-        testScheduler.advanceUntilIdle()
+            // when
+            val actual = statusController.getStatus()
+            testScheduler.advanceUntilIdle()
 
-        //then
-        actual shouldBe expected
-    }
+            // then
+            actual shouldBe expected
+        }
 }

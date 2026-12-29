@@ -12,19 +12,22 @@ class GameRateLimiter(
     requestsPerSecond: Int,
     private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) {
-
     private val mutex = Mutex()
     private val windows = listOf(Window(limit = requestsPerSecond, period = 1.seconds), Window(limit = 30, period = 60.seconds))
 
-    suspend fun acquire() = mutex.withLock {
-        var now = timeSource.markNow()
-        while (windows.none { it.tryTake(now) }) {
-            delay(windows.minOf { it.timeToNextSlot(now) })
-            now = timeSource.markNow()
+    suspend fun acquire() =
+        mutex.withLock {
+            var now = timeSource.markNow()
+            while (windows.none { it.tryTake(now) }) {
+                delay(windows.minOf { it.timeToNextSlot(now) })
+                now = timeSource.markNow()
+            }
         }
-    }
 
-    private class Window(private val limit: Int, private val period: Duration) {
+    private class Window(
+        private val limit: Int,
+        private val period: Duration,
+    ) {
         private val taken = ArrayDeque<ComparableTimeMark>()
 
         fun tryTake(now: ComparableTimeMark): Boolean {

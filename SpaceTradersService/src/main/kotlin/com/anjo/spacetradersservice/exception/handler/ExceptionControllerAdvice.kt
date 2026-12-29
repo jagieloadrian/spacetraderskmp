@@ -1,12 +1,11 @@
 package com.anjo.spacetradersservice.exception.handler
 
-import com.anjo.spacetradersservice.exception.parseGameError
 import com.anjo.spacetradersservice.exception.AgentAlreadyRegisteredException
 import com.anjo.spacetradersservice.exception.MissingAccountTokenException
 import com.anjo.spacetradersservice.exception.NoActiveAgentException
 import com.anjo.spacetradersservice.exception.NonSpaceTraderValidException
 import com.anjo.spacetradersservice.exception.NonValidActionException
-import tools.jackson.databind.ObjectMapper
+import com.anjo.spacetradersservice.exception.parseGameError
 import io.netty.handler.timeout.ReadTimeoutException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -14,10 +13,12 @@ import org.springframework.web.bind.annotation.ControllerAdvice
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.reactive.function.client.WebClientRequestException
 import org.springframework.web.reactive.function.client.WebClientResponseException
+import tools.jackson.databind.ObjectMapper
 
 @ControllerAdvice
-class ExceptionControllerAdvice(private val objectMapper: ObjectMapper) {
-
+class ExceptionControllerAdvice(
+    private val objectMapper: ObjectMapper,
+) {
     @ExceptionHandler(NonSpaceTraderValidException::class)
     suspend fun handleNonValidException(nonValidExc: NonSpaceTraderValidException): ResponseEntity<ErrorMessageModel> {
         val errorResponse = ErrorMessageModel(nonValidExc.message ?: "", HttpStatus.BAD_REQUEST.value())
@@ -58,13 +59,18 @@ class ExceptionControllerAdvice(private val objectMapper: ObjectMapper) {
     suspend fun handleGameError(gameExc: WebClientResponseException): ResponseEntity<ErrorMessageModel> {
         val error = parseGameError(gameExc, objectMapper)
         val status = if (gameExc.statusCode == HttpStatus.UNAUTHORIZED) HttpStatus.BAD_GATEWAY else gameExc.statusCode
-        val errorResponse = ErrorMessageModel(
+        val errorResponse =
+            ErrorMessageModel(
                 errorMessage = error.message,
                 httpStatusCode = status.value(),
                 gameErrorCode = error.code,
-        )
+            )
         return ResponseEntity(errorResponse, status)
     }
 }
 
-data class ErrorMessageModel(val errorMessage: String, val httpStatusCode: Int, val gameErrorCode: Int? = null)
+data class ErrorMessageModel(
+    val errorMessage: String,
+    val httpStatusCode: Int,
+    val gameErrorCode: Int? = null,
+)

@@ -23,10 +23,12 @@ class ContractRoutine(
     private val desk: ContractDesk,
     private val mining: MiningRoutine,
 ) : BotRoutine {
-
     override val task = BotTask.CONTRACTS
 
-    override suspend fun step(ship: Ship, token: String): BotStep {
+    override suspend fun step(
+        ship: Ship,
+        token: String,
+    ): BotStep {
         if (ship.cargo.capacity == 0) return BotStep("The ship has no cargo hold", IDLE_WAIT)
         val contracts = operations.contracts(token)
         val contract = desk.active(contracts) ?: return obtain(ship, contracts, token)
@@ -44,7 +46,11 @@ class ContractRoutine(
         }
     }
 
-    private suspend fun obtain(ship: Ship, contracts: List<Contract>, token: String): BotStep {
+    private suspend fun obtain(
+        ship: Ship,
+        contracts: List<Contract>,
+        token: String,
+    ): BotStep {
         val now = OffsetDateTime.now()
         val offered = contracts.firstOrNull { !it.accepted && it.deadlineToAccept?.isAfter(now) != false }
         if (offered != null) {
@@ -73,8 +79,13 @@ class ContractRoutine(
         if (supplier != ship.nav.waypointSymbol) return operations.travel(ship, supplier, token)
 
         operations.dock(ship, token)
-        val offer = operations.market(supplier, token).tradeGoods.orEmpty().firstOrNull { it.symbol.value == good }
-            ?: return BotStep("$supplier does not sell $good now", PRICE_WAIT)
+        val offer =
+            operations
+                .market(supplier, token)
+                .tradeGoods
+                .orEmpty()
+                .firstOrNull { it.symbol.value == good }
+                ?: return BotStep("$supplier does not sell $good now", PRICE_WAIT)
         val payment = contract.terms.payment
         if (offer.purchasePrice.toLong() * delivery.unitsLeft > payment.onAccepted + payment.onFulfilled) {
             if (canMine(ship, delivery)) return mining.step(ship, token)
@@ -87,15 +98,22 @@ class ContractRoutine(
         return BotStep("Bought $units $good for $cost credits")
     }
 
-    private fun canMine(ship: Ship, delivery: ContractDeliverGood) = ship.canExtract() && isExtracted(delivery.tradeSymbol)
+    private fun canMine(
+        ship: Ship,
+        delivery: ContractDeliverGood,
+    ) = ship.canExtract() && isExtracted(delivery.tradeSymbol)
 
-    private suspend fun supplier(ship: Ship, good: String): String? {
+    private suspend fun supplier(
+        ship: Ship,
+        good: String,
+    ): String? {
         val map = atlas.map(ship.nav.systemSymbol)
         val sellers = map.posts.filter { it.sells(good) }.map { it.waypoint.symbol }
-        val cheapestKnown = prices
-            .inSystem(ship.nav.systemSymbol)
-            .filter { it.tradeSymbol == good && it.waypointSymbol in sellers }
-            .minByOrNull { it.purchasePrice }
+        val cheapestKnown =
+            prices
+                .inSystem(ship.nav.systemSymbol)
+                .filter { it.tradeSymbol == good && it.waypointSymbol in sellers }
+                .minByOrNull { it.purchasePrice }
         return cheapestKnown?.waypointSymbol ?: sellers.minByOrNull { map.distance(ship.nav.waypointSymbol, it) }
     }
 }

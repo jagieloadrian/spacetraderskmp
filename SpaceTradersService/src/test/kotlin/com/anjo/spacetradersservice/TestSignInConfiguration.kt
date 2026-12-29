@@ -11,18 +11,22 @@ import reactor.core.publisher.Mono
 
 @TestConfiguration(proxyBeanMethods = false)
 class TestSignInConfiguration {
+    @Bean
+    fun testJwtDecoder() =
+        ReactiveJwtDecoder { token ->
+            Mono.just(
+                Jwt
+                    .withTokenValue(token)
+                    .header("alg", "none")
+                    .subject(token)
+                    .claim("groups", listOf("spacetraders-user"))
+                    .build(),
+            )
+        }
 
     @Bean
-    fun testJwtDecoder() = ReactiveJwtDecoder { token ->
-        Mono.just(
-            Jwt.withTokenValue(token)
-                .header("alg", "none")
-                .subject(token)
-                .claim("groups", listOf("spacetraders-user"))
-                .build(),
-        )
-    }
-
-    @Bean
-    fun testAgents(repository: RegisteredAgentRepository, tokenCipher: TokenCipher) = TestAgents(repository, tokenCipher)
+    fun testAgents(
+        repository: RegisteredAgentRepository,
+        tokenCipher: TokenCipher,
+    ) = TestAgents(repository, tokenCipher)
 }

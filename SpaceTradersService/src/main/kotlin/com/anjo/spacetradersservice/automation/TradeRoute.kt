@@ -27,7 +27,12 @@ fun bestRoute(
             route.profit / (map.distance(here, route.from) + map.distance(route.from, route.to) + HANDLING_DISTANCE)
         }
 
-private fun route(source: MarketPrice, target: MarketPrice, capacity: Int, budget: Int): TradeRoute? {
+private fun route(
+    source: MarketPrice,
+    target: MarketPrice,
+    capacity: Int,
+    budget: Int,
+): TradeRoute? {
     val margin = target.sellPrice - source.purchasePrice
     if (margin <= 0 || source.purchasePrice <= 0) return null
     val units = minOf(source.tradeVolume, capacity, budget / source.purchasePrice)

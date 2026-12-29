@@ -2,6 +2,8 @@ package com.anjo.spacetradersservice.controller
 
 import com.anjo.spacetradersservice.IntegrationTest
 import com.anjo.spacetradersservice.automation.ResetService
+import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.GET
+import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.POST
 import com.anjo.spacetradersservice.repository.AutomaticRegistrationRepository
 import com.anjo.spacetradersservice.repository.MarketPriceRepository
 import com.anjo.spacetradersservice.repository.RegisteredAgentRepository
@@ -22,12 +24,9 @@ import org.hamcrest.Matchers.equalTo
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.GET
-import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.POST
 import kotlin.time.Duration.Companion.seconds
 
 class AutomationControllerTest : IntegrationTest() {
-
     @Autowired
     private lateinit var resetService: ResetService
 
@@ -54,7 +53,11 @@ class AutomationControllerTest : IntegrationTest() {
         mockExternalQuery(mockServerClient, GET, "/my/ships/SHIP-1", "/jsonresponses/fleet/nonValidShipResponse.json")
 
         // when
-        startBot("SHIP-1", "MINING").then().statusCode(200).body("task", equalTo("MINING")).body("active", equalTo(true))
+        startBot("SHIP-1", "MINING")
+            .then()
+            .statusCode(200)
+            .body("task", equalTo("MINING"))
+            .body("active", equalTo(true))
 
         // then
         get("/api/automation/bots").then().body("shipSymbol", contains("SHIP-1"))
@@ -96,7 +99,11 @@ class AutomationControllerTest : IntegrationTest() {
         mockExternalQuery(mockServerClient, GET, "/", "/jsonresponses/statusResponse.json")
         mockExternalQuery(mockServerClient, POST, "/register", "/jsonresponses/registerResponse.json")
         registrations.deleteAll()
-        given().put("/api/automation/registration").then().statusCode(200).body("enabled", equalTo(true))
+        given()
+            .put("/api/automation/registration")
+            .then()
+            .statusCode(200)
+            .body("enabled", equalTo(true))
         val owner = registrations.findAll().single().ownerSub
 
         // when
@@ -127,6 +134,8 @@ class AutomationControllerTest : IntegrationTest() {
         prices.findAll().toList() shouldHaveSize 1
     }
 
-    private fun startBot(ship: String, task: String) =
-        given().contentType(ContentType.JSON).body("""{"task":"$task"}""").put("/api/automation/bots/$ship")
+    private fun startBot(
+        ship: String,
+        task: String,
+    ) = given().contentType(ContentType.JSON).body("""{"task":"$task"}""").put("/api/automation/bots/$ship")
 }

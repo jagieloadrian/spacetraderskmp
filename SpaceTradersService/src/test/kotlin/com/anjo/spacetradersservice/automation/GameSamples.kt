@@ -58,7 +58,9 @@ object GameSamples {
         fuelCapacity: Int = 400,
     ): Ship {
         val type = map.waypoints.first { it.symbol == at }.type
-        val destination = baseShip.nav.route.destination.copy(symbol = at, type = type, systemSymbol = "X1-T")
+        val destination =
+            baseShip.nav.route.destination
+                .copy(symbol = at, type = type, systemSymbol = "X1-T")
         return baseShip.copy(
             symbol = "SHIP-1",
             nav =
@@ -109,14 +111,27 @@ object GameSamples {
         offers: List<MarketTradeGood>? = null,
     ) = Market(symbol, exports.map(::good), imports.map(::good), emptyList(), tradeGoods = offers)
 
-    fun offer(good: String, buy: Int, sell: Int, volume: Int = 20) =
-        MarketTradeGood(TradeSymbol.valueOf(good), MarketTradeGood.Type.EXCHANGE, volume, SupplyLevel.MODERATE, buy, sell)
+    fun offer(
+        good: String,
+        buy: Int,
+        sell: Int,
+        volume: Int = 20,
+    ) = MarketTradeGood(TradeSymbol.valueOf(good), MarketTradeGood.Type.EXCHANGE, volume, SupplyLevel.MODERATE, buy, sell)
 
-    fun price(waypoint: String, good: String, buy: Int, sell: Int, volume: Int = 20, observedAt: Instant = Instant.now()) =
-        MarketPrice("X1-T", waypoint, good, offer(good, buy, sell, volume), observedAt)
+    fun price(
+        waypoint: String,
+        good: String,
+        buy: Int,
+        sell: Int,
+        volume: Int = 20,
+        observedAt: Instant = Instant.now(),
+    ) = MarketPrice("X1-T", waypoint, good, offer(good, buy, sell, volume), observedAt)
 
     private fun good(symbol: String) = TradeGood(TradeSymbol.valueOf(symbol), symbol, symbol)
 
-    private fun waypoint(symbol: String, type: WaypointType, x: Int) =
-        Waypoint(symbol, type, "X1-T", x, 0, emptyList(), emptyList(), isUnderConstruction = false)
+    private fun waypoint(
+        symbol: String,
+        type: WaypointType,
+        x: Int,
+    ) = Waypoint(symbol, type, "X1-T", x, 0, emptyList(), emptyList(), isUnderConstruction = false)
 }

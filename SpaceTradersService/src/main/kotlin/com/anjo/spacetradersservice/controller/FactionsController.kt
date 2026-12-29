@@ -12,17 +12,17 @@ import org.springframework.web.bind.annotation.RestController
 
 @RestController
 @RequestMapping("/api/factions")
-class FactionsController(val factionService: FactionService) {
-
+class FactionsController(
+    val factionService: FactionService,
+) {
     @GetMapping
-    suspend fun getAllFactions(@RequestParam(required = false) page: Int = 1): FactionsResponse {
-        return factionService.getAllFactions(page)
-    }
+    suspend fun getAllFactions(
+        @RequestParam(required = false) page: Int = 1,
+    ): FactionsResponse = factionService.getAllFactions(page)
 
     @GetMapping("/{factionId}")
     suspend fun getFaction(
-            @PathVariable factionId: String,
-            @AgentToken token: String): Faction {
-        return factionService.getFaction(factionId, token)
-    }
+        @PathVariable factionId: String,
+        @AgentToken token: String,
+    ): Faction = factionService.getFaction(factionId, token)
 }

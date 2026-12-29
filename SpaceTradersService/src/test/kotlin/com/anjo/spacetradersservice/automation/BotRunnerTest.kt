@@ -41,57 +41,66 @@ class BotRunnerTest {
     }
 
     @Test
-    fun `should wait for the arrival when the ship is in transit`() = runTest {
-        // given
-        val flying = ship(status = ShipNavStatus.IN_TRANSIT)
-        val route = flying.nav.route.copy(arrival = OffsetDateTime.now().plusSeconds(90))
-        coEvery { operations.ship("SHIP-1", TOKEN) } returns flying.copy(nav = flying.nav.copy(route = route))
+    fun `should wait for the arrival when the ship is in transit`() =
+        runTest {
+            // given
+            val flying = ship(status = ShipNavStatus.IN_TRANSIT)
+            val route = flying.nav.route.copy(arrival = OffsetDateTime.now().plusSeconds(90))
+            coEvery { operations.ship("SHIP-1", TOKEN) } returns flying.copy(nav = flying.nav.copy(route = route))
 
-        // when
-        val step = step()
+            // when
+            val step = step()
 
-        // then
-        (step.wait in 85.seconds..92.seconds) shouldBe true
-        coVerify(exactly = 0) { routine.step(any(), any()) }
-    }
-
-    @Test
-    fun `should wait for an agent when the server was reset`() = runTest {
-        coEvery { agents.findActiveToken(OWNER) } returns null
-        step().status shouldContain "Waiting for an agent"
-    }
+            // then
+            (step.wait in 85.seconds..92.seconds) shouldBe true
+            coVerify(exactly = 0) { routine.step(any(), any()) }
+        }
 
     @Test
-    fun `should check for a reset when the game rejects the token`() = runTest {
-        coEvery { operations.ship("SHIP-1", TOKEN) } throws refused(401, "/my/ships/SHIP-1")
-        step().wait shouldBe 1.minutes
-        coVerify { resets.handleRejectedToken(OWNER) }
-    }
+    fun `should wait for an agent when the server was reset`() =
+        runTest {
+            coEvery { agents.findActiveToken(OWNER) } returns null
+            step().status shouldContain "Waiting for an agent"
+        }
 
     @Test
-    fun `should finish when the ship does not exist`() = runTest {
-        coEvery { operations.ship("SHIP-1", TOKEN) } throws refused(404, "/my/ships/SHIP-1")
-        step().finished shouldBe true
-    }
+    fun `should check for a reset when the game rejects the token`() =
+        runTest {
+            coEvery { operations.ship("SHIP-1", TOKEN) } throws refused(401, "/my/ships/SHIP-1")
+            step().wait shouldBe 1.minutes
+            coVerify { resets.handleRejectedToken(OWNER) }
+        }
 
     @Test
-    fun `should show the reason and retry when the game refuses an action`() = runTest {
-        // given
-        coEvery { routine.step(any(), TOKEN) } throws refused(400, "/my/ships/SHIP-1/sell")
-
-        // then
-        step() shouldBe BotStep("The game refused: Not enough cargo", 1.minutes)
-    }
+    fun `should finish when the ship does not exist`() =
+        runTest {
+            coEvery { operations.ship("SHIP-1", TOKEN) } throws refused(404, "/my/ships/SHIP-1")
+            step().finished shouldBe true
+        }
 
     @Test
-    fun `should keep running when the routine fails unexpectedly`() = runTest {
-        coEvery { routine.step(any(), TOKEN) } throws IllegalStateException("bug")
-        step() shouldBe BotStep("Stopped by an unexpected error, trying again", 5.minutes)
-    }
+    fun `should show the reason and retry when the game refuses an action`() =
+        runTest {
+            // given
+            coEvery { routine.step(any(), TOKEN) } throws refused(400, "/my/ships/SHIP-1/sell")
+
+            // then
+            step() shouldBe BotStep("The game refused: Not enough cargo", 1.minutes)
+        }
+
+    @Test
+    fun `should keep running when the routine fails unexpectedly`() =
+        runTest {
+            coEvery { routine.step(any(), TOKEN) } throws IllegalStateException("bug")
+            step() shouldBe BotStep("Stopped by an unexpected error, trying again", 5.minutes)
+        }
 
     private suspend fun step() = runner.step(OWNER, "SHIP-1", BotTask.MINING)
 
-    private fun refused(status: Int, path: String): WebClientResponseException {
+    private fun refused(
+        status: Int,
+        path: String,
+    ): WebClientResponseException {
         val request = mockk<HttpRequest>()
         every { request.uri } returns URI("https://game.example.com/v2$path")
         every { request.method } returns HttpMethod.GET

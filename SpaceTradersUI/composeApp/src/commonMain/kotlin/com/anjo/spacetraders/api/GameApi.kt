@@ -95,8 +95,7 @@ class GameApi(
         mode: String,
     ) = execute(HttpMethod.Patch, "fleet", ship, "flight-mode") { json(FlightModeRequest(mode)) }
 
-    suspend fun refuel(ship: String): TradeResult =
-        call(HttpMethod.Post, "fleet", ship, "refuel-ship") { json(JsonObject(emptyMap())) }
+    suspend fun refuel(ship: String): TradeResult = call(HttpMethod.Post, "fleet", ship, "refuel-ship") { json(JsonObject(emptyMap())) }
 
     suspend fun jettison(
         ship: String,
@@ -161,8 +160,7 @@ class GameApi(
 
     suspend fun jumpGate(waypoint: String): JumpGate = call(HttpMethod.Get, *waypointPath(waypoint), "jump-gate")
 
-    suspend fun construction(waypoint: String): Construction =
-        call(HttpMethod.Get, *waypointPath(waypoint), "construction")
+    suspend fun construction(waypoint: String): Construction = call(HttpMethod.Get, *waypointPath(waypoint), "construction")
 
     suspend fun supplyConstruction(
         waypoint: String,
@@ -240,8 +238,7 @@ class GameApi(
         }
     }
 
-    private fun unexpectedResponse(response: HttpResponse) =
-        ApiException("The server sent an unexpected response", response.status.value)
+    private fun unexpectedResponse(response: HttpResponse) = ApiException("The server sent an unexpected response", response.status.value)
 
     private suspend fun send(
         method: HttpMethod,

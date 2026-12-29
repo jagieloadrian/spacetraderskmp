@@ -8,32 +8,40 @@ import org.mockserver.model.HttpResponse.response
 import org.mockserver.verify.VerificationTimes
 import org.springframework.core.io.ClassPathResource
 
-fun readJson(path: String): String {
-    return ClassPathResource(path).inputStream.readAllBytes().toString(Charsets.UTF_8)
-}
+fun readJson(path: String): String = ClassPathResource(path).inputStream.readAllBytes().toString(Charsets.UTF_8)
 
-fun defaultHeader(): Header {
-    return Header("Content-Type", "application/json; charset=utf-8")
-}
+fun defaultHeader(): Header = Header("Content-Type", "application/json; charset=utf-8")
 
-fun MockServerClient.verifyMockServerRequest(method: String, path: String, times: Int) {
+fun MockServerClient.verifyMockServerRequest(
+    method: String,
+    path: String,
+    times: Int,
+) {
     this.verify(
-            request().withMethod(method).withPath(path),
-            VerificationTimes.exactly(times)
+        request().withMethod(method).withPath(path),
+        VerificationTimes.exactly(times),
     )
 }
 
-fun mockExternalQueryWithAuth(mockServerClient: MockServerClient , token: String, requestMethod: RequestMethod, path: String, jsonPath: String) {
-    mockServerClient.`when`(
+fun mockExternalQueryWithAuth(
+    mockServerClient: MockServerClient,
+    token: String,
+    requestMethod: RequestMethod,
+    path: String,
+    jsonPath: String,
+) {
+    mockServerClient
+        .`when`(
             request()
-                    .withHeader("Authorization", "Bearer $token")
-                    .withMethod(requestMethod.name)
-                    .withPath(path))
-            .respond(response()
-                    .withStatusCode(200)
-                    .withHeaders(defaultHeader())
-                    .withBody(readJson(jsonPath)))
-
+                .withHeader("Authorization", "Bearer $token")
+                .withMethod(requestMethod.name)
+                .withPath(path),
+        ).respond(
+            response()
+                .withStatusCode(200)
+                .withHeaders(defaultHeader())
+                .withBody(readJson(jsonPath)),
+        )
 }
 
 fun mockExternalError(
@@ -43,18 +51,26 @@ fun mockExternalError(
     statusCode: Int,
     body: String,
 ) {
-    mockServerClient.`when`(request().withMethod(requestMethod.name).withPath(path))
+    mockServerClient
+        .`when`(request().withMethod(requestMethod.name).withPath(path))
         .respond(response().withStatusCode(statusCode).withHeaders(defaultHeader()).withBody(body))
 }
 
-fun mockExternalQuery(mockServerClient: MockServerClient , requestMethod: RequestMethod, path: String, jsonPath: String) {
-    mockServerClient.`when`(
+fun mockExternalQuery(
+    mockServerClient: MockServerClient,
+    requestMethod: RequestMethod,
+    path: String,
+    jsonPath: String,
+) {
+    mockServerClient
+        .`when`(
             request()
-                    .withMethod(requestMethod.name)
-                    .withPath(path))
-            .respond(response()
-                    .withStatusCode(200)
-                    .withHeaders(defaultHeader())
-                    .withBody(readJson(jsonPath)))
-
+                .withMethod(requestMethod.name)
+                .withPath(path),
+        ).respond(
+            response()
+                .withStatusCode(200)
+                .withHeaders(defaultHeader())
+                .withBody(readJson(jsonPath)),
+        )
 }

@@ -15,18 +15,25 @@ import reactor.core.publisher.Mono
 @Configuration
 @Profile("local")
 class LocalSignInConfiguration {
-
     @Bean
     fun localJwtDecoder(
         @Value("\${local.user.sub}") sub: String,
         @Value("\${local.user.groups}") groups: List<String>,
     ) = ReactiveJwtDecoder { token ->
-        Mono.just(Jwt.withTokenValue(token).header("alg", "none").subject(sub).claim("groups", groups).build())
+        Mono.just(
+            Jwt
+                .withTokenValue(token)
+                .header("alg", "none")
+                .subject(sub)
+                .claim("groups", groups)
+                .build(),
+        )
     }
 
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE)
-    fun localSignInFilter() = WebFilter { exchange, chain ->
-        chain.filter(exchange.mutate().request { it.header(HttpHeaders.AUTHORIZATION, "Bearer local") }.build())
-    }
+    fun localSignInFilter() =
+        WebFilter { exchange, chain ->
+            chain.filter(exchange.mutate().request { it.header(HttpHeaders.AUTHORIZATION, "Bearer local") }.build())
+        }
 }

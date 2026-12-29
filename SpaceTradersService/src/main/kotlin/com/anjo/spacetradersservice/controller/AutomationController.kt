@@ -18,7 +18,9 @@ import org.springframework.web.bind.annotation.RestController
 import java.security.Principal
 import java.time.Instant
 
-data class BotRequest(val task: BotTask)
+data class BotRequest(
+    val task: BotTask,
+)
 
 data class BotResponse(
     val shipSymbol: String,
@@ -28,7 +30,11 @@ data class BotResponse(
     val updatedAt: Instant,
 )
 
-data class RegistrationSettings(val enabled: Boolean, val symbol: String? = null, val faction: String? = null)
+data class RegistrationSettings(
+    val enabled: Boolean,
+    val symbol: String? = null,
+    val faction: String? = null,
+)
 
 @RestController
 @RequestMapping("/api/automation")
@@ -37,7 +43,6 @@ class AutomationController(
     private val resetService: ResetService,
     private val agentsService: AgentsService,
 ) {
-
     @GetMapping("/bots")
     suspend fun getBots(principal: Principal): List<BotResponse> = botService.list(principal.name).map { it.toResponse() }
 
@@ -50,7 +55,10 @@ class AutomationController(
 
     @DeleteMapping("/bots/{shipId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    suspend fun stopBot(@PathVariable shipId: String, principal: Principal) {
+    suspend fun stopBot(
+        @PathVariable shipId: String,
+        principal: Principal,
+    ) {
         botService.stop(principal.name, shipId)
     }
 
@@ -60,7 +68,10 @@ class AutomationController(
             ?: RegistrationSettings(false)
 
     @PutMapping("/registration")
-    suspend fun enableRegistration(@AgentToken token: String, principal: Principal): RegistrationSettings {
+    suspend fun enableRegistration(
+        @AgentToken token: String,
+        principal: Principal,
+    ): RegistrationSettings {
         val agent = agentsService.getMyAgent(token)
         resetService.enable(principal.name, agent.symbol, agent.startingFaction)
         return RegistrationSettings(true, agent.symbol, agent.startingFaction)

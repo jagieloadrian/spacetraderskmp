@@ -4,6 +4,9 @@ compose-plugin = "1.13.0"
 coroutines = "1.11.0"
 kotest = "6.3.0"
 kotlin = "2.5.0"
+kover = "0.9.11"
+ktlint-cli = "1.8.0"
+ktlint-plugin = "15.0.1"
 ktor = "3.6.3"
 lifecycle = "2.11.0"
 navigation = "2.10.0"
@@ -35,5 +38,7 @@ serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-jso
 buildkonfig = { id = "com.codingfeline.buildkonfig", version.ref = "buildkonfig" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 jetbrainsCompose = { id = "org.jetbrains.compose", version.ref = "compose-plugin" }
+kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint-plugin" }
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlinSerialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

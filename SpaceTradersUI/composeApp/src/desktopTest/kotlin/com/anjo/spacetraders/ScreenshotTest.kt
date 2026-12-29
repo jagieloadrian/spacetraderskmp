@@ -23,10 +23,13 @@ import com.anjo.spacetraders.presentation.ContractsContent
 import com.anjo.spacetraders.presentation.ContractsState
 import com.anjo.spacetraders.presentation.FleetContent
 import com.anjo.spacetraders.presentation.HomeContent
+import com.anjo.spacetraders.presentation.LoginScreen
+import com.anjo.spacetraders.presentation.LoginState
 import com.anjo.spacetraders.presentation.Player
 import com.anjo.spacetraders.presentation.ShipContent
 import com.anjo.spacetraders.presentation.ShipState
 import com.anjo.spacetraders.presentation.ShipViewModel
+import com.anjo.spacetraders.presentation.SplashContent
 import com.anjo.spacetraders.presentation.SystemContent
 import com.anjo.spacetraders.presentation.SystemState
 import com.anjo.spacetraders.presentation.SystemsContent
@@ -35,9 +38,6 @@ import com.anjo.spacetraders.presentation.WaypointState
 import com.anjo.spacetraders.presentation.WaypointViewModel
 import com.anjo.spacetraders.ui.Loadable
 import com.anjo.spacetraders.ui.LoadableContent
-import com.anjo.spacetraders.presentation.LoginScreen
-import com.anjo.spacetraders.presentation.LoginState
-import com.anjo.spacetraders.presentation.SplashContent
 import com.anjo.spacetraders.ui.SpaceTradersTheme
 import io.kotest.matchers.file.shouldExist
 import org.junit.runner.RunWith

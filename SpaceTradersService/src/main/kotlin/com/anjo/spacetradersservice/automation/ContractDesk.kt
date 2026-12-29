@@ -11,18 +11,30 @@ val ContractDeliverGood.unitsLeft: Int get() = unitsRequired - unitsFulfilled
 fun Contract.openDelivery(): ContractDeliverGood? = terms.deliver.orEmpty().firstOrNull { it.unitsLeft > 0 }
 
 @Component
-class ContractDesk(private val operations: ShipOperations) {
-
+class ContractDesk(
+    private val operations: ShipOperations,
+) {
     fun active(contracts: List<Contract>): Contract? =
         contracts.firstOrNull { it.accepted && !it.fulfilled && it.terms.deadline.isAfter(OffsetDateTime.now()) }
 
-    suspend fun deliverCarried(ship: Ship, token: String): BotStep? {
+    suspend fun deliverCarried(
+        ship: Ship,
+        token: String,
+    ): BotStep? {
         val contract = active(operations.contracts(token)) ?: return null
-        val delivery = contract.terms.deliver.orEmpty().firstOrNull { it.unitsLeft > 0 && ship.unitsOf(it.tradeSymbol) > 0 }
+        val delivery =
+            contract.terms.deliver
+                .orEmpty()
+                .firstOrNull { it.unitsLeft > 0 && ship.unitsOf(it.tradeSymbol) > 0 }
         return delivery?.let { deliver(ship, contract, it, token) }
     }
 
-    suspend fun deliver(ship: Ship, contract: Contract, delivery: ContractDeliverGood, token: String): BotStep {
+    suspend fun deliver(
+        ship: Ship,
+        contract: Contract,
+        delivery: ContractDeliverGood,
+        token: String,
+    ): BotStep {
         if (ship.nav.waypointSymbol != delivery.destinationSymbol) {
             return operations.travel(ship, delivery.destinationSymbol, token)
         }
@@ -33,7 +45,10 @@ class ContractDesk(private val operations: ShipOperations) {
         return fulfill(updated, token)
     }
 
-    suspend fun fulfill(contract: Contract, token: String): BotStep {
+    suspend fun fulfill(
+        contract: Contract,
+        token: String,
+    ): BotStep {
         operations.fulfill(contract, token)
         return BotStep("Contract fulfilled for ${contract.terms.payment.onFulfilled} credits")
     }

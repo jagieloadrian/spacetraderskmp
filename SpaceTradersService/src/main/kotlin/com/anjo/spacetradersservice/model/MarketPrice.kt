@@ -49,7 +49,10 @@ class MarketPrice(
     var sellPrice: Int = good.sellPrice
         protected set
 
-    fun update(good: MarketTradeGood, observedAt: Instant) {
+    fun update(
+        good: MarketTradeGood,
+        observedAt: Instant,
+    ) {
         type = good.type.value
         supply = good.supply.value
         activity = good.activity?.value

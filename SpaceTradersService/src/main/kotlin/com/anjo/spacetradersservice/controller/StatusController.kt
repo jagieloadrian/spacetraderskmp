@@ -8,10 +8,9 @@ import org.springframework.web.bind.annotation.RestController
 
 @RestController
 @RequestMapping("/api/status")
-class StatusController(private val statusService: StatusService) {
-
+class StatusController(
+    private val statusService: StatusService,
+) {
     @GetMapping
-    suspend fun getStatus(): DefaultSystemResponse {
-        return statusService.returnSystemInfo()
-    }
+    suspend fun getStatus(): DefaultSystemResponse = statusService.returnSystemInfo()
 }

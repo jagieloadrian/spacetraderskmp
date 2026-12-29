@@ -16,8 +16,8 @@ import java.security.Principal
 @Configuration
 class AgentTokenArgumentResolver(
     private val registeredAgentService: RegisteredAgentService,
-) : HandlerMethodArgumentResolver, WebFluxConfigurer {
-
+) : HandlerMethodArgumentResolver,
+    WebFluxConfigurer {
     init {
         SpringDocUtils.getConfig().addAnnotationsToIgnore(AgentToken::class.java)
     }
@@ -26,8 +26,7 @@ class AgentTokenArgumentResolver(
         configurer.addCustomResolver(this)
     }
 
-    override fun supportsParameter(parameter: MethodParameter): Boolean =
-        parameter.hasParameterAnnotation(AgentToken::class.java)
+    override fun supportsParameter(parameter: MethodParameter): Boolean = parameter.hasParameterAnnotation(AgentToken::class.java)
 
     override fun resolveArgument(
         parameter: MethodParameter,

@@ -16,7 +16,10 @@ import kotlin.time.TimeSource
 
 private val LIFETIME = 6.hours
 
-class TradingPost(val waypoint: Waypoint, market: Market) {
+class TradingPost(
+    val waypoint: Waypoint,
+    market: Market,
+) {
     val exports = market.exports.map { it.symbol.value }.toSet()
     val imports = market.imports.map { it.symbol.value }.toSet()
     val exchange = market.exchange.map { it.symbol.value }.toSet()
@@ -26,13 +29,18 @@ class TradingPost(val waypoint: Waypoint, market: Market) {
     fun sells(good: String) = good in exports || good in exchange
 }
 
-class SystemMap(val waypoints: List<Waypoint>, val posts: List<TradingPost>) {
-
+class SystemMap(
+    val waypoints: List<Waypoint>,
+    val posts: List<TradingPost>,
+) {
     fun waypoint(symbol: String): Waypoint? = waypoints.firstOrNull { it.symbol == symbol }
 
     fun post(symbol: String): TradingPost? = posts.firstOrNull { it.waypoint.symbol == symbol }
 
-    fun distance(from: String, to: String): Double {
+    fun distance(
+        from: String,
+        to: String,
+    ): Double {
         val start = waypoint(from) ?: return 0.0
         val end = waypoint(to) ?: return 0.0
         return hypot((start.x - end.x).toDouble(), (start.y - end.y).toDouble())
@@ -40,9 +48,13 @@ class SystemMap(val waypoints: List<Waypoint>, val posts: List<TradingPost>) {
 }
 
 @Component
-class SystemAtlas(private val systemsApi: SystemsApi) {
-
-    private class Entry(val map: SystemMap, val createdAt: ComparableTimeMark)
+class SystemAtlas(
+    private val systemsApi: SystemsApi,
+) {
+    private class Entry(
+        val map: SystemMap,
+        val createdAt: ComparableTimeMark,
+    )
 
     private val loading = Mutex()
     private val systems = mutableMapOf<String, Entry>()
@@ -62,9 +74,10 @@ class SystemAtlas(private val systemsApi: SystemsApi) {
             val response = systemsApi.getSystemWaypoints(systemSymbol, page++, MAX_PAGE_SIZE).awaitSingle()
             waypoints += response.data
         } while (response.data.isNotEmpty() && waypoints.size < response.meta.total)
-        val posts = waypoints
-            .filter { waypoint -> waypoint.traits.any { it.symbol == WaypointTraitSymbol.MARKETPLACE } }
-            .map { TradingPost(it, systemsApi.getMarket(systemSymbol, it.symbol).awaitSingle().data) }
+        val posts =
+            waypoints
+                .filter { waypoint -> waypoint.traits.any { it.symbol == WaypointTraitSymbol.MARKETPLACE } }
+                .map { TradingPost(it, systemsApi.getMarket(systemSymbol, it.symbol).awaitSingle().data) }
         return SystemMap(waypoints, posts)
     }
 }

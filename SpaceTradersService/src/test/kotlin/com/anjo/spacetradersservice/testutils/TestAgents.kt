@@ -8,10 +8,11 @@ import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
-class TestAgents(private val repository: RegisteredAgentRepository, private val tokenCipher: TokenCipher) {
-
-    fun signInWithoutAgent(): String =
-        "user-${UUID.randomUUID()}".also { RestAssured.authentication = RestAssured.oauth2(it) }
+class TestAgents(
+    private val repository: RegisteredAgentRepository,
+    private val tokenCipher: TokenCipher,
+) {
+    fun signInWithoutAgent(): String = "user-${UUID.randomUUID()}".also { RestAssured.authentication = RestAssured.oauth2(it) }
 
     fun signIn(resetIn: Duration = Duration.ofDays(1)): String {
         val ownerSub = signInWithoutAgent()

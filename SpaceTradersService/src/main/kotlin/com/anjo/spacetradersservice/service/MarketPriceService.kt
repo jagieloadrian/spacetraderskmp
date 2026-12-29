@@ -12,8 +12,9 @@ import org.springframework.stereotype.Service
 import java.time.Instant
 
 @Service
-class MarketPriceService(private val repository: MarketPriceRepository) {
-
+class MarketPriceService(
+    private val repository: MarketPriceRepository,
+) {
     private val recording = Mutex()
 
     suspend fun record(market: Market) {
@@ -23,10 +24,11 @@ class MarketPriceService(private val repository: MarketPriceRepository) {
         recording.withLock {
             withContext(Dispatchers.IO) {
                 val known = repository.findByWaypointSymbol(market.symbol).associateBy { it.tradeSymbol }
-                val prices = goods.map { good ->
-                    known[good.symbol.value]?.apply { update(good, now) }
-                        ?: MarketPrice(systemOf(market.symbol), market.symbol, good.symbol.value, good, now)
-                }
+                val prices =
+                    goods.map { good ->
+                        known[good.symbol.value]?.apply { update(good, now) }
+                            ?: MarketPrice(systemOf(market.symbol), market.symbol, good.symbol.value, good, now)
+                    }
                 repository.saveAll(prices)
             }
         }

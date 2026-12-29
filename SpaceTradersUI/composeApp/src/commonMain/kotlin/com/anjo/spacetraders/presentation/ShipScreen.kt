@@ -156,15 +156,22 @@ private fun WorkSection(
     val cooldown = ship.cooldown.expiration?.let { rememberRemaining(it, clock) } ?: Duration.ZERO
     Section("Extraction") {
         when {
-            ship.nav.isDocked -> Note("Go to orbit to extract resources.")
-            cooldown.isPositive() -> Note("Ready in ${formatRemaining(cooldown)}")
-            else ->
+            ship.nav.isDocked -> {
+                Note("Go to orbit to extract resources.")
+            }
+
+            cooldown.isPositive() -> {
+                Note("Ready in ${formatRemaining(cooldown)}")
+            }
+
+            else -> {
                 ActionRow {
                     if (canExtract) Button(onClick = { actions.extract() }) { Text("Extract") }
                     if (canSurvey) FilledTonalButton(onClick = actions::survey) { Text("Survey") }
                     if (canSiphon) FilledTonalButton(onClick = actions::siphon) { Text("Siphon gas") }
                     if (canRefine) FilledTonalButton(onClick = { refining = true }) { Text("Refine") }
                 }
+            }
         }
         surveys.forEach { survey ->
             val left = rememberRemaining(survey.expiration, clock)

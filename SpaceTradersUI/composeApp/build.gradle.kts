@@ -9,6 +9,8 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.buildkonfig)
+    alias(libs.plugins.kover)
+    alias(libs.plugins.ktlint)
 }
 
 kotlin {
@@ -18,11 +20,13 @@ kotlin {
         browser {
             commonWebpackConfig {
                 outputFileName = "composeApp.js"
-                devServer = (devServer ?: KotlinWebpackConfig.DevServer()).apply {
-                    static = (static ?: mutableListOf()).apply {
-                        add(project.projectDir.path)
+                devServer =
+                    (devServer ?: KotlinWebpackConfig.DevServer()).apply {
+                        static =
+                            (static ?: mutableListOf()).apply {
+                                add(project.projectDir.path)
+                            }
                     }
-                }
             }
         }
         binaries.executable()
@@ -69,6 +73,23 @@ kotlin {
             implementation(libs.kotest.assertions)
             implementation(libs.kotlin.test.junit)
             implementation(libs.ktor.client.mock)
+        }
+    }
+}
+
+ktlint {
+    version = libs.versions.ktlint.cli
+    filter {
+        exclude { "/build/" in it.file.path }
+    }
+}
+
+kover {
+    reports {
+        filters {
+            excludes {
+                packages("spacetradersui.composeapp.generated.resources")
+            }
         }
     }
 }

@@ -25,26 +25,28 @@ class ResetService(
     private val prices: MarketPriceService,
     private val atlas: SystemAtlas,
 ) {
-
     private val log = LoggerFactory.getLogger(javaClass)
 
-    suspend fun find(ownerSub: String): AutomaticRegistration? =
-        withContext(Dispatchers.IO) { registrations.findByIdOrNull(ownerSub) }
+    suspend fun find(ownerSub: String): AutomaticRegistration? = withContext(Dispatchers.IO) { registrations.findByIdOrNull(ownerSub) }
 
-    suspend fun enable(ownerSub: String, symbol: String, faction: String): AutomaticRegistration =
-        withContext(Dispatchers.IO) { registrations.save(AutomaticRegistration(ownerSub, symbol, faction)) }
+    suspend fun enable(
+        ownerSub: String,
+        symbol: String,
+        faction: String,
+    ): AutomaticRegistration = withContext(Dispatchers.IO) { registrations.save(AutomaticRegistration(ownerSub, symbol, faction)) }
 
     suspend fun disable(ownerSub: String) {
         withContext(Dispatchers.IO) { registrations.deleteById(ownerSub) }
     }
 
     suspend fun handleRejectedToken(ownerSub: String) {
-        val nextReset = try {
-            registerService.fetchNextReset()
-        } catch (e: WebClientException) {
-            log.warn("Could not check for a server reset: {}", e.message)
-            return
-        }
+        val nextReset =
+            try {
+                registerService.fetchNextReset()
+            } catch (e: WebClientException) {
+                log.warn("Could not check for a server reset: {}", e.message)
+                return
+            }
         if (registeredAgents.forgetAfterEarlyReset(ownerSub, nextReset)) {
             log.info("The server was reset before the announced date, the stored agent is gone")
             registerMissingAgents()

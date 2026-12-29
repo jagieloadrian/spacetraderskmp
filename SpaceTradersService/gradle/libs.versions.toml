@@ -2,12 +2,14 @@
 jib = "3.5.6"
 kotest = "6.3.0"
 kotlin = "2.4.21"
+kover = "0.9.11"
+ktlint-cli = "1.8.0"
+ktlint-plugin = "15.0.1"
 mockk = "1.14.13"
 mockserver = "9.4.1"
 openapi-generator = "7.27.0"
 rest-assured = "7.0.1"
 spring-boot = "4.2.1"
-spring-dependencyManagement = "1.1.7"
 springdoc = "3.3.1"
 springdoc-plugin = "2.0.0"
 
@@ -46,7 +48,8 @@ jib = { id = "com.google.cloud.tools.jib", version.ref = "jib" }
 kotlin-jpa = { id = "org.jetbrains.kotlin.plugin.jpa", version.ref = "kotlin" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-spring = { id = "org.jetbrains.kotlin.plugin.spring", version.ref = "kotlin" }
+kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint-plugin" }
 openapi-generator = { id = "org.openapi.generator", version.ref = "openapi-generator" }
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
-spring-dependencyManagement = { id = "io.spring.dependency-management", version.ref = "spring-dependencyManagement" }
 springdoc = { id = "org.springdoc.openapi-gradle-plugin", version.ref = "springdoc-plugin" }

@@ -59,7 +59,12 @@ fun WaypointContent(
         ScreenColumn {
             Section(readable(current.waypoint.type)) {
                 Fact("Position", "${current.waypoint.x}, ${current.waypoint.y}")
-                Fact("Traits", current.waypoint.traits.joinToString { it.name }.ifEmpty { "None known" })
+                Fact(
+                    "Traits",
+                    current.waypoint.traits
+                        .joinToString { it.name }
+                        .ifEmpty { "None known" },
+                )
                 OutlinedButton(onClick = { onOpenSystem(current.waypoint.systemSymbol) }) {
                     Text("Open system ${current.waypoint.systemSymbol}")
                 }

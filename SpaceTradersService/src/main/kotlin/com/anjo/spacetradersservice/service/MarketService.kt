@@ -6,8 +6,12 @@ import kotlinx.coroutines.reactor.awaitSingle
 import org.springframework.stereotype.Service
 
 @Service
-class MarketService(private val dataApi: DataApi) {
-
+class MarketService(
+    private val dataApi: DataApi,
+) {
     suspend fun getSupplyChain(token: String): Map<String, List<String>> =
-        dataApi.getSupplyChain(prepareToken(token)).awaitSingle().data.exportToImportMap
+        dataApi
+            .getSupplyChain(prepareToken(token))
+            .awaitSingle()
+            .data.exportToImportMap
 }

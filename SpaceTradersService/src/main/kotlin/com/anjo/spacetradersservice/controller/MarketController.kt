@@ -8,9 +8,11 @@ import org.springframework.web.bind.annotation.RestController
 
 @RestController
 @RequestMapping("/api/market")
-class MarketController(private val marketService: MarketService) {
-
+class MarketController(
+    private val marketService: MarketService,
+) {
     @GetMapping("/supply-chain")
-    suspend fun getSupplyChain(@AgentToken token: String): Map<String, List<String>> =
-        marketService.getSupplyChain(token)
+    suspend fun getSupplyChain(
+        @AgentToken token: String,
+    ): Map<String, List<String>> = marketService.getSupplyChain(token)
 }

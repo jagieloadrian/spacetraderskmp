@@ -9,16 +9,17 @@ import java.time.Instant
 import java.util.UUID
 
 interface ShipBotRepository : CrudRepository<ShipBot, UUID> {
-
     fun findByActiveTrue(): List<ShipBot>
 
     fun findByOwnerSubOrderByShipSymbol(ownerSub: String): List<ShipBot>
 
-    fun findByOwnerSubAndShipSymbol(ownerSub: String, shipSymbol: String): ShipBot?
+    fun findByOwnerSubAndShipSymbol(
+        ownerSub: String,
+        shipSymbol: String,
+    ): ShipBot?
 }
 
 interface MarketPriceRepository : CrudRepository<MarketPrice, UUID> {
-
     fun findBySystemSymbol(systemSymbol: String): List<MarketPrice>
 
     fun findByWaypointSymbol(waypointSymbol: String): List<MarketPrice>

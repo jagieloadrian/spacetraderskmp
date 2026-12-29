@@ -24,10 +24,12 @@ class RegisterService(
     private val registeredAgentService: RegisteredAgentService,
     private val properties: AppProperties,
 ) {
-
     private val registration = Mutex()
 
-    suspend fun registerNewUser(request: RegisterRequest, ownerSub: String): RegistrationResult {
+    suspend fun registerNewUser(
+        request: RegisterRequest,
+        ownerSub: String,
+    ): RegistrationResult {
         if (properties.accountToken.isBlank()) {
             throw MissingAccountTokenException("SPACETRADERS_ACCOUNT_TOKEN is not configured")
         }
@@ -43,12 +45,22 @@ class RegisterService(
         }
     }
 
-    private suspend fun registerAndSave(request: RegisterRequest, ownerSub: String, nextReset: Instant): RegistrationResult {
+    private suspend fun registerAndSave(
+        request: RegisterRequest,
+        ownerSub: String,
+        nextReset: Instant,
+    ): RegistrationResult {
         val registered = globalApi.register(prepareToken(properties.accountToken), request).awaitSingle().data
         registeredAgentService.save(ownerSub, registered.agent.symbol, registered.token, nextReset)
         return registered.toResult()
     }
 
     suspend fun fetchNextReset(): Instant =
-        OffsetDateTime.parse(globalApi.getStatus().awaitSingle().serverResets.next).toInstant()
+        OffsetDateTime
+            .parse(
+                globalApi
+                    .getStatus()
+                    .awaitSingle()
+                    .serverResets.next,
+            ).toInstant()
 }

@@ -37,7 +37,11 @@ private val TASKS =
     listOf(
         Choice("CONTRACTS", "Contracts", "Accepts contracts, buys or mines the goods and delivers them. Needs a cargo hold."),
         Choice("MINING", "Mining", "Extracts ore, delivers it to a contract or sells it. Needs a mining laser and a cargo hold."),
-        Choice("TRADING", "Trading", "Buys goods where they are cheap and sells them for more. A ship without a cargo hold records prices."),
+        Choice(
+            "TRADING",
+            "Trading",
+            "Buys goods where they are cheap and sells them for more. A ship without a cargo hold records prices.",
+        ),
     )
 
 @Composable

@@ -288,8 +288,7 @@ fun ChoiceDialog(
 
 private const val FILTER_THRESHOLD = 8
 
-private fun Choice.matches(filter: String) =
-    title.contains(filter, ignoreCase = true) || supporting.contains(filter, ignoreCase = true)
+private fun Choice.matches(filter: String) = title.contains(filter, ignoreCase = true) || supporting.contains(filter, ignoreCase = true)
 
 @Composable
 fun SymbolDialog(

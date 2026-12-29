@@ -36,12 +36,19 @@ fun <T> LoadableContent(
     content: @Composable (T) -> Unit,
 ) {
     when (state) {
-        is Loadable.Loading ->
+        is Loadable.Loading -> {
             Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(Modifier.semantics { contentDescription = "Loading" })
             }
-        is Loadable.Failed -> MessageState("Could not load the data", state.message, "Try again", onRetry, modifier)
-        is Loadable.Ready -> content(state.value)
+        }
+
+        is Loadable.Failed -> {
+            MessageState("Could not load the data", state.message, "Try again", onRetry, modifier)
+        }
+
+        is Loadable.Ready -> {
+            content(state.value)
+        }
     }
 }
 

@@ -13,5 +13,8 @@ data class BotStep(
 interface BotRoutine {
     val task: BotTask
 
-    suspend fun step(ship: Ship, token: String): BotStep
+    suspend fun step(
+        ship: Ship,
+        token: String,
+    ): BotStep
 }

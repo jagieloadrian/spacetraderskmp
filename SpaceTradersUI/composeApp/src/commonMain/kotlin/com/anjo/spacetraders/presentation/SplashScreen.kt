@@ -79,12 +79,19 @@ fun SplashContent(
 }
 
 @Composable
-fun DiagonalLineAnimation(color: Color, lineSpacing: Float,
-                          strokeWidth: Dp,
-                          index: Int, animatedProgress: Float) {
-    Canvas(modifier = Modifier.fillMaxSize()
-            .background(Color.Transparent)) {
-
+fun DiagonalLineAnimation(
+    color: Color,
+    lineSpacing: Float,
+    strokeWidth: Dp,
+    index: Int,
+    animatedProgress: Float,
+) {
+    Canvas(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(Color.Transparent),
+    ) {
         val startX = -5f + (lineSpacing * 1.2f) * index
         val startY = size.height + 15f
         val endX = size.width
@@ -94,11 +101,11 @@ fun DiagonalLineAnimation(color: Color, lineSpacing: Float,
         val currentEndY = startY + (endY - startY) * animatedProgress
 
         drawLine(
-                color = color,
-                start = Offset(startX, startY),
-                end = Offset(currentEndX, currentEndY),
-                strokeWidth = strokeWidth.toPx(),
-                cap = StrokeCap.Round
+            color = color,
+            start = Offset(startX, startY),
+            end = Offset(currentEndX, currentEndY),
+            strokeWidth = strokeWidth.toPx(),
+            cap = StrokeCap.Round,
         )
     }
 }
@@ -115,16 +122,16 @@ fun RainbowLongShadowText(animatedProgress: Float) {
 }
 
 fun DrawScope.drawRainbowLongShadowText(
-        text: String,
-        shadowOffset: Float,
-        textMeasurer: TextMeasurer,
-        animatedProgress: Float,
-        fontFamily: FontFamily
+    text: String,
+    shadowOffset: Float,
+    textMeasurer: TextMeasurer,
+    animatedProgress: Float,
+    fontFamily: FontFamily,
 ) {
-    val charSpacing = (size.width/22)
+    val charSpacing = (size.width / 22)
     val textSize = (size.width / 15).dp
-    val startX = (size.width*0.22f)
-    val startY = (size.height*0.4f)
+    val startX = (size.width * 0.22f)
+    val startY = (size.height * 0.4f)
     val shadowLength = 80
     val animatedColor = Color(red = animatedProgress, green = animatedProgress, blue = animatedProgress)
 

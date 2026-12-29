@@ -34,6 +34,7 @@ import com.anjo.spacetraders.presentation.ContractsViewModel
 import com.anjo.spacetraders.presentation.DestinationDialog
 import com.anjo.spacetraders.presentation.FleetContent
 import com.anjo.spacetraders.presentation.FleetViewModel
+import com.anjo.spacetraders.presentation.GameViewModel
 import com.anjo.spacetraders.presentation.HomeContent
 import com.anjo.spacetraders.presentation.HomeViewModel
 import com.anjo.spacetraders.presentation.ShipContent
@@ -44,7 +45,6 @@ import com.anjo.spacetraders.presentation.SystemsContent
 import com.anjo.spacetraders.presentation.SystemsViewModel
 import com.anjo.spacetraders.presentation.WaypointContent
 import com.anjo.spacetraders.presentation.WaypointViewModel
-import com.anjo.spacetraders.presentation.GameViewModel
 import com.anjo.spacetraders.ui.GameScreen
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.DrawableResource

@@ -27,7 +27,17 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew build
+      - run: ./gradlew ktlintCheck
+      - run: ./gradlew build koverHtmlReport koverXmlReport koverLog
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: reports-${{ matrix.module }}
+          path: |
+            ${{ matrix.module }}/**/build/reports/
+            ${{ matrix.module }}/**/build/test-results/
+            ${{ matrix.module }}/composeApp/build/screenshots/
+          if-no-files-found: ignore
 
   image:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

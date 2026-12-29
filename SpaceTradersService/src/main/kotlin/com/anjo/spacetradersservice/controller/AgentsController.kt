@@ -12,20 +12,21 @@ import org.springframework.web.bind.annotation.RestController
 
 @RestController
 @RequestMapping("/api/agents")
-class AgentsController(val agentsService: AgentsService) {
-
+class AgentsController(
+    val agentsService: AgentsService,
+) {
     @GetMapping
-    suspend fun getAllAgents(@RequestParam(required = false) page: Int = 1): AgentsResponse {
-        return agentsService.getAgents(page)
-    }
+    suspend fun getAllAgents(
+        @RequestParam(required = false) page: Int = 1,
+    ): AgentsResponse = agentsService.getAgents(page)
 
     @GetMapping("/{agentId}")
-    suspend fun findExternalAgent(@PathVariable agentId: String): Agent {
-        return agentsService.getExternalAgent(agentId)
-    }
+    suspend fun findExternalAgent(
+        @PathVariable agentId: String,
+    ): Agent = agentsService.getExternalAgent(agentId)
 
     @GetMapping("/me")
-    suspend fun getMyAgent(@AgentToken token: String): Agent {
-        return agentsService.getMyAgent(token)
-    }
+    suspend fun getMyAgent(
+        @AgentToken token: String,
+    ): Agent = agentsService.getMyAgent(token)
 }

@@ -9,11 +9,13 @@ import javax.crypto.spec.SecretKeySpec
 private const val KEY_BYTES = 32
 
 @Component
-class TokenCipher(properties: AppProperties) {
-
-    private val encryptor = AesGcmBytesEncryptor
-        .withSecretKey(SecretKeySpec(decodeKey(properties.tokenKey), "AES"))
-        .build()
+class TokenCipher(
+    properties: AppProperties,
+) {
+    private val encryptor =
+        AesGcmBytesEncryptor
+            .withSecretKey(SecretKeySpec(decodeKey(properties.tokenKey), "AES"))
+            .build()
 
     fun encrypt(token: String): String = Base64.getEncoder().encodeToString(encryptor.encrypt(token.toByteArray()))
 

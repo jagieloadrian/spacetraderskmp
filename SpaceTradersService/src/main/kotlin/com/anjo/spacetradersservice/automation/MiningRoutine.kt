@@ -25,12 +25,14 @@ class MiningRoutine(
     private val seller: CargoSeller,
     private val contracts: ContractDesk,
 ) : BotRoutine {
-
     override val task = BotTask.MINING
 
     private val surveys = ConcurrentHashMap<String, List<Survey>>()
 
-    override suspend fun step(ship: Ship, token: String): BotStep {
+    override suspend fun step(
+        ship: Ship,
+        token: String,
+    ): BotStep {
         if (!ship.canExtract()) return BotStep("The ship needs a mining laser and a cargo hold", IDLE_WAIT)
         val atAsteroid = ship.nav.route.destination.type in ASTEROIDS
         if (atAsteroid && ship.freeSpace > 0) return mine(ship, token)
@@ -43,7 +45,10 @@ class MiningRoutine(
         return operations.travel(ship, asteroid, token)
     }
 
-    private suspend fun mine(ship: Ship, token: String): BotStep {
+    private suspend fun mine(
+        ship: Ship,
+        token: String,
+    ): BotStep {
         operations.orbit(ship, token)
         val cooldown = ship.cooldown.remainingSeconds
         if (cooldown > 0) return BotStep("Waiting for the cooldown", (cooldown + 1).seconds)
@@ -55,12 +60,13 @@ class MiningRoutine(
             surveys[here] = preferContractGoods(result.surveys, token)
             return BotStep("Surveyed $here", (result.cooldown.remainingSeconds + 1).seconds)
         }
-        val result = try {
-            valid.firstOrNull()?.let { operations.extract(ship, it, token) } ?: operations.extract(ship, token)
-        } catch (e: WebClientResponseException) {
-            if (valid.isNotEmpty()) surveys.remove(here)
-            throw e
-        }
+        val result =
+            try {
+                valid.firstOrNull()?.let { operations.extract(ship, it, token) } ?: operations.extract(ship, token)
+            } catch (e: WebClientResponseException) {
+                if (valid.isNotEmpty()) surveys.remove(here)
+                throw e
+            }
         val yield = result.extraction.yield
         return BotStep(
             "Extracted ${yield.units} ${yield.symbol.value}, cargo ${result.cargo.units} of ${result.cargo.capacity}",
@@ -68,7 +74,10 @@ class MiningRoutine(
         )
     }
 
-    private suspend fun preferContractGoods(found: List<Survey>, token: String): List<Survey> {
+    private suspend fun preferContractGoods(
+        found: List<Survey>,
+        token: String,
+    ): List<Survey> {
         val wanted = contracts.active(operations.contracts(token))?.openDelivery()?.tradeSymbol
         return found.sortedByDescending { survey -> survey.deposits.count { it.symbol == wanted } }
     }
@@ -77,7 +86,10 @@ class MiningRoutine(
         val map = atlas.map(ship.nav.systemSymbol)
         val here = ship.nav.waypointSymbol
         return ASTEROIDS.firstNotNullOfOrNull { type ->
-            map.waypoints.filter { it.type == type }.minByOrNull { map.distance(here, it.symbol) }?.symbol
+            map.waypoints
+                .filter { it.type == type }
+                .minByOrNull { map.distance(here, it.symbol) }
+                ?.symbol
         }
     }
 }

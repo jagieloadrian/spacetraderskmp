@@ -17,10 +17,10 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import com.anjo.spacetraders.api.CargoRequest
 import com.anjo.spacetraders.api.ExtractRequest
 import com.anjo.spacetraders.api.ExtractResult
 import com.anjo.spacetraders.api.Extraction
-import com.anjo.spacetraders.api.CargoRequest
 import com.anjo.spacetraders.api.RegistrationSettings
 import com.anjo.spacetraders.api.SurveyResult
 import com.anjo.spacetraders.api.TradeResult

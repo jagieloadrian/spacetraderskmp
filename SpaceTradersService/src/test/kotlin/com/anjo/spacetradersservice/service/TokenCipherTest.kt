@@ -10,7 +10,6 @@ import java.util.Base64
 import kotlin.test.Test
 
 class TokenCipherTest {
-
     private val cipher = cipherWithKey(Base64.getEncoder().encodeToString(ByteArray(32) { it.toByte() }))
 
     @Test
