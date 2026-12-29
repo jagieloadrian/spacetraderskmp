@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
@@ -20,6 +21,7 @@ import com.anjo.spacetraders.api.ExtractRequest
 import com.anjo.spacetraders.api.ExtractResult
 import com.anjo.spacetraders.api.Extraction
 import com.anjo.spacetraders.api.CargoRequest
+import com.anjo.spacetraders.api.RegistrationSettings
 import com.anjo.spacetraders.api.SurveyResult
 import com.anjo.spacetraders.api.TradeResult
 import com.anjo.spacetraders.api.Transaction
@@ -214,6 +216,31 @@ class AppTest {
             waitForText("X1-UA6-H50")
             backend.requests.last().query shouldBe "page=1&traits=SHIPYARD"
         }
+
+    @Test
+    fun `should control a bot and the registration when the bots are open`() {
+        backend
+            .on("GET /api/automation/bots", listOf(Samples.bots.first()))
+            .on("GET /api/automation/registration", RegistrationSettings(enabled = false))
+            .on("PUT /api/automation/registration", "{}")
+            .on("PUT /api/automation/bots/ORION-2", "{}")
+            .on("DELETE /api/automation/bots/ORION-1", "")
+        startedApp {
+            openTab("Bots")
+            waitForText("Extracted 5 IRON_ORE")
+            click("Start bot")
+            click("Trading")
+            waitForText("Trading bot started on ORION-2")
+            click("Stop bot")
+            waitUntil { sent("DELETE /api/automation/bots/ORION-1").isNotEmpty() }
+            waitForIdle()
+            runOnUiThread { onNode(isToggleable()).performClick() }
+
+            // then
+            waitUntil { sent("PUT /api/automation/registration").isNotEmpty() }
+            sent("PUT /api/automation/bots/ORION-2") shouldBe listOf("""{"task":"TRADING"}""")
+        }
+    }
 
     private fun startedApp(block: ComposeUiTest.() -> Unit) =
         runDesktopComposeUiTest(1000, 2400) {

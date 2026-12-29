@@ -171,6 +171,20 @@ class GameApi(
 
     suspend fun supplyChain(): Map<String, List<String>> = call(HttpMethod.Get, "market", "supply-chain")
 
+    suspend fun bots(): List<Bot> = call(HttpMethod.Get, "automation", "bots")
+
+    suspend fun startBot(
+        ship: String,
+        task: String,
+    ) = execute(HttpMethod.Put, "automation", "bots", ship) { json(BotRequest(task)) }
+
+    suspend fun stopBot(ship: String) = execute(HttpMethod.Delete, "automation", "bots", ship)
+
+    suspend fun automaticRegistration(): RegistrationSettings = call(HttpMethod.Get, "automation", "registration")
+
+    suspend fun setAutomaticRegistration(enabled: Boolean) =
+        execute(if (enabled) HttpMethod.Put else HttpMethod.Delete, "automation", "registration")
+
     private fun partKind(symbol: String) = if (symbol.startsWith("MOUNT_")) "mount" else "module"
 
     private fun waypointPath(symbol: String) = arrayOf("solar-system", systemOf(symbol), "waypoints", symbol)

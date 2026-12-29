@@ -1,6 +1,7 @@
 package com.anjo.spacetraders
 
 import com.anjo.spacetraders.api.Agent
+import com.anjo.spacetraders.api.Bot
 import com.anjo.spacetraders.api.CargoItem
 import com.anjo.spacetraders.api.Contract
 import com.anjo.spacetraders.api.ContractPayment
@@ -123,6 +124,12 @@ object Samples {
             waypoint.symbol,
             listOf(ShipTypeEntry("SHIP_MINING_DRONE")),
             listOf(ShipOffer("SHIP_MINING_DRONE", "Mining Drone", "A small unmanned vessel for mining.", 41_200)),
+        )
+
+    val bots =
+        listOf(
+            Bot("ORION-1", "MINING", active = true, "Extracted 5 IRON_ORE, cargo 25 of 80", now),
+            Bot("ORION-9", "TRADING", active = false, "The ship does not exist", now),
         )
 
     private fun nav(status: String) =

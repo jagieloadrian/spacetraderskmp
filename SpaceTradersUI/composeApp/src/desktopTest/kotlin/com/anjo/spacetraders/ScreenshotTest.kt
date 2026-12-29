@@ -14,7 +14,11 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
 import com.anjo.spacetraders.api.Construction
 import com.anjo.spacetraders.api.ConstructionMaterial
+import com.anjo.spacetraders.api.RegistrationSettings
 import com.anjo.spacetraders.api.Ship
+import com.anjo.spacetraders.presentation.BotsContent
+import com.anjo.spacetraders.presentation.BotsState
+import com.anjo.spacetraders.presentation.BotsViewModel
 import com.anjo.spacetraders.presentation.ContractsContent
 import com.anjo.spacetraders.presentation.ContractsState
 import com.anjo.spacetraders.presentation.FleetContent
@@ -84,6 +88,10 @@ private val SCREENS: Map<String, @Composable () -> Unit> =
                     construction = Construction(listOf(ConstructionMaterial("IRON_ORE", 1600, 40)), isComplete = false),
                 )
             WaypointContent(Loadable.Ready(state), waypointModel, {}, {})
+        },
+        "bots" to {
+            val state = BotsState(Samples.bots, listOf(Samples.ship, Samples.flyingShip), RegistrationSettings(true, "ORION"))
+            BotsContent(Loadable.Ready(state), BotsViewModel(unusedApi))
         },
         "failed" to { LoadableContent<Unit>(Loadable.Failed("No connection to the server"), {}) {} },
     )

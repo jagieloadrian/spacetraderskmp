@@ -27,6 +27,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.anjo.spacetraders.api.GameApi
+import com.anjo.spacetraders.presentation.BotsContent
+import com.anjo.spacetraders.presentation.BotsViewModel
 import com.anjo.spacetraders.presentation.ContractsContent
 import com.anjo.spacetraders.presentation.ContractsViewModel
 import com.anjo.spacetraders.presentation.DestinationDialog
@@ -48,6 +50,7 @@ import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import spacetradersui.composeapp.generated.resources.Res
+import spacetradersui.composeapp.generated.resources.ic_bots
 import spacetradersui.composeapp.generated.resources.ic_contracts
 import spacetradersui.composeapp.generated.resources.ic_fleet
 import spacetradersui.composeapp.generated.resources.ic_home
@@ -73,6 +76,9 @@ data class ShipRoute(
 data object SystemsRoute
 
 @Serializable
+data object BotsRoute
+
+@Serializable
 data class SystemRoute(
     val symbol: String,
 )
@@ -91,6 +97,7 @@ private enum class Tab(
     CONTRACTS("Contracts", Res.drawable.ic_contracts, ContractsRoute),
     FLEET("Fleet", Res.drawable.ic_fleet, FleetRoute),
     SYSTEMS("Systems", Res.drawable.ic_systems, SystemsRoute),
+    BOTS("Bots", Res.drawable.ic_bots, BotsRoute),
 }
 
 @Composable
@@ -168,6 +175,11 @@ private fun Screens(
             ModelScreen("Fleet", model, model::refresh) {
                 FleetContent(ships, model::refresh, { navigation.navigate(ShipRoute(it)) })
             }
+        }
+        composable<BotsRoute> {
+            val model = viewModel { BotsViewModel(api) }
+            val state by model.state.collectAsState()
+            ModelScreen("Bots", model, model::refresh) { BotsContent(state, model) }
         }
         composable<ShipRoute> { entry ->
             val symbol = entry.toRoute<ShipRoute>().symbol

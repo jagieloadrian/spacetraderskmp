@@ -370,3 +370,23 @@ data class ConstructionMaterial(
 )
 
 fun systemOf(waypointSymbol: String) = waypointSymbol.substringBeforeLast('-')
+
+@Serializable
+data class Bot(
+    val shipSymbol: String,
+    val task: String,
+    val active: Boolean,
+    val status: String,
+    val updatedAt: Instant,
+)
+
+@Serializable
+data class BotRequest(
+    val task: String,
+)
+
+@Serializable
+data class RegistrationSettings(
+    val enabled: Boolean,
+    val symbol: String? = null,
+)
