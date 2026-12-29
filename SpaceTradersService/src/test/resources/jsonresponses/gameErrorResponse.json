@@ -1,0 +1,7 @@
+{
+  "error": {
+    "message": "Ship module slots exceeded.",
+    "code": 4266,
+    "data": {}
+  }
+}

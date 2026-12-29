@@ -23,8 +23,10 @@ import com.anjo.spacetradersservice.generated.models.SurveyDeposit
 import com.anjo.spacetradersservice.generated.models.TradeSymbol
 import com.anjo.spacetradersservice.generated.models.TransferCargoRequest
 import com.anjo.spacetradersservice.testutils.Mapper
+import com.anjo.spacetradersservice.testutils.mockExternalError
 import com.anjo.spacetradersservice.testutils.mockExternalQuery
 import com.anjo.spacetradersservice.testutils.mockExternalQueryWithAuth
+import com.anjo.spacetradersservice.testutils.readJson
 import com.anjo.spacetradersservice.testutils.verifyMockServerRequest
 import io.restassured.RestAssured
 import io.restassured.RestAssured.given
@@ -1330,5 +1332,39 @@ class FleetControllerTest {
 
         //then
         mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
+    }
+
+    @Test
+    fun `should return game error code when the game rejects the action`() {
+        // given
+        val shipId = "shipId"
+        mockExternalError(
+                mockServerClient, GET, "/my/ships/$shipId/mounts", 422, readJson("/jsonresponses/gameErrorResponse.json"))
+
+        // when & then
+        given()
+                .header("token", "token")
+                .get("/api/fleet/$shipId/mount")
+                .then()
+                .statusCode(422)
+                .body("errorMessage", `is`("Ship module slots exceeded."))
+                .body("httpStatusCode", `is`(422))
+                .body("gameErrorCode", `is`(4266))
+    }
+
+    @Test
+    fun `should keep the status when the game error has no JSON body`() {
+        // given
+        val shipId = "shipId"
+        mockExternalError(mockServerClient, GET, "/my/ships/$shipId/mounts", 502, "<html>Bad Gateway</html>")
+
+        // when & then
+        given()
+                .header("token", "token")
+                .get("/api/fleet/$shipId/mount")
+                .then()
+                .statusCode(502)
+                .body("errorMessage", notNullValue())
+                .body("httpStatusCode", `is`(502))
     }
 }

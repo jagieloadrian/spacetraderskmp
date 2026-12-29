@@ -36,6 +36,17 @@ fun mockExternalQueryWithAuth(mockServerClient: MockServerClient , token: String
 
 }
 
+fun mockExternalError(
+    mockServerClient: MockServerClient,
+    requestMethod: RequestMethod,
+    path: String,
+    statusCode: Int,
+    body: String,
+) {
+    mockServerClient.`when`(request().withMethod(requestMethod.name).withPath(path))
+        .respond(response().withStatusCode(statusCode).withHeaders(defaultHeader()).withBody(body))
+}
+
 fun mockExternalQuery(mockServerClient: MockServerClient , requestMethod: RequestMethod, path: String, jsonPath: String) {
     mockServerClient.`when`(
             request()

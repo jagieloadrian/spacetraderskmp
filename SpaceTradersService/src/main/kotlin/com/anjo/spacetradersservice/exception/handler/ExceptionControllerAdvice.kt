@@ -4,14 +4,17 @@ import com.anjo.spacetradersservice.exception.MissingAccountTokenException
 import com.anjo.spacetradersservice.exception.NonSpaceTraderValidException
 import com.anjo.spacetradersservice.exception.NonValidActionException
 import com.anjo.spacetradersservice.exception.NotFoundTokenException
+import com.fasterxml.jackson.core.JsonProcessingException
+import com.fasterxml.jackson.databind.JsonNode
+import com.fasterxml.jackson.databind.ObjectMapper
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.ControllerAdvice
 import org.springframework.web.bind.annotation.ExceptionHandler
-import org.springframework.web.reactive.function.client.WebClientResponseException.NotFound
+import org.springframework.web.reactive.function.client.WebClientResponseException
 
 @ControllerAdvice
-class ExceptionControllerAdvice {
+class ExceptionControllerAdvice(private val objectMapper: ObjectMapper) {
 
     @ExceptionHandler(NonSpaceTraderValidException::class)
     suspend fun handleNonValidException(nonValidExc: NonSpaceTraderValidException): ResponseEntity<ErrorMessageModel> {
@@ -37,11 +40,23 @@ class ExceptionControllerAdvice {
         return ResponseEntity(errorResponse, HttpStatus.SERVICE_UNAVAILABLE)
     }
 
-    @ExceptionHandler(NotFound::class)
-    suspend fun handleNotFound(notFoundExc: NotFound): ResponseEntity<ErrorMessageModel> {
-        val errorResponse = ErrorMessageModel(notFoundExc.message ?: "", HttpStatus.NOT_FOUND.value())
-        return ResponseEntity(errorResponse, HttpStatus.NOT_FOUND)
+    @ExceptionHandler(WebClientResponseException::class)
+    suspend fun handleGameError(gameExc: WebClientResponseException): ResponseEntity<ErrorMessageModel> {
+        val error = parseGameError(gameExc.responseBodyAsString)
+        val errorResponse = ErrorMessageModel(
+                errorMessage = error?.path("message")?.textValue() ?: gameExc.message,
+                httpStatusCode = gameExc.statusCode.value(),
+                gameErrorCode = error?.path("code")?.takeIf { it.isInt }?.intValue(),
+        )
+        return ResponseEntity(errorResponse, gameExc.statusCode)
     }
+
+    private fun parseGameError(body: String): JsonNode? =
+        try {
+            objectMapper.readTree(body)?.path("error")
+        } catch (_: JsonProcessingException) {
+            null
+        }
 }
 
-data class ErrorMessageModel(val errorMessage: String, val httpStatusCode: Int)
+data class ErrorMessageModel(val errorMessage: String, val httpStatusCode: Int, val gameErrorCode: Int? = null)
