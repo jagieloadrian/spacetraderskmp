@@ -30,7 +30,7 @@ import reactor.core.publisher.Mono
 
 private const val USER_ROLE = "spacetraders-user"
 private const val BEARER_SCHEME = "bearer"
-private val PUBLIC_PATHS = listOf("/actuator/health", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**", "/webjars/**")
+private val PUBLIC_PATHS = listOf("/actuator/health", "/health/*", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**", "/webjars/**")
 
 @Configuration
 @EnableWebFluxSecurity

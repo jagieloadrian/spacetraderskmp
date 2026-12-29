@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -27,3 +28,44 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew build
+
+  image:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    uses: ./.github/workflows/image.yml
+    permissions:
+      contents: read
+      packages: write
+
+  pages:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.BACKEND_URL != ''
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency: pages
+    defaults:
+      run:
+        working-directory: SpaceTradersUI
+    env:
+      ORG_GRADLE_PROJECT_backendUrl: ${{ vars.BACKEND_URL }}
+      ORG_GRADLE_PROJECT_oidcIssuer: ${{ vars.OIDC_ISSUER }}
+      ORG_GRADLE_PROJECT_oidcClientId: ${{ vars.OIDC_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew :composeApp:wasmJsBrowserDistribution
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: SpaceTradersUI/composeApp/build/dist/wasmJs/productionExecutable
+      - id: deploy
+        uses: actions/deploy-pages@v5

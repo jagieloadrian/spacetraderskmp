@@ -11,6 +11,7 @@ plugins {
     alias(libs.plugins.spring.dependencyManagement)
     alias(libs.plugins.springdoc)
     alias(libs.plugins.openapi.generator)
+    alias(libs.plugins.jib)
 }
 
 group = "com.anjo"
@@ -72,6 +73,31 @@ kotlin {
         freeCompilerArgs.addAll("-Xjsr305=strict")
     }
     jvmToolchain(21)
+}
+
+jib {
+    from {
+        image = "eclipse-temurin:21-jre"
+        platforms {
+            platform {
+                os = "linux"
+                architecture = "amd64"
+            }
+            platform {
+                os = "linux"
+                architecture = "arm64"
+            }
+        }
+    }
+    to {
+        image = providers.gradleProperty("image").getOrElse("spacetraders-service:local")
+    }
+    container {
+        mainClass = "com.anjo.spacetradersservice.SpaceTradersServiceApplicationKt"
+        user = "10001"
+        ports = listOf("8080")
+        jvmFlags = listOf("-XX:MaxRAMPercentage=75")
+    }
 }
 
 tasks.compileKotlin {

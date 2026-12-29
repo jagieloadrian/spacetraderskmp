@@ -14,9 +14,15 @@ updates:
     schedule:
       interval: weekly
   - package-ecosystem: docker-compose
-    directory: /.devops/postgres
+    directories:
+      - /.devops/postgres
+      - /.devops/stack-compose
     schedule:
       interval: weekly
     ignore:
       - dependency-name: postgres
         update-types: [version-update:semver-major]
+  - package-ecosystem: docker
+    directory: /SpaceTradersUI
+    schedule:
+      interval: weekly

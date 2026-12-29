@@ -89,8 +89,9 @@ compose.desktop {
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "com.anjo"
-            packageVersion = "1.0.0"
+            modules("java.instrument", "java.management", "jdk.httpserver", "jdk.unsupported")
+            packageName = "SpaceTradersKMP"
+            packageVersion = providers.gradleProperty("appVersion").get()
         }
     }
 }

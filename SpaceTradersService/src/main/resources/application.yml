@@ -19,6 +19,17 @@ spring:
           issuer-uri: ${OIDC_ISSUER_URI}
           audiences: ${OIDC_AUDIENCE}
 
+management:
+  endpoint:
+    health:
+      group:
+        live:
+          include: livenessState
+          additional-path: "server:/health/live"
+        ready:
+          include: readinessState,db
+          additional-path: "server:/health/ready"
+
 springdoc:
   api-docs:
     enabled: true

@@ -10,6 +10,7 @@ The project consists of a Kotlin backend and a Compose Multiplatform UI.
 | `SpaceTradersService` | Spring Boot 4 backend (WebFlux, coroutines, JPA). Exposes `/api/**` and forwards calls to the game API. |
 | `SpaceTradersUI` | Compose Multiplatform app for desktop (JVM) and web (wasmJs). |
 | `.devops/postgres` | Docker Compose file with PostgreSQL and pgAdmin. |
+| `.devops/stack-compose` | Docker Compose file with the whole application. |
 | `docs` | Plan of a self-hosted game server and a copy of the 2.3.0 API specification. |
 
 The service calls `https://api.spacetraders.io/v2` through a client that `openapi-generator` builds during compilation
@@ -100,6 +101,46 @@ Every `/api/**` request needs a bearer JWT whose `groups` claim contains `spacet
 All game requests share one limiter: 2 per second plus a burst of 30 per minute. The limit is kept in memory, so run
 one instance of the service.
 
+## Deployment
+
+### Docker Compose
+
+The stack runs PostgreSQL, the service and nginx with the web UI, which forwards `/api` to the service. It needs an
+OIDC provider with a public client whose redirect URI is the address of the web page.
+
+```bash
+cp .devops/stack-compose/.env.example .devops/stack-compose/.env
+```
+
+Fill in the `.env` file, see [Configuration](#configuration). It holds the secrets, among them the `AccountToken`, and
+git ignores it. Then build and start:
+
+```bash
+(cd SpaceTradersService && ./gradlew jibDockerBuild)
+(cd SpaceTradersUI && ./gradlew :composeApp:wasmJsBrowserDistribution \
+  -PbackendUrl= -PoidcIssuer=<issuer> -PoidcClientId=<client id>)
+docker compose -f .devops/stack-compose/compose.yaml up -d --build
+```
+
+The application listens on <http://127.0.0.1:8080>. `WEB_ADDRESS` changes the address and port. Put a proxy with TLS in
+front of it before other devices use it: browsers allow the sign-in only over HTTPS or on `localhost`.
+`SERVICE_IMAGE` selects a published image instead of the local one.
+
+The probes are `/health/live` and `/health/ready`.
+
+### GitHub Actions
+
+| Trigger | Result |
+|---------|--------|
+| Push to `main` | Image `ghcr.io/<owner>/spacetraders-service:main-<time>-<commit>`. |
+| Push to `main`, variable `BACKEND_URL` set | Web UI on GitHub Pages. |
+| Tag `v1.2.3` | Image `1.2.3` and a GitHub Release with packages for Windows, macOS and Linux. |
+
+The repository variables `BACKEND_URL`, `OIDC_ISSUER` and `OIDC_CLIENT_ID` are built into the web UI and the desktop
+packages. For GitHub Pages set the source to "GitHub Actions" in the repository settings, and add the origin of the
+page to `CORS_ALLOWED_ORIGINS` of the service. The packages are not signed, so Windows and macOS warn before the first
+start.
+
 ## Bots
 
 The service can play for a ship. The "Bots" screen or `/api/automation/bots` starts one bot per ship:
@@ -135,7 +176,8 @@ cd SpaceTradersUI
 ./gradlew build
 ```
 
-GitHub Actions runs both builds on every pull request and on every push to `main`. A weekly job compares the vendored
+GitHub Actions runs both builds on every pull request and on every push to `main`, see also
+[GitHub Actions](#github-actions) under deployment. A weekly job compares the vendored
 API specification with the official one and fails when they differ. Dependabot proposes dependency updates.
 
 ## Project documents
