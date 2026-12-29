@@ -8,10 +8,12 @@ import com.anjo.spacetradersservice.exception.NonValidActionException
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import io.netty.handler.timeout.ReadTimeoutException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.ControllerAdvice
 import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.reactive.function.client.WebClientRequestException
 import org.springframework.web.reactive.function.client.WebClientResponseException
 
 @ControllerAdvice
@@ -45,6 +47,12 @@ class ExceptionControllerAdvice(private val objectMapper: ObjectMapper) {
     suspend fun handleAlreadyRegistered(registeredExc: AgentAlreadyRegisteredException): ResponseEntity<ErrorMessageModel> {
         val errorResponse = ErrorMessageModel(registeredExc.message ?: "", HttpStatus.CONFLICT.value())
         return ResponseEntity(errorResponse, HttpStatus.CONFLICT)
+    }
+
+    @ExceptionHandler(WebClientRequestException::class)
+    suspend fun handleGameUnavailable(requestExc: WebClientRequestException): ResponseEntity<ErrorMessageModel> {
+        val status = if (requestExc.cause is ReadTimeoutException) HttpStatus.GATEWAY_TIMEOUT else HttpStatus.BAD_GATEWAY
+        return ResponseEntity(ErrorMessageModel("The game API is not available", status.value()), status)
     }
 
     @ExceptionHandler(WebClientResponseException::class)
