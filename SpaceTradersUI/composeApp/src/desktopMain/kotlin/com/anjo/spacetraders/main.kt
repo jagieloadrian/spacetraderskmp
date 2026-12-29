@@ -8,7 +8,7 @@ import androidx.compose.ui.window.rememberWindowState
 fun main() = application {
     Window(
             onCloseRequest = ::exitApplication,
-            title = "SpaceTradersUI",
+            title = "Space Traders",
             state = rememberWindowState(placement = WindowPlacement.Maximized)
     ) {
         App()

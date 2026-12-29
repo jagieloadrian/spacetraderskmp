@@ -96,12 +96,12 @@
 
 ## Faza 4 — Fundamenty klienta UI
 
-- [ ] Klient HTTP (Ktor client + kotlinx.serialization) do własnego backendu.
-- [ ] Prosta nawigacja między ekranami (Navigation Compose) i ViewModel/stan per ekran.
-- [ ] Usunąć demo `Click me!` — splash screen jako ekran startowy z przejściem do logowania.
-- [ ] Wspólny moduł modeli (`shared`, KMP) dla DTO backendu i UI — tylko jeśli duplikacja zacznie boleć.
-- [ ] Motyw graficzny (kolory/czcionka QuickSilver już są) i obsługa stanów ładowania/błędu.
-- [ ] Widoczny licznik do następnego resetu serwera (z `GET /`).
+- [x] Klient HTTP (Ktor client + kotlinx.serialization) do własnego backendu.
+- [x] Prosta nawigacja między ekranami (Navigation Compose) i ViewModel/stan per ekran.
+- [x] Usunąć demo `Click me!` — splash screen jako ekran startowy z przejściem do logowania.
+- [x] Wspólny moduł modeli (`shared`, KMP) dla DTO backendu i UI — tylko jeśli duplikacja zacznie boleć.
+- [x] Motyw graficzny (kolory/czcionka QuickSilver już są) i obsługa stanów ładowania/błędu.
+- [x] Widoczny licznik do następnego resetu serwera (z `GET /`).
 
 ## Faza 5 — Funkcje gry w UI (kolejność wg Quickstart z docs)
 

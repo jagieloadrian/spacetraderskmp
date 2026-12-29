@@ -1,5 +1,10 @@
 # Project status
 
+## Completed (2026-12-29, branch `feature-9/ui-foundations`)
+
+- Roadmap phase 4 finished: Ktor client for the service, navigation, sign-in with OIDC (Authorization Code with PKCE, browser redirect on the web and a loopback address on desktop), Material 3 theme, countdown to the next reset.
+- The web build was checked in headless Chrome against `runLocal` and the live game API. The desktop window was not started, its screens are rendered in tests.
+
 ## Completed (2026-12-29, branch `feature-8/dependency-updates`)
 
 - Roadmap phase 3 finished: Spring Boot 4.2.1, Kotlin 2.4.21 (service) and 2.5.0 (UI), Compose Multiplatform 1.13.0, Gradle 9.9.4, JDK 21, Dependabot, weekly spec comparison.
@@ -36,6 +41,9 @@
 
 ## Decisions
 
+- No `shared` module: the UI declares only the fields it shows, the service uses generated models.
+- Access tokens stay in memory. After a page reload the user signs in again through the session of the identity provider.
+- The UI has no DI framework, one object graph is created in `createServices()`.
 - The service uses the Kotlin version managed by Spring Boot; the UI uses the latest one.
 - The generator has no Jackson 3 support for WebClient, so its own `Serializer` stays on Jackson 2 and is not used. The service reads game responses with Jackson 3.
 - Enum constants keep the full API name (`MODULE_WARP_DRIVE_I`); the generator no longer strips the prefix.
