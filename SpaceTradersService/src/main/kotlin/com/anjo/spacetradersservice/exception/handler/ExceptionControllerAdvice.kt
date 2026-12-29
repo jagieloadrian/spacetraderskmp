@@ -5,9 +5,9 @@ import com.anjo.spacetradersservice.exception.MissingAccountTokenException
 import com.anjo.spacetradersservice.exception.NoActiveAgentException
 import com.anjo.spacetradersservice.exception.NonSpaceTraderValidException
 import com.anjo.spacetradersservice.exception.NonValidActionException
-import com.fasterxml.jackson.core.JsonProcessingException
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.core.JacksonException
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 import io.netty.handler.timeout.ReadTimeoutException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -60,7 +60,7 @@ class ExceptionControllerAdvice(private val objectMapper: ObjectMapper) {
         val error = parseGameError(gameExc.responseBodyAsString)
         val status = if (gameExc.statusCode == HttpStatus.UNAUTHORIZED) HttpStatus.BAD_GATEWAY else gameExc.statusCode
         val errorResponse = ErrorMessageModel(
-                errorMessage = error?.path("message")?.textValue() ?: gameExc.message,
+                errorMessage = error?.path("message")?.takeIf { it.isString }?.stringValue() ?: gameExc.message,
                 httpStatusCode = status.value(),
                 gameErrorCode = error?.path("code")?.takeIf { it.isInt }?.intValue(),
         )
@@ -70,7 +70,7 @@ class ExceptionControllerAdvice(private val objectMapper: ObjectMapper) {
     private fun parseGameError(body: String): JsonNode? =
         try {
             objectMapper.readTree(body)?.path("error")
-        } catch (_: JsonProcessingException) {
+        } catch (_: JacksonException) {
             null
         }
 }

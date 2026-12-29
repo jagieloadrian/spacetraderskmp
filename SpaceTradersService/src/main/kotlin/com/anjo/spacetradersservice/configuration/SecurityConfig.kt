@@ -1,7 +1,7 @@
 package com.anjo.spacetradersservice.configuration
 
 import com.anjo.spacetradersservice.exception.handler.ErrorMessageModel
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import io.swagger.v3.oas.annotations.OpenAPIDefinition
 import io.swagger.v3.oas.annotations.enums.SecuritySchemeType
 import io.swagger.v3.oas.annotations.security.SecurityRequirement

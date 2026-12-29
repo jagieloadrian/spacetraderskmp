@@ -1,6 +1,6 @@
 package com.anjo.spacetradersservice.exception.handler
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import io.kotest.matchers.shouldBe
 import io.netty.handler.timeout.ReadTimeoutException
 import kotlinx.coroutines.test.runTest

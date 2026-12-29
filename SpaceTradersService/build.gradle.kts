@@ -4,74 +4,52 @@ import org.springframework.boot.gradle.tasks.run.BootRun
 import java.util.Properties
 
 plugins {
-    kotlin("jvm") version "2.0.21"
-    kotlin("plugin.jpa") version "2.0.21"
-    kotlin("plugin.spring") version "2.0.21"
-    id("org.springframework.boot") version "3.3.5"
-    id("io.spring.dependency-management") version "1.1.6"
-    id("org.springdoc.openapi-gradle-plugin") version "1.9.0"
-    id("org.openapi.generator") version "7.9.0"
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.jpa)
+    alias(libs.plugins.kotlin.spring)
+    alias(libs.plugins.spring.boot)
+    alias(libs.plugins.spring.dependencyManagement)
+    alias(libs.plugins.springdoc)
+    alias(libs.plugins.openapi.generator)
 }
 
 group = "com.anjo"
 version = "0.0.1-SNAPSHOT"
-
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(17)
-    }
-}
 
 repositories {
     mavenCentral()
 }
 
 dependencies {
-    //spring
-    implementation("org.springframework.boot:spring-boot-starter-actuator")
-    implementation("org.springframework.boot:spring-boot-starter-data-jpa")
-    implementation("org.springframework.boot:spring-boot-starter-webflux")
-    implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
+    implementation(libs.spring.boot.starter.actuator)
+    implementation(libs.spring.boot.starter.data.jpa)
+    implementation(libs.spring.boot.starter.flyway)
+    implementation(libs.spring.boot.starter.oauth2.resource.server)
+    implementation(libs.spring.boot.starter.webclient)
+    implementation(libs.spring.boot.starter.webflux)
+    implementation(libs.springdoc.webflux.ui)
+    implementation(libs.jackson.module.kotlin)
+    implementation(libs.jackson2.module.kotlin)
+    implementation(libs.jackson2.datatype.jsr310)
+    implementation(libs.kotlin.reflect)
+    implementation(libs.kotlinx.coroutines.reactor)
+    implementation(libs.reactor.kotlin.extensions)
+    runtimeOnly(libs.flyway.postgresql)
+    runtimeOnly(libs.postgresql)
 
-    //swagger-ui
-    implementation("org.springdoc:springdoc-openapi-starter-common:2.6.0")
-    implementation("org.springdoc:springdoc-openapi-starter-webflux-ui:2.6.0")
-
-    //kotlin
-    implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
-    implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.18.1")
-
-    implementation("com.google.code.gson:gson:2.11.0")
-    implementation("org.jetbrains.kotlin:kotlin-reflect")
-    implementation("io.projectreactor.kotlin:reactor-kotlin-extensions")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-reactor")
-
-    //database
-    implementation("org.flywaydb:flyway-core")
-    runtimeOnly("org.flywaydb:flyway-database-postgresql")
-    runtimeOnly("org.postgresql:postgresql")
-
-    //test - spring
-    testImplementation("org.springframework.boot:spring-boot-starter-test")
-    testImplementation("org.springframework.boot:spring-boot-testcontainers")
-
-    //test - kotlin
-    testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
-    testImplementation("com.ninja-squad:springmockk:4.0.2")
-    testImplementation("io.kotest:kotest-assertions-core:5.9.1")
-
-    //test-coroutines
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test")
-
-    //test - containers
-    testImplementation("org.testcontainers:junit-jupiter")
-    testImplementation("org.testcontainers:postgresql")
-    testImplementation("io.rest-assured:rest-assured")
-    testImplementation("org.testcontainers:mockserver")
-    testImplementation("org.mock-server:mockserver-netty:5.15.0")
-
-    //test - platform
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation(libs.spring.boot.starter.test)
+    testImplementation(libs.spring.boot.testcontainers)
+    testImplementation(kotlin("test"))
+    testImplementation(libs.kotest.assertions)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.mockk)
+    testImplementation(libs.mockserver.client)
+    testImplementation(libs.rest.assured)
+    testRuntimeOnly(libs.rest.assured.gpath)
+    testImplementation(libs.testcontainers.junit)
+    testImplementation(libs.testcontainers.mockserver)
+    testImplementation(libs.testcontainers.postgresql)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
 
 tasks.withType<Test> {
@@ -93,7 +71,7 @@ kotlin {
     compilerOptions {
         freeCompilerArgs.addAll("-Xjsr305=strict")
     }
-    jvmToolchain(17)
+    jvmToolchain(21)
 }
 
 tasks.compileKotlin {
@@ -155,8 +133,8 @@ tasks.openApiGenerate {
 
 openApiGenerate {
     id = "SpaceTradersService"
-    inputSpec = adaptedSpec.map { it.asFile.path }
-    outputDir = generatedResourcesDir
+    inputSpec = adaptedSpec
+    outputDir = layout.buildDirectory.dir("generated-resources")
     generatorName = "kotlin"
     packageName = "com.anjo.spacetradersservice.generated"
     configOptions.putAll(
@@ -173,4 +151,7 @@ openApiGenerate {
 openApi {
     apiDocsUrl.set("http://localhost:8080/v3/api-docs.yaml")
     outputFileName.set("openapi.yaml")
+    customBootRun {
+        args.set(listOf("--spring.config.additional-location=file:$rootDir/../.devops/application-local.yaml"))
+    }
 }

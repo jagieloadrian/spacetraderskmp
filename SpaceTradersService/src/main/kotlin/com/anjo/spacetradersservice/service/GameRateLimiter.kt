@@ -8,10 +8,13 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
-class GameRateLimiter(private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic) {
+class GameRateLimiter(
+    requestsPerSecond: Int,
+    private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
+) {
 
     private val mutex = Mutex()
-    private val windows = listOf(Window(limit = 2, period = 1.seconds), Window(limit = 30, period = 60.seconds))
+    private val windows = listOf(Window(limit = requestsPerSecond, period = 1.seconds), Window(limit = 30, period = 60.seconds))
 
     suspend fun acquire() = mutex.withLock {
         var now = timeSource.markNow()

@@ -1,7 +1,7 @@
 package com.anjo.spacetradersservice.controller
 
-import com.anjo.spacetradersservice.TestSignInConfiguration
-import com.anjo.spacetradersservice.TestcontainersConfiguration
+import org.hamcrest.CoreMatchers.`is`
+import com.anjo.spacetradersservice.IntegrationTest
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.GET
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.PATCH
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.POST
@@ -24,70 +24,19 @@ import com.anjo.spacetradersservice.generated.models.SurveyDeposit
 import com.anjo.spacetradersservice.generated.models.TradeSymbol
 import com.anjo.spacetradersservice.generated.models.TransferCargoRequest
 import com.anjo.spacetradersservice.testutils.Mapper
-import com.anjo.spacetradersservice.testutils.TestAgents
 import com.anjo.spacetradersservice.testutils.mockExternalError
 import com.anjo.spacetradersservice.testutils.mockExternalQuery
 import com.anjo.spacetradersservice.testutils.mockExternalQueryWithAuth
 import com.anjo.spacetradersservice.testutils.readJson
 import com.anjo.spacetradersservice.testutils.verifyMockServerRequest
-import io.restassured.RestAssured
 import io.restassured.RestAssured.given
 import io.restassured.http.ContentType
 import java.time.Duration
 import java.time.OffsetDateTime
 import kotlin.test.Test
-import org.hamcrest.CoreMatchers.`is`
 import org.hamcrest.CoreMatchers.notNullValue
-import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.BeforeEach
-import org.mockserver.client.MockServerClient
-import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase
-import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.boot.test.web.server.LocalServerPort
-import org.springframework.context.annotation.Import
-import org.springframework.test.context.ActiveProfiles
-import org.springframework.test.context.DynamicPropertyRegistry
-import org.springframework.test.context.DynamicPropertySource
-import org.testcontainers.containers.MockServerContainer
-import org.testcontainers.junit.jupiter.Container
-import org.testcontainers.junit.jupiter.Testcontainers
-import org.testcontainers.utility.DockerImageName
 
-@Testcontainers
-@ActiveProfiles("test")
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(TestcontainersConfiguration::class, TestSignInConfiguration::class)
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-class FleetControllerTest {
-    @LocalServerPort
-    val port: Int = 0
-    private lateinit var mockServerClient: MockServerClient
-    @Autowired
-    private lateinit var testAgents: TestAgents
-
-    companion object {
-        @Container
-        val mockServerContainer = MockServerContainer(DockerImageName.parse("mockserver/mockserver:5.15.0"))
-
-        @JvmStatic
-        @DynamicPropertySource
-        fun dataSourceProperties(registry: DynamicPropertyRegistry) {
-            registry.add("app.baseUrl") { mockServerContainer.endpoint }
-        }
-    }
-
-    @BeforeEach
-    fun setUp() {
-        RestAssured.port = port
-        testAgents.signInWithoutAgent()
-        mockServerClient = MockServerClient(mockServerContainer.host, mockServerContainer.serverPort)
-    }
-
-    @AfterEach
-    fun tearDown() {
-        mockServerClient.reset()
-    }
+class FleetControllerTest : IntegrationTest() {
 
     @Test
     fun `given mock response when getMyShips then return response`() {
@@ -136,7 +85,7 @@ class FleetControllerTest {
     fun `given mock response when purchaseShip then return response`() {
         //given
         val token = testAgents.signIn()
-        val requestBody = PurchaseShipRequest(shipType = ShipType.SURVEYOR, waypointSymbol = "Waypoint")
+        val requestBody = PurchaseShipRequest(shipType = ShipType.SHIP_SURVEYOR, waypointSymbol = "Waypoint")
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships"
         val jsonPath = "/jsonresponses/fleet/purchaseShipResponse.json"

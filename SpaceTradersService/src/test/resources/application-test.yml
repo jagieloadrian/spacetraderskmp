@@ -8,6 +8,7 @@ spring:
 
 app:
   baseUrl: "default.api/"
+  requestsPerSecond: 1000
   accountToken: "account-token"
   tokenKey: dGVzdC10b2tlbi1rZXktd2l0aC0zMi1ieXRlcy0hISE=
   allowedOrigins: http://ui.example.com

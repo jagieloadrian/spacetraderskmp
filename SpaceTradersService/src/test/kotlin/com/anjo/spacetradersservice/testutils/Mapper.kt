@@ -1,6 +1,6 @@
 package com.anjo.spacetradersservice.testutils
 
-import com.fasterxml.jackson.databind.json.JsonMapper
+import tools.jackson.databind.json.JsonMapper
 
 object Mapper {
     private val objectMapper = JsonMapper.builder()

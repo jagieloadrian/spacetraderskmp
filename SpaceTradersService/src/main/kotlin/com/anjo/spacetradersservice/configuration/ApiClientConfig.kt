@@ -7,19 +7,19 @@ import com.anjo.spacetradersservice.generated.apis.FactionsApi
 import com.anjo.spacetradersservice.generated.apis.FleetApi
 import com.anjo.spacetradersservice.generated.apis.GlobalApi
 import com.anjo.spacetradersservice.generated.apis.SystemsApi
-import com.anjo.spacetradersservice.generated.infrastructure.Serializer
 import com.anjo.spacetradersservice.service.GameRateLimiter
 import com.anjo.spacetradersservice.service.GameRequestFilter
 import io.netty.channel.ChannelOption
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.client.reactive.ReactorClientHttpConnector
-import org.springframework.http.codec.json.Jackson2JsonDecoder
-import org.springframework.http.codec.json.Jackson2JsonEncoder
+import org.springframework.http.codec.json.JacksonJsonDecoder
+import org.springframework.http.codec.json.JacksonJsonEncoder
 import org.springframework.web.reactive.function.client.WebClient
 import reactor.netty.http.client.HttpClient
 import java.time.Clock
 import java.time.Duration
+import tools.jackson.databind.json.JsonMapper
 
 private const val CONNECT_TIMEOUT_MILLIS = 5_000
 private val RESPONSE_TIMEOUT = Duration.ofSeconds(30)
@@ -28,7 +28,7 @@ private val RESPONSE_TIMEOUT = Duration.ofSeconds(30)
 class ApiClientConfig {
 
     @Bean
-    fun gameWebClient(properties: AppProperties): WebClient {
+    fun gameWebClient(properties: AppProperties, jsonMapper: JsonMapper): WebClient {
         val httpClient = HttpClient.create()
             .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, CONNECT_TIMEOUT_MILLIS)
             .responseTimeout(RESPONSE_TIMEOUT)
@@ -36,10 +36,10 @@ class ApiClientConfig {
             .baseUrl(properties.baseUrl)
             .clientConnector(ReactorClientHttpConnector(httpClient))
             .codecs {
-                it.defaultCodecs().jackson2JsonEncoder(Jackson2JsonEncoder(Serializer.jacksonObjectMapper))
-                it.defaultCodecs().jackson2JsonDecoder(Jackson2JsonDecoder(Serializer.jacksonObjectMapper))
+                it.defaultCodecs().jacksonJsonEncoder(JacksonJsonEncoder(jsonMapper))
+                it.defaultCodecs().jacksonJsonDecoder(JacksonJsonDecoder(jsonMapper))
             }
-            .filter(GameRequestFilter(GameRateLimiter(), Clock.systemUTC()))
+            .filter(GameRequestFilter(GameRateLimiter(properties.requestsPerSecond), Clock.systemUTC()))
             .build()
     }
 

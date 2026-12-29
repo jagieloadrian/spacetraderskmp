@@ -70,7 +70,7 @@ class GameRequestFilterTest {
     }
 
     private suspend fun TestScope.send(method: HttpMethod, vararg responses: ClientResponse): ClientResponse {
-        val filter = GameRequestFilter(GameRateLimiter(testTimeSource), Clock.fixed(now, ZoneOffset.UTC))
+        val filter = GameRequestFilter(GameRateLimiter(requestsPerSecond = 2, testTimeSource), Clock.fixed(now, ZoneOffset.UTC))
         val next = ExchangeFunction { Mono.just(responses[minOf(calls++, responses.lastIndex)]) }
         return filter.exchange(ClientRequest.create(method, URI("http://game")).build(), next)
     }

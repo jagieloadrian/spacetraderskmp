@@ -8,4 +8,5 @@ data class AppProperties(
     val accountToken: String = "",
     val tokenKey: String,
     val allowedOrigins: List<String> = emptyList(),
+    val requestsPerSecond: Int = 2,
 )

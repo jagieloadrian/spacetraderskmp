@@ -1,7 +1,9 @@
 package com.anjo.spacetradersservice.configuration
 
+import org.hamcrest.CoreMatchers.`is`
 import com.anjo.spacetradersservice.TestcontainersConfiguration
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.GET
+import com.anjo.spacetradersservice.testutils.TestMockServer
 import com.anjo.spacetradersservice.testutils.mockExternalQuery
 import com.nimbusds.jose.JWSAlgorithm
 import com.nimbusds.jose.JWSHeader
@@ -13,7 +15,6 @@ import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.SignedJWT
 import io.restassured.RestAssured
 import io.restassured.RestAssured.given
-import org.hamcrest.CoreMatchers.`is`
 import org.hamcrest.CoreMatchers.nullValue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.params.ParameterizedTest
@@ -31,15 +32,10 @@ import org.springframework.context.annotation.Import
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
-import org.testcontainers.containers.MockServerContainer
-import org.testcontainers.junit.jupiter.Container
-import org.testcontainers.junit.jupiter.Testcontainers
-import org.testcontainers.utility.DockerImageName
 import java.time.Instant
 import java.util.Date
 import kotlin.test.Test
 
-@Testcontainers
 @ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(TestcontainersConfiguration::class)
@@ -52,7 +48,7 @@ class SecurityConfigTest {
     fun setUp() {
         RestAssured.port = port
         RestAssured.authentication = RestAssured.DEFAULT_AUTH
-        val mockServerClient = MockServerClient(mockServerContainer.host, mockServerContainer.serverPort)
+        val mockServerClient = TestMockServer.client
         mockServerClient.reset()
         mockServerClient.respondWith(
             "/.well-known/openid-configuration",
@@ -127,10 +123,7 @@ class SecurityConfigTest {
         private val signingKey = RSAKeyGenerator(2048).keyID("test").generate()
         private val otherKey = RSAKeyGenerator(2048).keyID("test").generate()
 
-        @Container
-        val mockServerContainer = MockServerContainer(DockerImageName.parse("mockserver/mockserver:5.15.0"))
-
-        private val issuer get() = mockServerContainer.endpoint
+        private val issuer = TestMockServer.endpoint
 
         @JvmStatic
         @DynamicPropertySource
