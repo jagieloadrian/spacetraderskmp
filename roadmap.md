@@ -127,10 +127,10 @@
 
 ## Faza 7 — Wdrożenie i dystrybucja
 
-- [ ] Dockerfile dla serwisu (np. `bootBuildImage`) i `docker-compose` z całym stackiem.
-- [ ] Publikacja obrazu do GHCR z GitHub Actions; `AccountToken` jako GitHub/deploy secret.
-- [ ] Build wasm i publikacja na GitHub Pages.
-- [ ] Paczki desktop (Dmg/Msi/Deb) budowane na tagach jako GitHub Release (macOS/Windows/Linux runners).
+- [x] Dockerfile dla serwisu (np. `bootBuildImage`) i `docker-compose` z całym stackiem.
+- [x] Publikacja obrazu do GHCR z GitHub Actions; `AccountToken` jako GitHub/deploy secret.
+- [x] Build wasm i publikacja na GitHub Pages.
+- [x] Paczki desktop (Dmg/Msi/Deb) budowane na tagach jako GitHub Release (macOS/Windows/Linux runners).
 
 ## Faza 8 — Jakość i obserwowalność
 

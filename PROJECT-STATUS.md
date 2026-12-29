@@ -1,5 +1,11 @@
 # Project status
 
+## Completed (2026-12-29, branch `feature-12/deployment`)
+
+- Roadmap phase 7 finished: service image built with Jib for amd64 and arm64, Compose stack with nginx, publishing to GHCR, GitHub Pages and desktop packages on tags.
+- The Compose stack was started with a fake game and a small test identity provider: sign-in with PKCE, registration and the bots screen worked in headless Chrome with the production web build.
+- The `.deb` package was built and its content checked. It was not installed or started. The Windows and macOS packages, GHCR and Pages can be checked only by the workflows on GitHub.
+
 ## Completed (2026-12-29, branch `feature-11/automation`)
 
 - Roadmap phase 6 finished: bots for mining, contracts and trading, stored market prices, automatic registration after a server reset, a screen to control them.
@@ -52,6 +58,10 @@
 
 ## Decisions
 
+- Jib instead of `bootBuildImage` or a Dockerfile, as the coding standards require.
+- GitHub needs no `AccountToken`: nothing is deployed from there. The token lives in the `.env` file next to the Compose stack.
+- GitHub Pages is published only when the variable `BACKEND_URL` is set, because the page is useless without a service.
+- The web image is not published, because the OIDC settings are built into it.
 - A bot step looks at the ship and does the next action, so bots keep no progress of their own and continue after a restart.
 - Bots stay inside one system and never buy ships, modules or mounts.
 - A trading bot spends at most half of the credits on one purchase.
@@ -86,6 +96,8 @@
 
 ## Next steps
 
+- Set the repository variables and the Pages source before the first push to `main` that should publish the web UI.
+- A HelmRelease for the homelab cluster does not exist.
 - Trade routes between systems, siphoning and refining have no bot.
 - Scrapping and repairing ships have endpoints but no screen.
 - Register an agent with a real `AccountToken` once. The spec defines `ships` in the response but lists `ship` as required, so the real field name is unconfirmed.
