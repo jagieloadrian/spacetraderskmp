@@ -39,11 +39,11 @@
 ## Faza 0 — Porządki w repozytorium
 
 - [x] Migracja GitLab CI na GitHub Actions (`.github/workflows/build.yml`).
-- [ ] Zastąpić szablonowy README z GitLaba prawdziwym opisem: architektura, uruchomienie lokalne, wymagania,
+- [x] Zastąpić szablonowy README z GitLaba prawdziwym opisem: architektura, uruchomienie lokalne, wymagania,
       skąd wziąć `AccountToken`.
-- [ ] Dodać do repo `SpaceTradersUI/kotlin-js-store/yarn.lock` (powtarzalne buildy wasm).
-- [ ] Usunąć z repo `SpaceTradersUI/.fleet/` i zdecydować, co z `.idea/` (najlepiej dodać do `.gitignore`).
-- [ ] Rozwiązać TODO w `utils/Constants.kt` („sprawdzić czy w ten sposób nie będzie wywalać błędów”) testem.
+- [x] Dodać do repo `SpaceTradersUI/kotlin-js-store/yarn.lock` (powtarzalne buildy wasm).
+- [x] Usunąć z repo `SpaceTradersUI/.fleet/` i przestać śledzić `.idea/` (jest już w `.gitignore`).
+- [x] Rozwiązać TODO w `utils/Constants.kt` („sprawdzić czy w ten sposób nie będzie wywalać błędów”) testem.
 
 ## Faza 1 — Zgodność z aktualnym API v2.3.0 (blokujące — część funkcji nie działa z produkcyjnym API)
 
@@ -82,7 +82,7 @@
       per konto i per IP — wszystkie agenty i boty dzielą tę samą pulę. Retry z backoffem na 429 wg
       `x-ratelimit-reset`, retry na 502.
 - [ ] Migracje schematu (Flyway) zamiast `ddl-auto: update`.
-- [ ] Przypiąć wersje obrazów `postgres` (docker-compose, Testcontainers) zamiast `latest`.
+- [ ] Przypiąć wersję obrazu `postgres` w Testcontainers (docker-compose: zrobione, `postgres:16`).
 - [ ] CORS dla klienta wasm.
 
 ## Faza 3 — Aktualizacja zależności
