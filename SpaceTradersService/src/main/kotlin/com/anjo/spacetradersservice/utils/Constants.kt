@@ -23,7 +23,6 @@ import com.anjo.spacetradersservice.generated.models.ShipMount.Symbol.SURVEYOR_I
 object Constants {
     const val BEARER_PREFIX = "Bearer"
 
-    //sprawdzić czy w ten sposób nie będzie wywalać błędów
     val REFINERY_MODULES = listOf(MICRO_REFINERY_I, ORE_REFINERY_I, FUEL_REFINERY_I)
     val SURVEYOR_MOUNTS = listOf(SURVEYOR_I, SURVEYOR_II, SURVEYOR_III)
     val GAS_SIPHON_MOUNTS = listOf(GAS_SIPHON_I, GAS_SIPHON_II, GAS_SIPHON_III)
