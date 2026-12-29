@@ -1,3 +1,7 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import java.util.Properties
+
 plugins {
     kotlin("jvm") version "2.0.21"
     kotlin("plugin.jpa") version "2.0.21"
@@ -84,9 +88,59 @@ tasks.compileKotlin {
 val generatedResourcesDir = "${layout.buildDirectory.get().asFile}/generated-resources"
 kotlin.sourceSets["main"].kotlin.srcDir("$generatedResourcesDir/src/main/kotlin")
 
+val adaptedSpec = layout.buildDirectory.file("specification/SpaceTraders.json")
+
+val adaptSpec by tasks.registering {
+    val officialSpec = file("$rootDir/../docs/reference/SpaceTraders-2.3.0.json")
+    val responseNames = file("$rootDir/specification/response-names.properties")
+    inputs.files(officialSpec, responseNames)
+    outputs.file(adaptedSpec)
+    doLast {
+        val names = Properties().apply { responseNames.inputStream().use(::load) }
+        adaptedSpec.get().asFile.writeText(adaptSpec(officialSpec.readText(), names))
+    }
+}
+
+@Suppress("UNCHECKED_CAST")
+fun adaptSpec(officialSpec: String, responseNames: Properties): String {
+    val spec = JsonSlurper().parseText(officialSpec) as Map<String, Any>
+    val authorization = mapOf(
+        "name" to "Authorization",
+        "in" to "header",
+        "required" to true,
+        "schema" to mapOf("type" to "string"),
+    )
+    (spec["paths"] as Map<String, MutableMap<String, Any>>).values.forEach { path ->
+        val pathParameters = path.remove("parameters") as List<Any>? ?: emptyList()
+        path.values.map { it as MutableMap<String, Any> }.forEach { operation ->
+            val id = operation["operationId"] as String
+            val security = operation["security"] as List<Map<String, Any>>?
+            val needsToken = security == null || security.none { it.isEmpty() }
+            val operationParameters = operation["parameters"] as List<MutableMap<String, Any>>? ?: emptyList()
+            operationParameters.forEach { parameter ->
+                val variants = (parameter["schema"] as Map<String, Any>)["oneOf"] as List<Map<String, Any>>?
+                variants?.first { it["type"] == "array" }?.let { parameter["schema"] = it }
+            }
+            operation["parameters"] = pathParameters +
+                operationParameters +
+                listOfNotNull(authorization.takeIf { needsToken })
+            val success = (operation["responses"] as Map<String, Map<String, Any>>)
+                .entries.first { it.key.startsWith("2") && "content" in it.value }.value
+            val content = success["content"] as Map<String, Map<String, Any>>
+            val schema = content.getValue("application/json")["schema"] as MutableMap<String, Any>
+            schema["title"] = checkNotNull(responseNames.getProperty(id)) { "No response name for operation $id" }
+        }
+    }
+    return JsonOutput.toJson(spec)
+}
+
+tasks.openApiGenerate {
+    dependsOn(adaptSpec)
+}
+
 openApiGenerate {
     id = "SpaceTradersService"
-    inputSpec = "$rootDir/src/main/resources/specification/SpaceTraders.yml"
+    inputSpec = adaptedSpec.map { it.asFile.path }
     outputDir = generatedResourcesDir
     generatorName = "kotlin"
     packageName = "com.anjo.spacetradersservice.generated"

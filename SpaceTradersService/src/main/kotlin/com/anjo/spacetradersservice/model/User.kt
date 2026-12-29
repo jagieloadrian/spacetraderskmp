@@ -7,6 +7,7 @@ import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import java.time.LocalDateTime
+import java.time.ZoneOffset
 import java.util.UUID
 
 @Entity
@@ -32,6 +33,6 @@ fun RegisterResponseData.mapToUser(resetDate: LocalDateTime, userEmail: String?)
             email = userEmail ?: "",
             token = token,
             resetDate = resetDate,
-            isActive = resetDate.isAfter(LocalDateTime.now())
+            isActive = resetDate.isAfter(LocalDateTime.now(ZoneOffset.UTC))
     )
 }

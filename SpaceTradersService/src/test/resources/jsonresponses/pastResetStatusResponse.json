@@ -1,0 +1,43 @@
+{
+  "status": "string",
+  "version": "string",
+  "resetDate": "string",
+  "description": "string",
+  "stats": {
+    "agents": 0,
+    "ships": 0,
+    "systems": 0,
+    "waypoints": 0,
+    "accounts": 0
+  },
+  "leaderboards": {
+    "mostCredits": [
+      {
+        "agentSymbol": "string",
+        "credits": -9007199254740991
+      }
+    ],
+    "mostSubmittedCharts": [
+      {
+        "agentSymbol": "string",
+        "chartCount": 0
+      }
+    ]
+  },
+  "serverResets": {
+    "next": "2020-01-01T00:00:00.000Z",
+    "frequency": "string"
+  },
+  "announcements": [
+    {
+      "title": "string",
+      "body": "string"
+    }
+  ],
+  "links": [
+    {
+      "name": "string",
+      "url": "string"
+    }
+  ]
+}

@@ -514,7 +514,7 @@ class FleetControllerTest {
         val requestBody = PatchShipNavRequest(ShipNavFlightMode.STEALTH)
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId/nav"
-        val jsonPath = "/jsonresponses/fleet/shipNavigationResponse.json"
+        val jsonPath = "/jsonresponses/fleet/patchShipNavResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, PATCH, path, jsonPath)
 
@@ -527,11 +527,9 @@ class FleetControllerTest {
                 .patch("/api/fleet/$shipId/flight-mode")
                 .then()
                 .statusCode(200)
-                .body("systemSymbol", notNullValue())
-                .body("waypointSymbol", notNullValue())
-                .body("route", notNullValue())
-                .body("status", notNullValue())
-                .body("flightMode", notNullValue())
+                .body("nav.flightMode", `is`("STEALTH"))
+                .body("fuel.current", `is`(90))
+                .body("events.size()", `is`(0))
 
         //then
         mockServerClient.verifyMockServerRequest(PATCH.name, "/my/ships/$shipId/nav", 1)

@@ -51,7 +51,8 @@
         "power": 0,
         "crew": 0,
         "slots": 0
-      }
+      },
+      "quality": 1
     },
     "reactor": {
       "symbol": "REACTOR_SOLAR_I",
@@ -64,7 +65,8 @@
         "power": 0,
         "crew": 0,
         "slots": 0
-      }
+      },
+      "quality": 1
     },
     "engine": {
       "symbol": "ENGINE_IMPULSE_DRIVE_I",
@@ -77,7 +79,8 @@
         "power": 0,
         "crew": 0,
         "slots": 0
-      }
+      },
+      "quality": 1
     },
     "cooldown": {
       "shipSymbol": "string",

@@ -10,6 +10,7 @@ import com.anjo.spacetradersservice.generated.models.InstallMountResponseData
 import com.anjo.spacetradersservice.generated.models.JettisonRequest
 import com.anjo.spacetradersservice.generated.models.JumpShipRequest
 import com.anjo.spacetradersservice.generated.models.JumpShipResponseData
+import com.anjo.spacetradersservice.generated.models.NavShipPatchResponseData
 import com.anjo.spacetradersservice.generated.models.NavigateShipRequest
 import com.anjo.spacetradersservice.generated.models.NavigateShipResponseData
 import com.anjo.spacetradersservice.generated.models.PatchShipNavRequest
@@ -35,6 +36,7 @@ import com.anjo.spacetradersservice.generated.models.ShipRefineRequest
 import com.anjo.spacetradersservice.generated.models.ShipRefineResponseData
 import com.anjo.spacetradersservice.generated.models.ShipsResponse
 import com.anjo.spacetradersservice.generated.models.SiphonShipResponseData
+import com.anjo.spacetradersservice.generated.models.SurveyExtractShipResponseData
 import com.anjo.spacetradersservice.generated.models.SurveyShipResponseData
 import com.anjo.spacetradersservice.generated.models.SystemScanShipResponseData
 import com.anjo.spacetradersservice.generated.models.TransferCargoRequest
@@ -139,7 +141,7 @@ class FleetController(val fleetService: FleetService) {
     suspend fun extractFromWaypoint(
             @PathVariable shipId: String,
             @RequestHeader("token") token: String,
-            @RequestBody request: ExtractResourcesRequest): ExtractShipResponseData {
+            @RequestBody request: ExtractResourcesRequest): SurveyExtractShipResponseData {
         return fleetService.extractResourceFromWaypoint(shipId, token, request)
     }
 
@@ -171,7 +173,7 @@ class FleetController(val fleetService: FleetService) {
     suspend fun changeFlightMode(
             @PathVariable shipId: String,
             @RequestHeader("token") token: String,
-            @RequestBody request: PatchShipNavRequest): ShipNav {
+            @RequestBody request: PatchShipNavRequest): NavShipPatchResponseData {
         return fleetService.changeFlightMode(shipId, token, request)
     }
 

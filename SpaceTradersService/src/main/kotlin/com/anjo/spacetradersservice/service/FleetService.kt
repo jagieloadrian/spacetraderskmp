@@ -12,6 +12,7 @@ import com.anjo.spacetradersservice.generated.models.InstallMountResponseData
 import com.anjo.spacetradersservice.generated.models.JettisonRequest
 import com.anjo.spacetradersservice.generated.models.JumpShipRequest
 import com.anjo.spacetradersservice.generated.models.JumpShipResponseData
+import com.anjo.spacetradersservice.generated.models.NavShipPatchResponseData
 import com.anjo.spacetradersservice.generated.models.NavigateShipRequest
 import com.anjo.spacetradersservice.generated.models.NavigateShipResponseData
 import com.anjo.spacetradersservice.generated.models.PatchShipNavRequest
@@ -37,6 +38,7 @@ import com.anjo.spacetradersservice.generated.models.ShipRefineRequest
 import com.anjo.spacetradersservice.generated.models.ShipRefineResponseData
 import com.anjo.spacetradersservice.generated.models.ShipsResponse
 import com.anjo.spacetradersservice.generated.models.SiphonShipResponseData
+import com.anjo.spacetradersservice.generated.models.SurveyExtractShipResponseData
 import com.anjo.spacetradersservice.generated.models.SurveyShipResponseData
 import com.anjo.spacetradersservice.generated.models.SystemScanShipResponseData
 import com.anjo.spacetradersservice.generated.models.TransferCargoRequest
@@ -65,7 +67,7 @@ class FleetService(
     }
 
     suspend fun getMyShip(shipId: String, token: String): Ship {
-        return fleetApi.getMyShip(prepareToken(token), shipId)
+        return fleetApi.getMyShip(shipId, prepareToken(token))
                 .awaitSingle()
                 .data
     }
@@ -155,7 +157,7 @@ class FleetService(
     suspend fun extractResourceFromWaypoint(
             shipId: String, token: String,
             request: ExtractResourcesRequest,
-    ): ExtractShipResponseData {
+    ): SurveyExtractShipResponseData {
         //todo sprawdzić jak można to potem rozróżnić
 //        val depositType = request.survey
 //                ?.deposits
@@ -199,7 +201,7 @@ class FleetService(
                 .data
     }
 
-    suspend fun changeFlightMode(shipId: String, token: String, request: PatchShipNavRequest): ShipNav {
+    suspend fun changeFlightMode(shipId: String, token: String, request: PatchShipNavRequest): NavShipPatchResponseData {
         return fleetApi.patchShipNav(shipId, prepareToken(token), request)
                 .awaitSingle()
                 .data

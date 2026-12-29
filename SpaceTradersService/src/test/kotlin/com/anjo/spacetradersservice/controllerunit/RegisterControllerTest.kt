@@ -33,7 +33,7 @@ import io.mockk.impl.annotations.RelaxedMockK
 import io.mockk.junit5.MockKExtension
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.extension.ExtendWith
-import java.time.LocalDateTime
+import java.math.BigDecimal
 import java.time.OffsetDateTime
 import kotlin.test.Test
 
@@ -53,7 +53,8 @@ class RegisterControllerTest {
         val contract = Contract(id = "ContractId", factionSymbol = "faction", type = Contract.Type.PROCUREMENT,
                 terms = ContractTerms(deadline = OffsetDateTime.MIN, payment = ContractPayment(10, 10),
                         deliver = listOf()), expiration = OffsetDateTime.MAX)
-        val faction = Faction(FactionSymbol.CULT, "name", "desc", "head", listOf(), false)
+        val faction = Faction(symbol = FactionSymbol.CULT, name = "name", description = "desc",
+                traits = listOf(), isRecruiting = false, headquarters = "head")
         val shipNavRouteWaypoint = ShipNavRouteWaypoint("symbol", WaypointType.NEBULA, "cm", 0, 0)
         val route =
             ShipNavRoute(shipNavRouteWaypoint, origin = shipNavRouteWaypoint, departureTime = OffsetDateTime.MAX,
@@ -63,13 +64,13 @@ class RegisterControllerTest {
                 route = route, status = ShipNavStatus.DOCKED), ShipCrew(current = 0, required = 0, capacity = 0,
                 rotation = ShipCrew.Rotation.RELAXED, morale = 0, wages = 0),
                 ShipFrame(symbol = ShipFrame.Symbol.SHUTTLE,
-                        name = "name", description = "desc", condition = 0.0, integrity = 0.0, moduleSlots = 0,
+                        name = "name", description = "desc", condition = 0.0, integrity = 0.0, quality = BigDecimal.ONE, moduleSlots = 0,
                         mountingPoints = 0,
                         fuelCapacity = 0, requirements = ShipRequirements()), ShipReactor(
                 symbol = ShipReactor.Symbol.SOLAR_I, name = "name", description = "desc",
-                condition = 0.0, integrity = 0.0, powerOutput = 0, requirements = ShipRequirements()),
+                condition = 0.0, integrity = 0.0, quality = BigDecimal.ONE, powerOutput = 0, requirements = ShipRequirements()),
                 engine = ShipEngine(symbol = ShipEngine.Symbol.ION_DRIVE_I, name = "name", description = "desc",
-                        condition = 0.0, integrity = 0.0, speed = 0, requirements = ShipRequirements()),
+                        condition = 0.0, integrity = 0.0, quality = BigDecimal.ONE, speed = 0, requirements = ShipRequirements()),
                 cooldown = Cooldown(shipSymbol = "symbol", totalSeconds = 0, remainingSeconds = 0),
                 modules = listOf(),
                 mounts = listOf(),
@@ -77,14 +78,14 @@ class RegisterControllerTest {
                 fuel = ShipFuel(0, 0)
         )
         val expected = RegisterResponseData(agent = agent,
-                contract = contract, faction = faction, ship = ship, token = "token")
+                contract = contract, faction = faction, ships = listOf(ship), token = "token")
 
         val registerRequest = RegisterRequest(faction = FactionSymbol.CULT, "symbol", "email@example.com")
 
-        coEvery { registerService.registerNewUser(registerRequest, any()) } returns expected
+        coEvery { registerService.registerNewUser(registerRequest) } returns expected
 
         //when
-        val actual = registerController.register(registerRequest, LocalDateTime.now())
+        val actual = registerController.register(registerRequest)
         testScheduler.advanceUntilIdle()
 
         //then

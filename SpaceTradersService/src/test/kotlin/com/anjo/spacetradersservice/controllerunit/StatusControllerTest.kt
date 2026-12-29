@@ -2,9 +2,9 @@ package com.anjo.spacetradersservice.controllerunit
 
 import com.anjo.spacetradersservice.controller.StatusController
 import com.anjo.spacetradersservice.generated.models.DefaultSystemResponse
-import com.anjo.spacetradersservice.generated.models.Leaderboards
-import com.anjo.spacetradersservice.generated.models.ServerResets
-import com.anjo.spacetradersservice.generated.models.Stats
+import com.anjo.spacetradersservice.generated.models.DefaultSystemResponseLeaderboards
+import com.anjo.spacetradersservice.generated.models.DefaultSystemResponseServerResets
+import com.anjo.spacetradersservice.generated.models.DefaultSystemResponseStats
 import com.anjo.spacetradersservice.service.StatusService
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
@@ -26,11 +26,11 @@ class StatusControllerTest {
     @Test
     fun `given status response when getStatus then return properly Status`(): Unit = runTest {
         //given
-        val stats = Stats(agents = 1, ships = 1, systems = 1, waypoints = 1)
+        val stats = DefaultSystemResponseStats(agents = 1, ships = 1, systems = 1, waypoints = 1)
         val expected =
             DefaultSystemResponse(status = "ok", version = "1.0", resetDate = "2024-01-01", description = "description",
-                    stats = stats, leaderboards = Leaderboards(listOf(), listOf()),
-                    serverResets = ServerResets(next = "2024-02-01", frequency = "week"), announcements = listOf(),
+                    stats = stats, leaderboards = DefaultSystemResponseLeaderboards(listOf(), listOf()),
+                    serverResets = DefaultSystemResponseServerResets(next = "2024-02-01", frequency = "week"), announcements = listOf(),
                     links = listOf())
 
         coEvery { statusService.returnSystemInfo() } returns expected

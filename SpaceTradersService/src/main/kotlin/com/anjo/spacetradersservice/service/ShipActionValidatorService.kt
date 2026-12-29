@@ -65,7 +65,7 @@ class ShipActionValidatorService(val fleetApi: FleetApi, val systemsApi: Systems
 
     private suspend fun getShip(token: String,
                                 shipId: String): Ship {
-        return fleetApi.getMyShip(token, shipId)
+        return fleetApi.getMyShip(shipId, token)
                 .awaitSingle()
                 .data
     }

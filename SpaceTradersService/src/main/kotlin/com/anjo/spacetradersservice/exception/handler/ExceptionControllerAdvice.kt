@@ -1,5 +1,6 @@
 package com.anjo.spacetradersservice.exception.handler
 
+import com.anjo.spacetradersservice.exception.MissingAccountTokenException
 import com.anjo.spacetradersservice.exception.NonSpaceTraderValidException
 import com.anjo.spacetradersservice.exception.NonValidActionException
 import com.anjo.spacetradersservice.exception.NotFoundTokenException
@@ -28,6 +29,12 @@ class ExceptionControllerAdvice {
     suspend fun handleNonValidException(notFoundExc: NotFoundTokenException): ResponseEntity<ErrorMessageModel> {
         val errorResponse = ErrorMessageModel(notFoundExc.message ?: "", HttpStatus.NOT_FOUND.value())
         return ResponseEntity(errorResponse, HttpStatus.NOT_FOUND)
+    }
+
+    @ExceptionHandler(MissingAccountTokenException::class)
+    suspend fun handleMissingAccountToken(missingToken: MissingAccountTokenException): ResponseEntity<ErrorMessageModel> {
+        val errorResponse = ErrorMessageModel(missingToken.message ?: "", HttpStatus.SERVICE_UNAVAILABLE.value())
+        return ResponseEntity(errorResponse, HttpStatus.SERVICE_UNAVAILABLE)
     }
 
     @ExceptionHandler(NotFound::class)

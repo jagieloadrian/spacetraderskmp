@@ -10,3 +10,4 @@ spring:
 
 app:
   baseUrl: "default.api/"
+  accountToken: "account-token"

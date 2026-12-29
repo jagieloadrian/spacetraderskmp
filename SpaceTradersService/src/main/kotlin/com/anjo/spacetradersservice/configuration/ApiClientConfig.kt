@@ -2,9 +2,9 @@ package com.anjo.spacetradersservice.configuration
 
 import com.anjo.spacetradersservice.generated.apis.AgentsApi
 import com.anjo.spacetradersservice.generated.apis.ContractsApi
-import com.anjo.spacetradersservice.generated.apis.DefaultApi
 import com.anjo.spacetradersservice.generated.apis.FactionsApi
 import com.anjo.spacetradersservice.generated.apis.FleetApi
+import com.anjo.spacetradersservice.generated.apis.GlobalApi
 import com.anjo.spacetradersservice.generated.apis.SystemsApi
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
@@ -27,8 +27,8 @@ class ApiClientConfig(
     }
 
     @Bean
-    fun getDefaultApi(): DefaultApi {
-        return DefaultApi(baseUrl)
+    fun getGlobalApi(): GlobalApi {
+        return GlobalApi(baseUrl)
     }
 
     @Bean

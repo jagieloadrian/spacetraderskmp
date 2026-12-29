@@ -1,14 +1,17 @@
 package com.anjo.spacetradersservice.controller
 
 import com.anjo.spacetradersservice.TestcontainersConfiguration
+import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.GET
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.POST
 import com.anjo.spacetradersservice.generated.models.FactionSymbol
 import com.anjo.spacetradersservice.generated.models.RegisterRequest
 import com.anjo.spacetradersservice.repository.SpaceTraderRepository
 import com.anjo.spacetradersservice.testutils.Mapper
 import com.anjo.spacetradersservice.testutils.mockExternalQuery
+import com.anjo.spacetradersservice.testutils.mockExternalQueryWithAuth
 import com.anjo.spacetradersservice.testutils.verifyMockServerRequest
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.shouldBe
 import io.restassured.RestAssured
 import io.restassured.RestAssured.given
 import io.restassured.http.ContentType
@@ -74,12 +77,13 @@ class RegisterControllerTest {
         val requestBody = RegisterRequest(faction = FactionSymbol.CULT, "symbol", "email@example.com")
         val jsonRequestBody = Mapper.writeAsString(requestBody)
 
-        mockExternalQuery(mockServerClient, POST, path, "/jsonresponses/registerResponse.json")
+        mockExternalQuery(mockServerClient, GET, "/", "/jsonresponses/statusResponse.json")
+        mockExternalQueryWithAuth(
+                mockServerClient, "account-token", POST, path, "/jsonresponses/registerResponse.json")
 
         //when
         given()
                 .contentType(ContentType.JSON)
-                .queryParam("nextResetDate", LocalDateTime.now().plusDays(10).toString())
                 .body(jsonRequestBody)
                 .post("/api/register")
                 .then()
@@ -88,7 +92,7 @@ class RegisterControllerTest {
 
         //then
         mockServerClient.verifyMockServerRequest(POST.name, path, 1)
-        spaceTraderRepository.findAll() shouldHaveSize 1
+        spaceTraderRepository.findAll().single().resetDate shouldBe LocalDateTime.of(2999, 1, 2, 15, 0)
     }
 
     @Test
@@ -98,10 +102,11 @@ class RegisterControllerTest {
         val requestBody = RegisterRequest(faction = FactionSymbol.CULT, "symbol", "email@example.com")
         val jsonRequestBody = Mapper.writeAsString(requestBody)
 
+        mockExternalQuery(mockServerClient, GET, "/", "/jsonresponses/pastResetStatusResponse.json")
+
         //when
         given()
                 .contentType(ContentType.JSON)
-                .queryParam("nextResetDate", LocalDateTime.now().minusDays(10).toString())
                 .body(jsonRequestBody)
                 .post("/api/register")
                 .then()

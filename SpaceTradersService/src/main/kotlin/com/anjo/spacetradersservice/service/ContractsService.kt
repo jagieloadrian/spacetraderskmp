@@ -18,7 +18,7 @@ class ContractsService(private val contractsApi: ContractsApi) {
     }
 
     suspend fun getMyContract(contractId: String, token: String): Contract {
-        return contractsApi.getContract(prepareToken(token), contractId)
+        return contractsApi.getContract(contractId, prepareToken(token))
                 .awaitSingle()
                 .data
     }

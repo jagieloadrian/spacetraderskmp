@@ -158,12 +158,12 @@ class ContractsControllerTest {
         val contractId = UUID.randomUUID().toString()
         val body = DeliverContractRequest(UUID.randomUUID().toString(), TradeSymbol.HYDROCARBON.toString(), 1)
         val path = "/my/contracts/$contractId/fulfill"
-        val jsonPath = "/jsonresponses/contract/deliverContractResponse.json"
+        val jsonPath = "/jsonresponses/contract/fulfilContractResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, path, jsonPath)
 
         val deliverPath = "/my/contracts/$contractId/deliver"
-        val fulfillJsonPath = "/jsonresponses/contract/fulfilContractResponse.json"
+        val fulfillJsonPath = "/jsonresponses/contract/deliverCompletedContractResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, deliverPath, fulfillJsonPath)
 

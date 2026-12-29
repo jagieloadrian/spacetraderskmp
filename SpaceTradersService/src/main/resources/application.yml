@@ -21,3 +21,4 @@ springdoc:
 
 app:
   baseUrl: "https://api.spacetraders.io/v2"
+  accountToken: ${SPACETRADERS_ACCOUNT_TOKEN:}
