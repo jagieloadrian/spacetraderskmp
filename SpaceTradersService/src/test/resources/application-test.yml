@@ -1,0 +1,13 @@
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost/test
+          audiences: spacetraders
+
+app:
+  baseUrl: "default.api/"
+  accountToken: "account-token"
+  tokenKey: dGVzdC10b2tlbi1rZXktd2l0aC0zMi1ieXRlcy0hISE=
+  allowedOrigins: http://ui.example.com

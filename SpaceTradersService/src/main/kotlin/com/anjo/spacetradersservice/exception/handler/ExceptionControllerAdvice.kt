@@ -1,9 +1,10 @@
 package com.anjo.spacetradersservice.exception.handler
 
+import com.anjo.spacetradersservice.exception.AgentAlreadyRegisteredException
 import com.anjo.spacetradersservice.exception.MissingAccountTokenException
+import com.anjo.spacetradersservice.exception.NoActiveAgentException
 import com.anjo.spacetradersservice.exception.NonSpaceTraderValidException
 import com.anjo.spacetradersservice.exception.NonValidActionException
-import com.anjo.spacetradersservice.exception.NotFoundTokenException
 import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -28,8 +29,8 @@ class ExceptionControllerAdvice(private val objectMapper: ObjectMapper) {
         return ResponseEntity(errorResponse, HttpStatus.BAD_REQUEST)
     }
 
-    @ExceptionHandler(NotFoundTokenException::class)
-    suspend fun handleNonValidException(notFoundExc: NotFoundTokenException): ResponseEntity<ErrorMessageModel> {
+    @ExceptionHandler(NoActiveAgentException::class)
+    suspend fun handleNoActiveAgent(notFoundExc: NoActiveAgentException): ResponseEntity<ErrorMessageModel> {
         val errorResponse = ErrorMessageModel(notFoundExc.message ?: "", HttpStatus.NOT_FOUND.value())
         return ResponseEntity(errorResponse, HttpStatus.NOT_FOUND)
     }
@@ -40,15 +41,22 @@ class ExceptionControllerAdvice(private val objectMapper: ObjectMapper) {
         return ResponseEntity(errorResponse, HttpStatus.SERVICE_UNAVAILABLE)
     }
 
+    @ExceptionHandler(AgentAlreadyRegisteredException::class)
+    suspend fun handleAlreadyRegistered(registeredExc: AgentAlreadyRegisteredException): ResponseEntity<ErrorMessageModel> {
+        val errorResponse = ErrorMessageModel(registeredExc.message ?: "", HttpStatus.CONFLICT.value())
+        return ResponseEntity(errorResponse, HttpStatus.CONFLICT)
+    }
+
     @ExceptionHandler(WebClientResponseException::class)
     suspend fun handleGameError(gameExc: WebClientResponseException): ResponseEntity<ErrorMessageModel> {
         val error = parseGameError(gameExc.responseBodyAsString)
+        val status = if (gameExc.statusCode == HttpStatus.UNAUTHORIZED) HttpStatus.BAD_GATEWAY else gameExc.statusCode
         val errorResponse = ErrorMessageModel(
                 errorMessage = error?.path("message")?.textValue() ?: gameExc.message,
-                httpStatusCode = gameExc.statusCode.value(),
+                httpStatusCode = status.value(),
                 gameErrorCode = error?.path("code")?.takeIf { it.isInt }?.intValue(),
         )
-        return ResponseEntity(errorResponse, gameExc.statusCode)
+        return ResponseEntity(errorResponse, status)
     }
 
     private fun parseGameError(body: String): JsonNode? =

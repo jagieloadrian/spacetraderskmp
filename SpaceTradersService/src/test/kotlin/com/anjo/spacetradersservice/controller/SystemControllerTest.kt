@@ -1,21 +1,25 @@
 package com.anjo.spacetradersservice.controller
 
+import com.anjo.spacetradersservice.TestSignInConfiguration
 import com.anjo.spacetradersservice.TestcontainersConfiguration
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.GET
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.POST
 import com.anjo.spacetradersservice.generated.models.SupplyConstructionRequest
 import com.anjo.spacetradersservice.generated.models.WaypointType
+import com.anjo.spacetradersservice.testutils.TestAgents
 import com.anjo.spacetradersservice.testutils.mockExternalQuery
 import com.anjo.spacetradersservice.testutils.mockExternalQueryWithAuth
 import com.anjo.spacetradersservice.testutils.verifyMockServerRequest
 import io.restassured.RestAssured
 import io.restassured.RestAssured.given
 import io.restassured.http.ContentType
+import kotlin.test.Test
 import org.hamcrest.CoreMatchers.`is`
 import org.hamcrest.CoreMatchers.notNullValue
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.mockserver.client.MockServerClient
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
@@ -27,18 +31,18 @@ import org.testcontainers.containers.MockServerContainer
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import org.testcontainers.utility.DockerImageName
-import java.util.UUID
-import kotlin.test.Test
 
 @Testcontainers
 @ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(TestcontainersConfiguration::class)
+@Import(TestcontainersConfiguration::class, TestSignInConfiguration::class)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class SystemControllerTest {
     @LocalServerPort
     val port: Int = 0
     private lateinit var mockServerClient: MockServerClient
+    @Autowired
+    private lateinit var testAgents: TestAgents
 
     companion object {
         @Container
@@ -54,6 +58,7 @@ class SystemControllerTest {
     @BeforeEach
     fun setUp() {
         RestAssured.port = port
+        testAgents.signInWithoutAgent()
         mockServerClient = MockServerClient(mockServerContainer.host, mockServerContainer.serverPort)
     }
 
@@ -229,7 +234,7 @@ class SystemControllerTest {
     fun `given mock response when supplyConstruction then return response`() {
         //given
         val path = "/systems/string/waypoints/waypoint"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val body = SupplyConstructionRequest("string", "trade", 1)
         val jsonPath = "/jsonresponses/system/systemWaypointResponse.json"
 
@@ -243,7 +248,6 @@ class SystemControllerTest {
         given()
                 .contentType(ContentType.JSON)
                 .body(body)
-                .header("token", token)
                 .post("/api/solar-system/string/waypoints/waypoint/construction")
                 .then()
                 .statusCode(200)
@@ -260,7 +264,7 @@ class SystemControllerTest {
         //given
         val errorMessage = "Waypoint is not under construction"
         val path = "/systems/string/waypoints/waypoint"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val body = SupplyConstructionRequest("string", "trade", 1)
         val jsonPath = "/jsonresponses/system/systemWaypointNotUnderConstResponse.json"
 
@@ -270,7 +274,6 @@ class SystemControllerTest {
         given()
                 .contentType(ContentType.JSON)
                 .body(body)
-                .header("token", token)
                 .post("/api/solar-system/string/waypoints/waypoint/construction")
                 .then()
                 .statusCode(400)

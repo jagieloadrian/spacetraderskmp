@@ -1,5 +1,6 @@
 package com.anjo.spacetradersservice.controller
 
+import com.anjo.spacetradersservice.TestSignInConfiguration
 import com.anjo.spacetradersservice.TestcontainersConfiguration
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.GET
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.PATCH
@@ -23,6 +24,7 @@ import com.anjo.spacetradersservice.generated.models.SurveyDeposit
 import com.anjo.spacetradersservice.generated.models.TradeSymbol
 import com.anjo.spacetradersservice.generated.models.TransferCargoRequest
 import com.anjo.spacetradersservice.testutils.Mapper
+import com.anjo.spacetradersservice.testutils.TestAgents
 import com.anjo.spacetradersservice.testutils.mockExternalError
 import com.anjo.spacetradersservice.testutils.mockExternalQuery
 import com.anjo.spacetradersservice.testutils.mockExternalQueryWithAuth
@@ -31,11 +33,15 @@ import com.anjo.spacetradersservice.testutils.verifyMockServerRequest
 import io.restassured.RestAssured
 import io.restassured.RestAssured.given
 import io.restassured.http.ContentType
+import java.time.Duration
+import java.time.OffsetDateTime
+import kotlin.test.Test
 import org.hamcrest.CoreMatchers.`is`
 import org.hamcrest.CoreMatchers.notNullValue
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.mockserver.client.MockServerClient
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
@@ -47,19 +53,18 @@ import org.testcontainers.containers.MockServerContainer
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import org.testcontainers.utility.DockerImageName
-import java.time.OffsetDateTime
-import java.util.UUID
-import kotlin.test.Test
 
 @Testcontainers
 @ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(TestcontainersConfiguration::class)
+@Import(TestcontainersConfiguration::class, TestSignInConfiguration::class)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class FleetControllerTest {
     @LocalServerPort
     val port: Int = 0
     private lateinit var mockServerClient: MockServerClient
+    @Autowired
+    private lateinit var testAgents: TestAgents
 
     companion object {
         @Container
@@ -75,6 +80,7 @@ class FleetControllerTest {
     @BeforeEach
     fun setUp() {
         RestAssured.port = port
+        testAgents.signInWithoutAgent()
         mockServerClient = MockServerClient(mockServerContainer.host, mockServerContainer.serverPort)
     }
 
@@ -86,7 +92,7 @@ class FleetControllerTest {
     @Test
     fun `given mock response when getMyShips then return response`() {
         //given
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships"
         val jsonPath = "/jsonresponses/fleet/shipsResponse.json"
 
@@ -95,7 +101,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .get("/api/fleet")
                 .then()
                 .statusCode(200)
@@ -109,7 +114,7 @@ class FleetControllerTest {
     @Test
     fun `given mock response when getMyShip then return response`() {
         //given
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/string"
         val jsonPath = "/jsonresponses/fleet/shipResponse.json"
 
@@ -118,7 +123,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .get("/api/fleet/string")
                 .then()
                 .statusCode(200)
@@ -131,7 +135,7 @@ class FleetControllerTest {
     @Test
     fun `given mock response when purchaseShip then return response`() {
         //given
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = PurchaseShipRequest(shipType = ShipType.SURVEYOR, waypointSymbol = "Waypoint")
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships"
@@ -142,7 +146,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body(jsonRequestBody)
                 .post("/api/fleet")
                 .then()
@@ -158,7 +161,7 @@ class FleetControllerTest {
     @Test
     fun `given mock response when orbitMyShip then return response`() {
         //given
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/string/orbit"
         val jsonPath = "/jsonresponses/fleet/shipNavResponse.json"
 
@@ -167,7 +170,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .post("/api/fleet/string/orbit")
                 .then()
                 .statusCode(200)
@@ -181,7 +183,7 @@ class FleetControllerTest {
     fun `given mock response when refineOnShip then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = ShipRefineRequest(ShipRefineRequest.Produce.FUEL)
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId"
@@ -197,7 +199,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body(jsonRequestBody)
                 .post("/api/fleet/$shipId/refine-on-ship")
                 .then()
@@ -215,7 +216,7 @@ class FleetControllerTest {
     @Test
     fun `given mock response when createChart then return response`() {
         //given
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/string/chart"
         val jsonPath = "/jsonresponses/fleet/shipChartResponse.json"
 
@@ -224,7 +225,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .post("/api/fleet/string/create-chart")
                 .then()
                 .statusCode(200)
@@ -238,7 +238,7 @@ class FleetControllerTest {
     @Test
     fun `given mock response when getShipCooldown then return response`() {
         //given
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/string/cooldown"
         val jsonPath = "/jsonresponses/fleet/cooldownResponse.json"
 
@@ -247,7 +247,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .get("/api/fleet/string/cooldown")
                 .then()
                 .statusCode(200)
@@ -263,7 +262,7 @@ class FleetControllerTest {
     @Test
     fun `given mock response when dockShip then return response`() {
         //given
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/string/dock"
         val jsonPath = "/jsonresponses/fleet/shipNavResponse.json"
 
@@ -272,7 +271,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .post("/api/fleet/string/dock")
                 .then()
                 .statusCode(200)
@@ -290,7 +288,7 @@ class FleetControllerTest {
     fun `given mock response when createSurvey then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId"
         val jsonPath = "/jsonresponses/fleet/shipResponse.json"
 
@@ -304,7 +302,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .post("/api/fleet/$shipId/create-survey")
                 .then()
                 .statusCode(200)
@@ -320,7 +317,7 @@ class FleetControllerTest {
     fun `given mock response when extractResource then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId"
         val jsonPath = "/jsonresponses/fleet/shipResponse.json"
 
@@ -334,7 +331,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .post("/api/fleet/$shipId/extract-resource")
                 .then()
                 .statusCode(200)
@@ -352,7 +348,7 @@ class FleetControllerTest {
     fun `given mock response when extractGas then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId"
         val jsonPath = "/jsonresponses/fleet/shipResponse.json"
 
@@ -366,7 +362,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .post("/api/fleet/$shipId/extract-gas")
                 .then()
                 .statusCode(200)
@@ -384,7 +379,7 @@ class FleetControllerTest {
     fun `given mock response when extractFromWaypoint then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val survey = Survey("signature", "symbol", listOf(SurveyDeposit("symbol")),
                 OffsetDateTime.now(), Survey.PropertySize.LARGE)
         val requestBody = ExtractResourcesRequest(survey)
@@ -402,7 +397,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body(jsonRequestBody)
                 .post("/api/fleet/$shipId/extract-from-waypoint")
                 .then()
@@ -421,7 +415,7 @@ class FleetControllerTest {
     fun `given mock response when throwAwayResources then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = JettisonRequest(TradeSymbol.FUEL, 1)
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId/jettison"
@@ -432,7 +426,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body(jsonRequestBody)
                 .post("/api/fleet/$shipId/jettison-resources")
                 .then()
@@ -449,7 +442,7 @@ class FleetControllerTest {
     fun `given mock response when jumpByShip then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = JumpShipRequest("waypoint")
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId"
@@ -465,7 +458,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body(jsonRequestBody)
                 .post("/api/fleet/$shipId/jump")
                 .then()
@@ -484,7 +476,7 @@ class FleetControllerTest {
     fun `given mock response when navigate then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = NavigateShipRequest("waypoint")
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val navigatePath = "/my/ships/$shipId/navigate"
@@ -495,7 +487,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body(jsonRequestBody)
                 .post("/api/fleet/$shipId/navigate")
                 .then()
@@ -512,7 +503,7 @@ class FleetControllerTest {
     fun `given mock response when changeFlightMode then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = PatchShipNavRequest(ShipNavFlightMode.STEALTH)
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId/nav"
@@ -523,7 +514,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body(jsonRequestBody)
                 .`when`()
                 .patch("/api/fleet/$shipId/flight-mode")
@@ -541,7 +531,7 @@ class FleetControllerTest {
     fun `given mock response when getNavigation then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = PatchShipNavRequest(ShipNavFlightMode.STEALTH)
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId/nav"
@@ -552,7 +542,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body(jsonRequestBody)
                 .get("/api/fleet/$shipId/navigation")
                 .then()
@@ -571,7 +560,7 @@ class FleetControllerTest {
     fun `given mock response when warpShip then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = NavigateShipRequest("waypoint")
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId"
@@ -587,7 +576,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body(jsonRequestBody)
                 .post("/api/fleet/$shipId/warp")
                 .then()
@@ -604,7 +592,7 @@ class FleetControllerTest {
     fun `given mock response when sellCargo then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = SellCargoRequest(TradeSymbol.FUEL, 1)
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId"
@@ -625,7 +613,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body(jsonRequestBody)
                 .post("/api/fleet/$shipId/sell-cargo")
                 .then()
@@ -644,7 +631,7 @@ class FleetControllerTest {
     fun `given mock response when scanSystem then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId"
         val jsonPath = "/jsonresponses/fleet/shipResponse.json"
 
@@ -658,7 +645,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .post("/api/fleet/$shipId/scan-system")
                 .then()
                 .statusCode(200)
@@ -674,7 +660,7 @@ class FleetControllerTest {
     fun `given mock response when scanWaypoints then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId"
         val jsonPath = "/jsonresponses/fleet/shipResponse.json"
 
@@ -688,7 +674,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .post("/api/fleet/$shipId/scan-waypoints")
                 .then()
                 .statusCode(200)
@@ -704,7 +689,7 @@ class FleetControllerTest {
     fun `given mock response when scanShips then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId"
         val jsonPath = "/jsonresponses/fleet/shipResponse.json"
 
@@ -718,7 +703,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .post("/api/fleet/$shipId/scan-ships")
                 .then()
                 .statusCode(200)
@@ -734,7 +718,7 @@ class FleetControllerTest {
     fun `given mock response when refuelShip then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = RefuelShipRequest(2, true)
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId/refuel"
@@ -745,7 +729,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body(jsonRequestBody)
                 .post("/api/fleet/$shipId/refuel-ship")
                 .then()
@@ -762,7 +745,7 @@ class FleetControllerTest {
     fun `given mock response when purchaseCargo then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = PurchaseCargoRequest(TradeSymbol.FOOD, 2)
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId/purchase"
@@ -773,7 +756,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body(jsonRequestBody)
                 .post("/api/fleet/$shipId/purchase-cargo")
                 .then()
@@ -790,7 +772,7 @@ class FleetControllerTest {
     fun `given mock response when transferCargo then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = TransferCargoRequest(TradeSymbol.FOOD, 2, shipId)
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId/transfer"
@@ -801,7 +783,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body(jsonRequestBody)
                 .post("/api/fleet/$shipId/transfer-cargo")
                 .then()
@@ -818,7 +799,7 @@ class FleetControllerTest {
     fun `given mock response when negotiateContract then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId/negotiate/contract"
         val jsonPath = "/jsonresponses/contract/negotiateContractResponse.json"
 
@@ -827,7 +808,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .post("/api/fleet/$shipId/negotiate-contract")
                 .then()
                 .statusCode(200)
@@ -848,7 +828,7 @@ class FleetControllerTest {
     fun `given mock response when getShipMounts then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId/mounts"
         val jsonPath = "/jsonresponses/fleet/mountShipResponse.json"
 
@@ -857,7 +837,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .get("/api/fleet/$shipId/mount")
                 .then()
                 .statusCode(200)
@@ -871,7 +850,7 @@ class FleetControllerTest {
     fun `given mock response when installMount then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = InstallMountRequest("FUEL")
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId/mounts/install"
@@ -882,7 +861,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body(jsonRequestBody)
                 .post("/api/fleet/$shipId/mount")
                 .then()
@@ -900,7 +878,7 @@ class FleetControllerTest {
     fun `given mock response when removeMount then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = RemoveMountRequest("FUEL")
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId/mounts/remove"
@@ -911,7 +889,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body(jsonRequestBody)
                 .delete("/api/fleet/$shipId/mount")
                 .then()
@@ -929,7 +906,7 @@ class FleetControllerTest {
     fun `given mock response when getPossibleValueFromScrapShip then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId/scrap"
         val jsonPath = "/jsonresponses/fleet/scrapTransactionResponse.json"
 
@@ -938,7 +915,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .get("/api/fleet/$shipId/scrap")
                 .then()
                 .statusCode(200)
@@ -955,7 +931,7 @@ class FleetControllerTest {
     fun `given mock response when scrapShip then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId/scrap"
         val jsonPath = "/jsonresponses/fleet/scrapShipResponse.json"
 
@@ -964,7 +940,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .post("/api/fleet/$shipId/scrap")
                 .then()
                 .statusCode(200)
@@ -979,7 +954,7 @@ class FleetControllerTest {
     fun `given mock response when getCostOfRepair then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId/repair"
         val jsonPath = "/jsonresponses/fleet/scrapTransactionResponse.json"
 
@@ -988,7 +963,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .get("/api/fleet/$shipId/repair")
                 .then()
                 .statusCode(200)
@@ -1005,7 +979,7 @@ class FleetControllerTest {
     fun `given mock response when repairShip then return response`() {
         //given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId/repair"
         val jsonPath = "/jsonresponses/fleet/repairShipResponse.json"
 
@@ -1014,7 +988,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .post("/api/fleet/$shipId/repair")
                 .then()
                 .statusCode(200)
@@ -1030,7 +1003,7 @@ class FleetControllerTest {
         //given
         val errorMessage = "This ship does not have required modules"
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = ShipRefineRequest(ShipRefineRequest.Produce.FUEL)
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId"
@@ -1041,7 +1014,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body(jsonRequestBody)
                 .post("/api/fleet/$shipId/refine-on-ship")
                 .then()
@@ -1057,7 +1029,7 @@ class FleetControllerTest {
         //given
         val errorMessage = "This ship does not have required mounts"
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId"
         val jsonPath = "/jsonresponses/fleet/nonValidShipResponse.json"
 
@@ -1066,7 +1038,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .post("/api/fleet/$shipId/create-survey")
                 .then()
                 .statusCode(400)
@@ -1081,7 +1052,7 @@ class FleetControllerTest {
         //given
         val errorMessage = "This ship does not have required mounts/modules"
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId"
         val jsonPath = "/jsonresponses/fleet/nonValidShipResponse.json"
 
@@ -1090,7 +1061,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .post("/api/fleet/$shipId/extract-gas")
                 .then()
                 .statusCode(400)
@@ -1105,7 +1075,7 @@ class FleetControllerTest {
         //given
         val errorMessage = "This endpoint required properly request body"
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = ExtractResourcesRequest(null)
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId"
@@ -1116,7 +1086,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body(jsonRequestBody)
                 .post("/api/fleet/$shipId/extract-from-waypoint")
                 .then()
@@ -1132,7 +1101,7 @@ class FleetControllerTest {
         //given
         val errorMessage = "This ship does not have required mounts"
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val survey = Survey("signature", "symbol", listOf(SurveyDeposit("symbol")),
                 OffsetDateTime.now(), Survey.PropertySize.LARGE)
         val requestBody = ExtractResourcesRequest(survey)
@@ -1145,7 +1114,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body(jsonRequestBody)
                 .post("/api/fleet/$shipId/extract-from-waypoint")
                 .then()
@@ -1161,7 +1129,7 @@ class FleetControllerTest {
         //given
         val errorMessage = "This ship isn't in orbit state"
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = JumpShipRequest("waypoint")
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId"
@@ -1172,7 +1140,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body(jsonRequestBody)
                 .post("/api/fleet/$shipId/jump")
                 .then()
@@ -1188,7 +1155,7 @@ class FleetControllerTest {
         //given
         val errorMessage = "This ship does not have required modules"
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = NavigateShipRequest("waypoint")
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId"
@@ -1199,7 +1166,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body(jsonRequestBody)
                 .post("/api/fleet/$shipId/warp")
                 .then()
@@ -1215,7 +1181,7 @@ class FleetControllerTest {
         //given
         val errorMessage = "This ship is not in marketplace waypoint"
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = SellCargoRequest(TradeSymbol.FUEL, 1)
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId"
@@ -1226,7 +1192,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body(jsonRequestBody)
                 .post("/api/fleet/$shipId/sell-cargo")
                 .then()
@@ -1242,7 +1207,7 @@ class FleetControllerTest {
         //given
         val errorMessage = "This ship does not have required mounts"
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId"
         val jsonPath = "/jsonresponses/fleet/nonValidShipResponse.json"
 
@@ -1251,7 +1216,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .post("/api/fleet/$shipId/scan-system")
                 .then()
                 .statusCode(400)
@@ -1266,7 +1230,7 @@ class FleetControllerTest {
         //given
         val errorMessage = "This ship does not have required mounts"
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId"
         val jsonPath = "/jsonresponses/fleet/nonValidShipResponse.json"
 
@@ -1275,7 +1239,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .post("/api/fleet/$shipId/scan-waypoints")
                 .then()
                 .statusCode(400)
@@ -1291,7 +1254,7 @@ class FleetControllerTest {
         //given
         val errorMessage = "This ship does not have required mounts"
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId"
         val jsonPath = "/jsonresponses/fleet/nonValidShipResponse.json"
 
@@ -1300,7 +1263,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .post("/api/fleet/$shipId/scan-ships")
                 .then()
                 .statusCode(400)
@@ -1315,7 +1277,7 @@ class FleetControllerTest {
         //given
         val errorMessage = "This ship does not have required mounts"
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId"
         val jsonPath = "/jsonresponses/fleet/nonValidShipResponse.json"
 
@@ -1324,7 +1286,6 @@ class FleetControllerTest {
         //when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .post("/api/fleet/$shipId/extract-resource")
                 .then()
                 .statusCode(400)
@@ -1338,14 +1299,13 @@ class FleetControllerTest {
     fun `should return modules when getShipModules is called`() {
         // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         mockExternalQueryWithAuth(
                 mockServerClient, token, GET, "/my/ships/$shipId/modules", "/jsonresponses/fleet/shipModulesResponse.json")
 
         // when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .get("/api/fleet/$shipId/module")
                 .then()
                 .statusCode(200)
@@ -1359,7 +1319,7 @@ class FleetControllerTest {
     fun `should install module when it is in the cargo`() {
         // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         mockExternalQueryWithAuth(mockServerClient, token, GET, "/my/ships/$shipId", "/jsonresponses/fleet/shipWithModuleInCargoResponse.json")
         mockExternalQueryWithAuth(
                 mockServerClient, token, POST, "/my/ships/$shipId/modules/install",
@@ -1368,7 +1328,6 @@ class FleetControllerTest {
         // when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body("""{"symbol": "MODULE_CARGO_HOLD_I"}""")
                 .post("/api/fleet/$shipId/module")
                 .then()
@@ -1386,13 +1345,12 @@ class FleetControllerTest {
     fun `should reject module installation when it is not in the cargo`() {
         // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         mockExternalQueryWithAuth(mockServerClient, token, GET, "/my/ships/$shipId", "/jsonresponses/fleet/nonValidShipResponse.json")
 
         // when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body("""{"symbol": "MODULE_CARGO_HOLD_I"}""")
                 .post("/api/fleet/$shipId/module")
                 .then()
@@ -1407,7 +1365,7 @@ class FleetControllerTest {
     fun `should remove module when it is installed`() {
         // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         mockExternalQueryWithAuth(mockServerClient, token, GET, "/my/ships/$shipId", "/jsonresponses/fleet/shipResponse.json")
         mockExternalQueryWithAuth(
                 mockServerClient, token, POST, "/my/ships/$shipId/modules/remove",
@@ -1416,7 +1374,6 @@ class FleetControllerTest {
         // when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body("""{"symbol": "MODULE_WARP_DRIVE_I"}""")
                 .delete("/api/fleet/$shipId/module")
                 .then()
@@ -1434,13 +1391,12 @@ class FleetControllerTest {
     fun `should reject module removal when it is not installed`() {
         // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         mockExternalQueryWithAuth(mockServerClient, token, GET, "/my/ships/$shipId", "/jsonresponses/fleet/nonValidShipResponse.json")
 
         // when
         given()
                 .contentType(ContentType.JSON)
-                .header("token", token)
                 .body("""{"symbol": "MODULE_WARP_DRIVE_I"}""")
                 .delete("/api/fleet/$shipId/module")
                 .then()
@@ -1454,13 +1410,13 @@ class FleetControllerTest {
     @Test
     fun `should return game error code when the game rejects the action`() {
         // given
+        testAgents.signIn()
         val shipId = "shipId"
         mockExternalError(
                 mockServerClient, GET, "/my/ships/$shipId/mounts", 422, readJson("/jsonresponses/gameErrorResponse.json"))
 
         // when & then
         given()
-                .header("token", "token")
                 .get("/api/fleet/$shipId/mount")
                 .then()
                 .statusCode(422)
@@ -1472,16 +1428,58 @@ class FleetControllerTest {
     @Test
     fun `should keep the status when the game error has no JSON body`() {
         // given
+        testAgents.signIn()
         val shipId = "shipId"
         mockExternalError(mockServerClient, GET, "/my/ships/$shipId/mounts", 502, "<html>Bad Gateway</html>")
 
         // when & then
         given()
-                .header("token", "token")
                 .get("/api/fleet/$shipId/mount")
                 .then()
                 .statusCode(502)
                 .body("errorMessage", notNullValue())
                 .body("httpStatusCode", `is`(502))
+    }
+
+    @Test
+    fun `should return 404 when the user has no agent`() {
+        // given
+        testAgents.signInWithoutAgent()
+
+        // when & then
+        given()
+                .get("/api/fleet")
+                .then()
+                .statusCode(404)
+                .body("errorMessage", `is`("You have no agent in the current server reset"))
+        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships", 0)
+    }
+
+    @Test
+    fun `should return 404 when the agent belongs to a previous reset`() {
+        // given
+        testAgents.signIn(resetIn = Duration.ofSeconds(-1))
+
+        // when & then
+        given()
+                .get("/api/fleet")
+                .then()
+                .statusCode(404)
+        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships", 0)
+    }
+
+    @Test
+    fun `should return 502 when the game rejects the agent token`() {
+        // given
+        testAgents.signIn()
+        mockExternalError(mockServerClient, GET, "/my/ships", 401, """{"error": {"message": "Token expired", "code": 4100}}""")
+
+        // when & then
+        given()
+                .get("/api/fleet")
+                .then()
+                .statusCode(502)
+                .body("errorMessage", `is`("Token expired"))
+                .body("gameErrorCode", `is`(4100))
     }
 }

@@ -9,7 +9,6 @@ import com.anjo.spacetradersservice.generated.models.Cooldown
 import com.anjo.spacetradersservice.generated.models.Faction
 import com.anjo.spacetradersservice.generated.models.FactionSymbol
 import com.anjo.spacetradersservice.generated.models.RegisterRequest
-import com.anjo.spacetradersservice.generated.models.RegisterResponseData
 import com.anjo.spacetradersservice.generated.models.Ship
 import com.anjo.spacetradersservice.generated.models.ShipCargo
 import com.anjo.spacetradersservice.generated.models.ShipCrew
@@ -25,17 +24,18 @@ import com.anjo.spacetradersservice.generated.models.ShipRegistration
 import com.anjo.spacetradersservice.generated.models.ShipRequirements
 import com.anjo.spacetradersservice.generated.models.ShipRole
 import com.anjo.spacetradersservice.generated.models.WaypointType
+import com.anjo.spacetradersservice.model.dto.RegistrationResult
 import com.anjo.spacetradersservice.service.RegisterService
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.RelaxedMockK
 import io.mockk.junit5.MockKExtension
-import kotlinx.coroutines.test.runTest
-import org.junit.jupiter.api.extension.ExtendWith
 import java.math.BigDecimal
 import java.time.OffsetDateTime
 import kotlin.test.Test
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.extension.ExtendWith
 
 @ExtendWith(MockKExtension::class)
 class RegisterControllerTest {
@@ -77,15 +77,15 @@ class RegisterControllerTest {
                 cargo = ShipCargo(capacity = 0, units = 0, inventory = listOf()),
                 fuel = ShipFuel(0, 0)
         )
-        val expected = RegisterResponseData(agent = agent,
-                contract = contract, faction = faction, ships = listOf(ship), token = "token")
+        val expected = RegistrationResult(agent = agent,
+                contract = contract, faction = faction, ships = listOf(ship))
 
         val registerRequest = RegisterRequest(faction = FactionSymbol.CULT, "symbol", "email@example.com")
 
-        coEvery { registerService.registerNewUser(registerRequest) } returns expected
+        coEvery { registerService.registerNewUser(registerRequest, "sub") } returns expected
 
         //when
-        val actual = registerController.register(registerRequest)
+        val actual = registerController.register(registerRequest) { "sub" }
         testScheduler.advanceUntilIdle()
 
         //then

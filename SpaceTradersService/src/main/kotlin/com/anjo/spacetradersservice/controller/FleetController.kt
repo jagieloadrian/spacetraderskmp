@@ -1,5 +1,6 @@
 package com.anjo.spacetradersservice.controller
 
+import com.anjo.spacetradersservice.configuration.AgentToken
 import com.anjo.spacetradersservice.generated.models.ChartShipResponseData
 import com.anjo.spacetradersservice.generated.models.Contract
 import com.anjo.spacetradersservice.generated.models.Cooldown
@@ -53,7 +54,6 @@ import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
-import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
@@ -64,7 +64,7 @@ class FleetController(val fleetService: FleetService) {
 
     @GetMapping
     suspend fun getMyShips(
-            @RequestHeader("token") token: String,
+            @AgentToken token: String,
             @RequestParam(required = false) page: Int = 1): ShipsResponse {
         return fleetService.getMyShips(page, token)
     }
@@ -72,13 +72,13 @@ class FleetController(val fleetService: FleetService) {
     @GetMapping("/{shipId}")
     suspend fun getMyShip(
             @PathVariable shipId: String,
-            @RequestHeader("token") token: String): Ship {
+            @AgentToken token: String): Ship {
         return fleetService.getMyShip(shipId, token)
     }
 
     @PostMapping
     suspend fun purchaseShip(
-            @RequestHeader("token") token: String,
+            @AgentToken token: String,
             @RequestBody request: PurchaseShipRequest): ShipPurchaseResponseData {
         return fleetService.purchaseShip(request, token)
     }
@@ -86,14 +86,14 @@ class FleetController(val fleetService: FleetService) {
     @PostMapping("/{shipId}/orbit")
     suspend fun orbitMyShip(
             @PathVariable shipId: String,
-            @RequestHeader("token") token: String): ShipNav {
+            @AgentToken token: String): ShipNav {
         return fleetService.orbitShip(shipId, token)
     }
 
     @PostMapping("/{shipId}/refine-on-ship")
     suspend fun refineOnShip(
             @PathVariable shipId: String,
-            @RequestHeader("token") token: String,
+            @AgentToken token: String,
             @RequestBody request: ShipRefineRequest): ShipRefineResponseData {
         return fleetService.refineOnShip(shipId, token, request)
     }
@@ -102,49 +102,49 @@ class FleetController(val fleetService: FleetService) {
     @PostMapping("/{shipId}/create-chart")
     suspend fun createChart(
             @PathVariable shipId: String,
-            @RequestHeader("token") token: String): ChartShipResponseData {
+            @AgentToken token: String): ChartShipResponseData {
         return fleetService.createChart(shipId, token)
     }
 
     @GetMapping("/{shipId}/cooldown")
     suspend fun cooldown(
             @PathVariable shipId: String,
-            @RequestHeader("token") token: String): Cooldown {
+            @AgentToken token: String): Cooldown {
         return fleetService.getShipCooldown(shipId, token)
     }
 
     @PostMapping("/{shipId}/dock")
     suspend fun dockShip(
             @PathVariable shipId: String,
-            @RequestHeader("token") token: String): ShipNav {
+            @AgentToken token: String): ShipNav {
         return fleetService.dockShip(shipId, token)
     }
 
     @PostMapping("/{shipId}/create-survey")
     suspend fun createSurvey(
             @PathVariable shipId: String,
-            @RequestHeader("token") token: String): SurveyShipResponseData {
+            @AgentToken token: String): SurveyShipResponseData {
         return fleetService.createSurvey(shipId, token)
     }
 
     @PostMapping("/{shipId}/extract-resource")
     suspend fun extractResource(
             @PathVariable shipId: String,
-            @RequestHeader("token") token: String): ExtractShipResponseData {
+            @AgentToken token: String): ExtractShipResponseData {
         return fleetService.extractResource(shipId, token)
     }
 
     @PostMapping("/{shipId}/extract-gas")
     suspend fun extractGas(
             @PathVariable shipId: String,
-            @RequestHeader("token") token: String): SiphonShipResponseData {
+            @AgentToken token: String): SiphonShipResponseData {
         return fleetService.extractGasResources(shipId, token)
     }
 
     @PostMapping("/{shipId}/extract-from-waypoint")
     suspend fun extractFromWaypoint(
             @PathVariable shipId: String,
-            @RequestHeader("token") token: String,
+            @AgentToken token: String,
             @RequestBody request: ExtractResourcesRequest): SurveyExtractShipResponseData {
         return fleetService.extractResourceFromWaypoint(shipId, token, request)
     }
@@ -152,7 +152,7 @@ class FleetController(val fleetService: FleetService) {
     @PostMapping("/{shipId}/jettison-resources")
     suspend fun throwAwayResources(
             @PathVariable shipId: String,
-            @RequestHeader("token") token: String,
+            @AgentToken token: String,
             @RequestBody request: JettisonRequest): ShipCargo {
         return fleetService.throwAwayResources(shipId, token, request)
     }
@@ -160,7 +160,7 @@ class FleetController(val fleetService: FleetService) {
     @PostMapping("/{shipId}/jump")
     suspend fun jumpByShip(
             @PathVariable shipId: String,
-            @RequestHeader("token") token: String,
+            @AgentToken token: String,
             @RequestBody request: JumpShipRequest): JumpShipResponseData {
         return fleetService.jumpByShip(shipId, token, request)
     }
@@ -168,7 +168,7 @@ class FleetController(val fleetService: FleetService) {
     @PostMapping("/{shipId}/navigate")
     suspend fun navigate(
             @PathVariable shipId: String,
-            @RequestHeader("token") token: String,
+            @AgentToken token: String,
             @RequestBody request: NavigateShipRequest): NavigateShipResponseData {
         return fleetService.navigateShip(shipId, token, request)
     }
@@ -176,7 +176,7 @@ class FleetController(val fleetService: FleetService) {
     @PatchMapping("/{shipId}/flight-mode")
     suspend fun changeFlightMode(
             @PathVariable shipId: String,
-            @RequestHeader("token") token: String,
+            @AgentToken token: String,
             @RequestBody request: PatchShipNavRequest): NavShipPatchResponseData {
         return fleetService.changeFlightMode(shipId, token, request)
     }
@@ -184,14 +184,14 @@ class FleetController(val fleetService: FleetService) {
     @GetMapping("/{shipId}/navigation")
     suspend fun getNavigation(
             @PathVariable shipId: String,
-            @RequestHeader("token") token: String): ShipNav {
+            @AgentToken token: String): ShipNav {
         return fleetService.getNavShipStatus(shipId, token)
     }
 
     @PostMapping("/{shipId}/warp")
     suspend fun warpShip(
             @PathVariable shipId: String,
-            @RequestHeader("token") token: String,
+            @AgentToken token: String,
             @RequestBody request: NavigateShipRequest): WarpShipResponseData {
         return fleetService.warpShip(shipId, token, request)
     }
@@ -199,7 +199,7 @@ class FleetController(val fleetService: FleetService) {
     @PostMapping("/{shipId}/sell-cargo")
     suspend fun sellCargo(
             @PathVariable shipId: String,
-            @RequestHeader("token") token: String,
+            @AgentToken token: String,
             @RequestBody request: SellCargoRequest): SellShipResponseData {
         return fleetService.sellCargo(shipId, token, request)
     }
@@ -207,113 +207,113 @@ class FleetController(val fleetService: FleetService) {
     @PostMapping("/{shipId}/scan-system")
     suspend fun scanSystem(
             @PathVariable shipId: String,
-            @RequestHeader("token") token: String): SystemScanShipResponseData {
+            @AgentToken token: String): SystemScanShipResponseData {
         return fleetService.scanSystems(shipId, token)
     }
 
     @PostMapping("/{shipId}/scan-waypoints")
     suspend fun scanWaypoints(
             @PathVariable shipId: String,
-            @RequestHeader("token") token: String): WaypointScanShipResponseData {
+            @AgentToken token: String): WaypointScanShipResponseData {
         return fleetService.scanSystemsWaypoints(shipId, token)
     }
 
     @PostMapping("/{shipId}/scan-ships")
     suspend fun scanShips(
             @PathVariable shipId: String,
-            @RequestHeader("token") token: String): ScanShipResponseData {
+            @AgentToken token: String): ScanShipResponseData {
         return fleetService.scanShips(shipId, token)
     }
 
     @PostMapping("/{shipId}/refuel-ship")
     suspend fun refuelShip(
             @PathVariable shipId: String,
-            @RequestHeader("token") token: String,
+            @AgentToken token: String,
             @RequestBody request: RefuelShipRequest): RefuelShipResponseData {
         return fleetService.refuelShip(shipId, token, request)
     }
 
     @PostMapping("/{shipId}/purchase-cargo")
     suspend fun purchaseCargo(@PathVariable shipId: String,
-                              @RequestHeader("token") token: String,
+                              @AgentToken token: String,
                               @RequestBody request: PurchaseCargoRequest): SellShipResponseData {
         return fleetService.purchaseCargo(shipId, token, request)
     }
 
     @PostMapping("/{shipId}/transfer-cargo")
     suspend fun transferCargo(@PathVariable shipId: String,
-                              @RequestHeader("token") token: String,
+                              @AgentToken token: String,
                               @RequestBody request: TransferCargoRequest): ShipCargo {
         return fleetService.transferCargo(shipId, token, request)
     }
 
     @PostMapping("/{shipId}/negotiate-contract")
     suspend fun negotiateContract(@PathVariable shipId: String,
-                                  @RequestHeader("token") token: String): Contract {
+                                  @AgentToken token: String): Contract {
         return fleetService.negotiateContract(shipId, token)
     }
 
     @GetMapping("/{shipId}/mount")
     suspend fun getShipMounts(@PathVariable shipId: String,
-                              @RequestHeader("token") token: String): List<ShipMount> {
+                              @AgentToken token: String): List<ShipMount> {
         return fleetService.getMounts(shipId, token)
     }
 
     @PostMapping("/{shipId}/mount")
     suspend fun installMount(@PathVariable shipId: String,
-                             @RequestHeader("token") token: String,
+                             @AgentToken token: String,
                              @RequestBody request: InstallMountRequest): InstallMountResponseData {
         return fleetService.installMount(shipId, token, request)
     }
 
     @DeleteMapping("/{shipId}/mount")
     suspend fun removeMount(@PathVariable shipId: String,
-                            @RequestHeader("token") token: String,
+                            @AgentToken token: String,
                             @RequestBody request: RemoveMountRequest): RemoveMountResponseData {
         return fleetService.removeMount(shipId, token, request)
     }
 
     @GetMapping("/{shipId}/module")
     suspend fun getShipModules(@PathVariable shipId: String,
-                               @RequestHeader("token") token: String): List<ShipModule> {
+                               @AgentToken token: String): List<ShipModule> {
         return fleetService.getModules(shipId, token)
     }
 
     @PostMapping("/{shipId}/module")
     suspend fun installModule(@PathVariable shipId: String,
-                              @RequestHeader("token") token: String,
+                              @AgentToken token: String,
                               @RequestBody request: InstallShipModuleRequest): InstallModuleResponseData {
         return fleetService.installModule(shipId, token, request)
     }
 
     @DeleteMapping("/{shipId}/module")
     suspend fun removeModule(@PathVariable shipId: String,
-                             @RequestHeader("token") token: String,
+                             @AgentToken token: String,
                              @RequestBody request: RemoveShipModuleRequest): InstallModuleResponseData {
         return fleetService.removeModule(shipId, token, request)
     }
 
     @GetMapping("/{shipId}/scrap")
     suspend fun getPossibleValueFromScrapShip(@PathVariable shipId: String,
-                                              @RequestHeader("token") token: String): ScrapTransaction {
+                                              @AgentToken token: String): ScrapTransaction {
         return fleetService.getPossibleValueFromScrapShip(shipId, token)
     }
 
     @PostMapping("/{shipId}/scrap")
     suspend fun scrapShip(@PathVariable shipId: String,
-                          @RequestHeader("token") token: String): ScrapShipResponseData {
+                          @AgentToken token: String): ScrapShipResponseData {
         return fleetService.scrapShip(shipId, token)
     }
 
     @GetMapping("/{shipId}/repair")
     suspend fun getCostOfRepair(@PathVariable shipId: String,
-                                @RequestHeader("token") token: String): RepairTransaction {
+                                @AgentToken token: String): RepairTransaction {
         return fleetService.getCostOfRepairShip(shipId, token)
     }
 
     @PostMapping("/{shipId}/repair")
     suspend fun repairShip(@PathVariable shipId: String,
-                           @RequestHeader("token") token: String): RepairShipResponseData {
+                           @AgentToken token: String): RepairShipResponseData {
         return fleetService.repairShip(shipId, token)
     }
 }

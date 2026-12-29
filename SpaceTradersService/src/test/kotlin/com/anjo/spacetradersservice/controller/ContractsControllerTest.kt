@@ -1,20 +1,25 @@
 package com.anjo.spacetradersservice.controller
 
+import com.anjo.spacetradersservice.TestSignInConfiguration
 import com.anjo.spacetradersservice.TestcontainersConfiguration
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.GET
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.POST
 import com.anjo.spacetradersservice.generated.models.DeliverContractRequest
 import com.anjo.spacetradersservice.generated.models.TradeSymbol
+import com.anjo.spacetradersservice.testutils.TestAgents
 import com.anjo.spacetradersservice.testutils.mockExternalQueryWithAuth
 import com.anjo.spacetradersservice.testutils.verifyMockServerRequest
 import io.restassured.RestAssured
 import io.restassured.RestAssured.given
 import io.restassured.http.ContentType
+import java.util.UUID
+import kotlin.test.Test
 import org.hamcrest.CoreMatchers.`is`
 import org.hamcrest.CoreMatchers.notNullValue
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.mockserver.client.MockServerClient
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.web.server.LocalServerPort
@@ -26,18 +31,18 @@ import org.testcontainers.containers.MockServerContainer
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import org.testcontainers.utility.DockerImageName
-import java.util.UUID
-import kotlin.test.Test
 
 @Testcontainers
 @ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(TestcontainersConfiguration::class)
+@Import(TestcontainersConfiguration::class, TestSignInConfiguration::class)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class ContractsControllerTest {
     @LocalServerPort
     val port: Int = 0
     private lateinit var mockServerClient: MockServerClient
+    @Autowired
+    private lateinit var testAgents: TestAgents
 
     companion object {
         @Container
@@ -53,6 +58,7 @@ class ContractsControllerTest {
     @BeforeEach
     fun setUp() {
         RestAssured.port = port
+        testAgents.signInWithoutAgent()
         mockServerClient = MockServerClient(mockServerContainer.host, mockServerContainer.serverPort)
     }
 
@@ -64,7 +70,7 @@ class ContractsControllerTest {
     @Test
     fun `given auth token when getMyContracts then return response`() {
         //given
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/contracts"
         val jsonPath = "/jsonresponses/contract/contractsResponse.json"
 
@@ -72,7 +78,6 @@ class ContractsControllerTest {
 
         //when
         given().contentType(ContentType.JSON)
-                .header("token", token)
                 .get("/api/contracts")
                 .then()
                 .statusCode(200)
@@ -86,7 +91,7 @@ class ContractsControllerTest {
     @Test
     fun `given auth token when getMyContract then return response`() {
         //given
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val contractId = UUID.randomUUID().toString()
         val path = "/my/contracts/$contractId"
         val jsonPath = "/jsonresponses/contract/contractResponse.json"
@@ -95,7 +100,6 @@ class ContractsControllerTest {
 
         //when
         given().contentType(ContentType.JSON)
-                .header("token", token)
                 .get("/api/contracts/$contractId")
                 .then()
                 .statusCode(200)
@@ -108,7 +112,7 @@ class ContractsControllerTest {
     @Test
     fun `given auth token when acceptContract then return response`() {
         //given
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val contractId = UUID.randomUUID().toString()
         val path = "/my/contracts/$contractId/accept"
         val jsonPath = "/jsonresponses/contract/acceptContractResponse.json"
@@ -117,7 +121,6 @@ class ContractsControllerTest {
 
         //when
         given().contentType(ContentType.JSON)
-                .header("token", token)
                 .post("/api/contracts/$contractId/accept")
                 .then()
                 .statusCode(200)
@@ -130,7 +133,7 @@ class ContractsControllerTest {
     @Test
     fun `given auth token and deliverRequest when deliverCargo then return response`() {
         //given
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val contractId = UUID.randomUUID().toString()
         val body = DeliverContractRequest(UUID.randomUUID().toString(), TradeSymbol.HYDROCARBON.toString(), 1)
         val path = "/my/contracts/$contractId/deliver"
@@ -140,7 +143,6 @@ class ContractsControllerTest {
 
         //when
         given().contentType(ContentType.JSON)
-                .header("token", token)
                 .body(body)
                 .post("/api/contracts/$contractId/deliver-cargo")
                 .then()
@@ -154,7 +156,7 @@ class ContractsControllerTest {
     @Test
     fun `given auth token and deliverRequest when deliverCargo and fullfil contract then return response`() {
         //given
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val contractId = UUID.randomUUID().toString()
         val body = DeliverContractRequest(UUID.randomUUID().toString(), TradeSymbol.HYDROCARBON.toString(), 1)
         val path = "/my/contracts/$contractId/fulfill"
@@ -169,7 +171,6 @@ class ContractsControllerTest {
 
         //when
         given().contentType(ContentType.JSON)
-                .header("token", token)
                 .body(body)
                 .post("/api/contracts/$contractId/deliver-cargo")
                 .then()
@@ -184,7 +185,7 @@ class ContractsControllerTest {
     @Test
     fun `given auth token and deliverRequest when deliverCargo with null then return response`() {
         //given
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val contractId = UUID.randomUUID().toString()
         val body = DeliverContractRequest(UUID.randomUUID().toString(), TradeSymbol.HYDROCARBON.toString(), 1)
         val path = "/my/contracts/$contractId/deliver"
@@ -194,7 +195,6 @@ class ContractsControllerTest {
 
         //when
         given().contentType(ContentType.JSON)
-                .header("token", token)
                 .body(body)
                 .post("/api/contracts/$contractId/deliver-cargo")
                 .then()

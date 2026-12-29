@@ -1,5 +1,6 @@
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
+import org.springframework.boot.gradle.tasks.run.BootRun
 import java.util.Properties
 
 plugins {
@@ -30,6 +31,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-webflux")
+    implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
 
     //swagger-ui
     implementation("org.springdoc:springdoc-openapi-starter-common:2.6.0")
@@ -45,6 +47,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-reactor")
 
     //database
+    implementation("org.flywaydb:flyway-core")
+    runtimeOnly("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
 
     //test - spring
@@ -72,6 +76,17 @@ dependencies {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+}
+
+tasks.register<BootRun>("runLocal") {
+    group = "application"
+    description = "Runs the service with a fixed local user instead of OIDC."
+    mainClass = "com.anjo.spacetradersservice.LocalApplicationKt"
+    classpath = sourceSets.test.get().runtimeClasspath
+    args(
+        "--spring.profiles.active=local",
+        "--spring.config.additional-location=file:$rootDir/../.devops/application-local.yaml",
+    )
 }
 
 kotlin {

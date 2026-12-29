@@ -1,5 +1,6 @@
 package com.anjo.spacetradersservice.controller
 
+import com.anjo.spacetradersservice.configuration.AgentToken
 import com.anjo.spacetradersservice.generated.models.Construction
 import com.anjo.spacetradersservice.generated.models.ConstructionSupplyResponseData
 import com.anjo.spacetradersservice.generated.models.JumpGate
@@ -17,7 +18,6 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
-import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
@@ -85,7 +85,7 @@ class SystemController(val systemService: SystemService) {
             @PathVariable systemId: String,
             @PathVariable waypointId: String,
             @RequestBody request: SupplyConstructionRequest,
-            @RequestHeader("token") token: String): ConstructionSupplyResponseData {
+            @AgentToken token: String): ConstructionSupplyResponseData {
         return systemService.supplyConstruction(systemId, waypointId, token, request)
     }
 }

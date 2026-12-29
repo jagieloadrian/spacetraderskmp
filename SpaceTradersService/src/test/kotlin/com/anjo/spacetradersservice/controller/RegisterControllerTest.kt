@@ -1,22 +1,29 @@
 package com.anjo.spacetradersservice.controller
 
+import com.anjo.spacetradersservice.TestSignInConfiguration
 import com.anjo.spacetradersservice.TestcontainersConfiguration
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.GET
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.POST
 import com.anjo.spacetradersservice.generated.models.FactionSymbol
 import com.anjo.spacetradersservice.generated.models.RegisterRequest
-import com.anjo.spacetradersservice.repository.SpaceTraderRepository
+import com.anjo.spacetradersservice.repository.RegisteredAgentRepository
+import com.anjo.spacetradersservice.service.TokenCipher
 import com.anjo.spacetradersservice.testutils.Mapper
+import com.anjo.spacetradersservice.testutils.TestAgents
 import com.anjo.spacetradersservice.testutils.mockExternalQuery
 import com.anjo.spacetradersservice.testutils.mockExternalQueryWithAuth
 import com.anjo.spacetradersservice.testutils.verifyMockServerRequest
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
 import io.restassured.RestAssured
 import io.restassured.RestAssured.given
 import io.restassured.http.ContentType
+import java.time.Instant
+import kotlin.test.Test
 import kotlinx.coroutines.test.runTest
 import org.hamcrest.CoreMatchers.`is`
+import org.hamcrest.CoreMatchers.nullValue
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.mockserver.client.MockServerClient
@@ -32,20 +39,22 @@ import org.testcontainers.containers.MockServerContainer
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import org.testcontainers.utility.DockerImageName
-import java.time.LocalDateTime
-import kotlin.test.Test
 
 @Testcontainers
 @ActiveProfiles("test")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(TestcontainersConfiguration::class)
+@Import(TestcontainersConfiguration::class, TestSignInConfiguration::class)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class RegisterControllerTest {
     @LocalServerPort
     val port: Int = 0
     private lateinit var mockServerClient: MockServerClient
     @Autowired
-    private lateinit var spaceTraderRepository: SpaceTraderRepository
+    private lateinit var testAgents: TestAgents
+    @Autowired
+    private lateinit var registeredAgentRepository: RegisteredAgentRepository
+    @Autowired
+    private lateinit var tokenCipher: TokenCipher
 
     companion object {
         @Container
@@ -61,13 +70,14 @@ class RegisterControllerTest {
     @BeforeEach
     fun setUp() {
         RestAssured.port = port
+        testAgents.signInWithoutAgent()
         mockServerClient = MockServerClient(mockServerContainer.host, mockServerContainer.serverPort)
     }
 
     @AfterEach
     fun tearDown() {
         mockServerClient.reset()
-        spaceTraderRepository.deleteAll()
+        registeredAgentRepository.deleteAll()
     }
 
     @Test
@@ -88,11 +98,16 @@ class RegisterControllerTest {
                 .post("/api/register")
                 .then()
                 .statusCode(200)
-                .body("token", `is`("string"))
+                .body("agent.symbol", `is`("string"))
+                .body("ships.size()", `is`(1))
+                .body("token", nullValue())
 
         //then
         mockServerClient.verifyMockServerRequest(POST.name, path, 1)
-        spaceTraderRepository.findAll().single().resetDate shouldBe LocalDateTime.of(2999, 1, 2, 15, 0)
+        val saved = registeredAgentRepository.findAll().single()
+        saved.resetDate shouldBe Instant.parse("2999-01-02T15:00:00Z")
+        saved.encryptedToken shouldNotContain "string"
+        tokenCipher.decrypt(saved.encryptedToken) shouldBe "string"
     }
 
     @Test
@@ -116,6 +131,21 @@ class RegisterControllerTest {
         //then
 
         mockServerClient.verifyMockServerRequest(POST.name, path, 0)
-        spaceTraderRepository.findAll() shouldHaveSize 0
+        registeredAgentRepository.findAll() shouldHaveSize 0
+    }
+
+    @Test
+    fun `should return 409 when the user already has an agent`() {
+        // given
+        testAgents.signIn()
+
+        // when & then
+        given()
+                .contentType(ContentType.JSON)
+                .body("""{"symbol": "SYMBOL", "faction": "CULT"}""")
+                .post("/api/register")
+                .then()
+                .statusCode(409)
+        mockServerClient.verifyMockServerRequest(POST.name, "/register", 0)
     }
 }

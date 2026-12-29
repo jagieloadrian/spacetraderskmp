@@ -1,42 +1,54 @@
 package com.anjo.spacetradersservice.service
 
+import com.anjo.spacetradersservice.configuration.AppProperties
+import com.anjo.spacetradersservice.exception.AgentAlreadyRegisteredException
 import com.anjo.spacetradersservice.exception.MissingAccountTokenException
 import com.anjo.spacetradersservice.exception.NonSpaceTraderValidException
 import com.anjo.spacetradersservice.generated.apis.GlobalApi
 import com.anjo.spacetradersservice.generated.models.RegisterRequest
-import com.anjo.spacetradersservice.generated.models.RegisterResponseData
-import com.anjo.spacetradersservice.model.mapToUser
-import com.anjo.spacetradersservice.repository.SpaceTraderRepository
+import com.anjo.spacetradersservice.model.dto.RegistrationResult
+import com.anjo.spacetradersservice.model.dto.toResult
 import com.anjo.spacetradersservice.utils.prepareToken
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.reactor.awaitSingle
-import org.springframework.beans.factory.annotation.Value
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.springframework.stereotype.Service
-import java.time.LocalDateTime
+import java.time.Instant
 import java.time.OffsetDateTime
-import java.time.ZoneOffset
 
 @Service
 class RegisterService(
-        private val globalApi: GlobalApi,
-        private val repository: SpaceTraderRepository,
-        @Value("\${app.accountToken}") private val accountToken: String,
+    private val globalApi: GlobalApi,
+    private val registeredAgentService: RegisteredAgentService,
+    private val properties: AppProperties,
 ) {
 
-    suspend fun registerNewUser(request: RegisterRequest): RegisterResponseData {
-        if (accountToken.isBlank()) {
+    private val registration = Mutex()
+
+    suspend fun registerNewUser(request: RegisterRequest, ownerSub: String): RegistrationResult {
+        if (properties.accountToken.isBlank()) {
             throw MissingAccountTokenException("SPACETRADERS_ACCOUNT_TOKEN is not configured")
         }
-        val nextResetDate = fetchNextResetDate()
-        if (nextResetDate.isBefore(LocalDateTime.now(ZoneOffset.UTC))) {
-            throw NonSpaceTraderValidException("Non valid resetDate")
+        return registration.withLock {
+            if (registeredAgentService.hasActiveAgent(ownerSub)) {
+                throw AgentAlreadyRegisteredException("You already have an agent in the current server reset")
+            }
+            val nextReset = fetchNextReset()
+            if (nextReset.isBefore(Instant.now())) {
+                throw NonSpaceTraderValidException("Non valid resetDate")
+            }
+            withContext(NonCancellable) { registerAndSave(request, ownerSub, nextReset) }
         }
-        val registered = globalApi.register(prepareToken(accountToken), request).awaitSingle().data
-        repository.save(registered.mapToUser(nextResetDate, request.email))
-        return registered
     }
 
-    private suspend fun fetchNextResetDate(): LocalDateTime =
-        OffsetDateTime.parse(globalApi.getStatus().awaitSingle().serverResets.next)
-                .withOffsetSameInstant(ZoneOffset.UTC)
-                .toLocalDateTime()
+    private suspend fun registerAndSave(request: RegisterRequest, ownerSub: String, nextReset: Instant): RegistrationResult {
+        val registered = globalApi.register(prepareToken(properties.accountToken), request).awaitSingle().data
+        registeredAgentService.save(ownerSub, registered.agent.symbol, registered.token, nextReset)
+        return registered.toResult()
+    }
+
+    private suspend fun fetchNextReset(): Instant =
+        OffsetDateTime.parse(globalApi.getStatus().awaitSingle().serverResets.next).toInstant()
 }
