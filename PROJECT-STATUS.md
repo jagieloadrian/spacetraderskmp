@@ -1,5 +1,10 @@
 # Project status
 
+## Completed (2026-12-29, branch `feature-8/dependency-updates`)
+
+- Roadmap phase 3 finished: Spring Boot 4.2.1, Kotlin 2.4.21 (service) and 2.5.0 (UI), Compose Multiplatform 1.13.0, Gradle 9.9.4, JDK 21, Dependabot, weekly spec comparison.
+- Integration tests share one Spring context, database and MockServer.
+
 ## Completed (2026-12-29, branch `feature-7/backend-security`)
 
 - Roadmap phase 2 finished. Every `/api/**` endpoint needs an OIDC access token with the group `spacetraders-user`; `/api/auth/*` is removed.
@@ -31,6 +36,10 @@
 
 ## Decisions
 
+- The service uses the Kotlin version managed by Spring Boot; the UI uses the latest one.
+- The generator has no Jackson 3 support for WebClient, so its own `Serializer` stays on Jackson 2 and is not used. The service reads game responses with Jackson 3.
+- Enum constants keep the full API name (`MODULE_WARP_DRIVE_I`); the generator no longer strips the prefix.
+
 - OIDC resource server instead of own accounts and passwords, as the coding standards require. E-mail addresses are no longer stored.
 - 502 is not retried for actions, because a purchase could run twice.
 - A 401 from the game becomes 502, so the UI does not take it for an expired sign-in.
@@ -53,5 +62,4 @@
 
 - Register an agent with a real `AccountToken` once. The spec defines `ships` in the response but lists `ship` as required, so the real field name is unconfirmed.
 - Create the Authentik provider in the infra repository: group `spacetraders-user`, `groups` in the access token.
-- Roadmap phase 3: dependency updates (Spring Boot 3.3 is out of support).
 - First workflow run on GitHub has not been observed yet — check Actions tab after push.

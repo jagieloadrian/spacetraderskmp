@@ -7,8 +7,8 @@ The project consists of a Kotlin backend and a Compose Multiplatform UI.
 
 | Path | Content |
 |------|---------|
-| `SpaceTradersService` | Spring Boot 3.3 backend (WebFlux, coroutines, JPA). Exposes `/api/**` and forwards calls to the game API. |
-| `SpaceTradersUI` | Compose Multiplatform 1.7 app for desktop (JVM) and web (wasmJs). |
+| `SpaceTradersService` | Spring Boot 4 backend (WebFlux, coroutines, JPA). Exposes `/api/**` and forwards calls to the game API. |
+| `SpaceTradersUI` | Compose Multiplatform app for desktop (JVM) and web (wasmJs). |
 | `.devops/postgres` | Docker Compose file with PostgreSQL and pgAdmin. |
 | `docs` | Plan of a self-hosted game server and a copy of the 2.3.0 API specification. |
 
@@ -20,7 +20,7 @@ stores the registered agents and their tokens. The UI shows a splash screen and 
 
 ## Requirements
 
-1. JDK 17.
+1. JDK 21. Gradle itself also starts on 17 and then looks for an installed 21.
 2. Docker with Compose. The local database and the backend tests (Testcontainers) need it.
 
 Gradle comes with the wrapper in each module.
@@ -103,7 +103,8 @@ cd SpaceTradersUI
 ./gradlew build
 ```
 
-GitHub Actions runs both builds on every pull request and on every push to `main`.
+GitHub Actions runs both builds on every pull request and on every push to `main`. A weekly job compares the vendored
+API specification with the official one and fails when they differ. Dependabot proposes dependency updates.
 
 ## Project documents
 

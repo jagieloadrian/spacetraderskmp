@@ -87,11 +87,11 @@
 
 ## Faza 3 — Aktualizacja zależności
 
-- [ ] Spring Boot 3.3 (koniec wsparcia OSS) → aktualna linia; Kotlin 2.0.21 → aktualny 2.x.
-- [ ] Compose Multiplatform 1.7 → aktualny; Gradle wrapper 8.8 → aktualny (oba moduły).
-- [ ] Rozważyć Java 21 toolchain.
-- [ ] Dependabot dla `gradle` i `github-actions`.
-- [ ] Job CI (np. cotygodniowy), który porównuje lokalny spec z `https://spacetraders.io/SpaceTraders.json`
+- [x] Spring Boot 3.3 (koniec wsparcia OSS) → aktualna linia; Kotlin 2.0.21 → aktualny 2.x.
+- [x] Compose Multiplatform 1.7 → aktualny; Gradle wrapper 8.8 → aktualny (oba moduły).
+- [x] Rozważyć Java 21 toolchain.
+- [x] Dependabot dla `gradle` i `github-actions`.
+- [x] Job CI (np. cotygodniowy), który porównuje lokalny spec z `https://spacetraders.io/SpaceTraders.json`
       i zgłasza różnice — API zmienia się między resetami.
 
 ## Faza 4 — Fundamenty klienta UI
