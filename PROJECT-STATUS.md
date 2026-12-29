@@ -1,5 +1,12 @@
 # Project status
 
+## Completed (2026-12-29, branch `feature-13/quality`)
+
+- Roadmap phase 8 finished: ktlint in both builds, Kover coverage and report artifacts in CI, metrics of the game API for Prometheus, JSON logs.
+- Coverage of lines: service 92 %, UI 90 % (desktop target).
+- UI tests of the key screens exist since phases 4 to 6: 43 tests, among them every screen in light, dark and with doubled text.
+- The status endpoint printed the whole game response to the standard output, which broke the JSON logs. Removed.
+
 ## Completed (2026-12-29, branch `feature-12/deployment`)
 
 - Roadmap phase 7 finished: service image built with Jib for amd64 and arm64, Compose stack with nginx, publishing to GHCR, GitHub Pages and desktop packages on tags.
@@ -58,6 +65,9 @@
 
 ## Decisions
 
+- `/actuator/prometheus` needs no sign-in. It holds no tokens or names, and nginx of the Compose stack does not forward it.
+- The Spring BOM is a Gradle platform instead of the `io.spring.dependency-management` plugin, which replaced the Kotlin compiler version inside ktlint.
+- No minimum coverage is enforced.
 - Jib instead of `bootBuildImage` or a Dockerfile, as the coding standards require.
 - GitHub needs no `AccountToken`: nothing is deployed from there. The token lives in the `.env` file next to the Compose stack.
 - GitHub Pages is published only when the variable `BACKEND_URL` is set, because the page is useless without a service.

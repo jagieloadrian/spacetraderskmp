@@ -134,7 +134,7 @@
 
 ## Faza 8 — Jakość i obserwowalność
 
-- [ ] Lint (ktlint lub detekt) jako krok CI.
-- [ ] Raport pokrycia (Kover) i upload raportów testów jako artefakt CI.
-- [ ] Testy UI (Compose UI test) dla kluczowych ekranów.
-- [ ] Metryki Actuator/Micrometer: opóźnienia API gry, liczba 429/502, `x-ratelimit-remaining`; structured logging.
+- [x] Lint (ktlint lub detekt) jako krok CI.
+- [x] Raport pokrycia (Kover) i upload raportów testów jako artefakt CI.
+- [x] Testy UI (Compose UI test) dla kluczowych ekranów.
+- [x] Metryki Actuator/Micrometer: opóźnienia API gry, liczba 429/502, `x-ratelimit-remaining`; structured logging.
