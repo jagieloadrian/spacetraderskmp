@@ -19,7 +19,16 @@ spring:
           issuer-uri: ${OIDC_ISSUER_URI}
           audiences: ${OIDC_AUDIENCE}
 
+logging:
+  structured:
+    format:
+      console: ecs
+
 management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
   endpoint:
     health:
       group:

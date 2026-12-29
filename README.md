@@ -180,6 +180,20 @@ GitHub Actions runs both builds on every pull request and on every push to `main
 [GitHub Actions](#github-actions) under deployment. A weekly job compares the vendored
 API specification with the official one and fails when they differ. Dependabot proposes dependency updates.
 
+The build also checks the code style with ktlint; `./gradlew ktlintFormat` fixes most findings.
+`./gradlew koverHtmlReport` writes the test coverage to `build/reports/kover/html`. In GitHub Actions the test reports,
+the coverage and the screenshots are artifacts of each run.
+
+## Monitoring
+
+The service writes JSON logs in the ECS format; `runLocal` writes plain text. Prometheus reads
+`/actuator/prometheus`, which needs no sign-in and is not reachable through the nginx of the Compose stack:
+
+| Metric | Meaning |
+|--------|---------|
+| `game_requests_seconds` | Time and number of requests to the game by `method` and `status`. Every retry counts, so `status="429"` and `status="502"` show the rejected ones. `none` means that no answer came. |
+| `game_ratelimit_remaining` | Last `x-ratelimit-remaining` value reported by the game. |
+
 ## Project documents
 
 1. [roadmap.md](roadmap.md): planned work by phase.

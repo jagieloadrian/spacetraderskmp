@@ -1,6 +1,5 @@
 package com.anjo.spacetradersservice.configuration
 
-import com.fasterxml.jackson.annotation.JsonInclude
 import com.anjo.spacetradersservice.generated.apis.AgentsApi
 import com.anjo.spacetradersservice.generated.apis.ContractsApi
 import com.anjo.spacetradersservice.generated.apis.DataApi
@@ -10,6 +9,8 @@ import com.anjo.spacetradersservice.generated.apis.GlobalApi
 import com.anjo.spacetradersservice.generated.apis.SystemsApi
 import com.anjo.spacetradersservice.service.GameRateLimiter
 import com.anjo.spacetradersservice.service.GameRequestFilter
+import com.fasterxml.jackson.annotation.JsonInclude
+import io.micrometer.core.instrument.MeterRegistry
 import io.netty.channel.ChannelOption
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -18,29 +19,34 @@ import org.springframework.http.codec.json.JacksonJsonDecoder
 import org.springframework.http.codec.json.JacksonJsonEncoder
 import org.springframework.web.reactive.function.client.WebClient
 import reactor.netty.http.client.HttpClient
+import tools.jackson.databind.json.JsonMapper
 import java.time.Clock
 import java.time.Duration
-import tools.jackson.databind.json.JsonMapper
 
 private const val CONNECT_TIMEOUT_MILLIS = 5_000
 private val RESPONSE_TIMEOUT = Duration.ofSeconds(30)
 
 @Configuration
 class ApiClientConfig {
-
     @Bean
-    fun gameWebClient(properties: AppProperties, jsonMapper: JsonMapper): WebClient {
-        val httpClient = HttpClient.create()
-            .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, CONNECT_TIMEOUT_MILLIS)
-            .responseTimeout(RESPONSE_TIMEOUT)
-        return WebClient.builder()
+    fun gameWebClient(
+        properties: AppProperties,
+        jsonMapper: JsonMapper,
+        meters: MeterRegistry,
+    ): WebClient {
+        val httpClient =
+            HttpClient
+                .create()
+                .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, CONNECT_TIMEOUT_MILLIS)
+                .responseTimeout(RESPONSE_TIMEOUT)
+        return WebClient
+            .builder()
             .baseUrl(properties.baseUrl)
             .clientConnector(ReactorClientHttpConnector(httpClient))
             .codecs {
                 it.defaultCodecs().jacksonJsonEncoder(JacksonJsonEncoder(jsonMapper.withoutNulls()))
                 it.defaultCodecs().jacksonJsonDecoder(JacksonJsonDecoder(jsonMapper))
-            }
-            .filter(GameRequestFilter(GameRateLimiter(properties.requestsPerSecond), Clock.systemUTC()))
+            }.filter(GameRequestFilter(GameRateLimiter(properties.requestsPerSecond), Clock.systemUTC(), meters))
             .build()
     }
 

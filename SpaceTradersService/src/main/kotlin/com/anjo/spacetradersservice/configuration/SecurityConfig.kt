@@ -1,7 +1,6 @@
 package com.anjo.spacetradersservice.configuration
 
 import com.anjo.spacetradersservice.exception.handler.ErrorMessageModel
-import tools.jackson.databind.ObjectMapper
 import io.swagger.v3.oas.annotations.OpenAPIDefinition
 import io.swagger.v3.oas.annotations.enums.SecuritySchemeType
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
@@ -27,10 +26,13 @@ import org.springframework.web.cors.reactive.CorsConfigurationSource
 import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource
 import org.springframework.web.server.ServerWebExchange
 import reactor.core.publisher.Mono
+import tools.jackson.databind.ObjectMapper
 
 private const val USER_ROLE = "spacetraders-user"
+private val ALLOWED_METHODS = listOf(HttpMethod.GET, HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH, HttpMethod.DELETE)
 private const val BEARER_SCHEME = "bearer"
-private val PUBLIC_PATHS = listOf("/actuator/health", "/health/*", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**", "/webjars/**")
+private val PUBLIC_PATHS =
+    listOf("/actuator/health", "/actuator/prometheus", "/health/*", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**", "/webjars/**")
 
 @Configuration
 @EnableWebFluxSecurity
@@ -42,20 +44,21 @@ class SecurityConfig(
     @Value("\${spring.security.oauth2.resourceserver.jwt.issuer-uri}") issuerUri: String,
     @Value("\${spring.security.oauth2.resourceserver.jwt.audiences}") audience: String,
 ) {
-
     init {
         require(issuerUri.isNotBlank() && audience.isNotBlank()) { "OIDC issuer and audience must be configured" }
     }
 
     @Bean
     fun securityFilterChain(http: ServerHttpSecurity): SecurityWebFilterChain {
-        val unauthorized = ServerAuthenticationEntryPoint { exchange, _ ->
-            exchange.response.headers.set(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
-            writeError(exchange, HttpStatus.UNAUTHORIZED, "Sign in is required")
-        }
-        val forbidden = ServerAccessDeniedHandler { exchange, _ ->
-            writeError(exchange, HttpStatus.FORBIDDEN, "Role $USER_ROLE is required")
-        }
+        val unauthorized =
+            ServerAuthenticationEntryPoint { exchange, _ ->
+                exchange.response.headers.set(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
+                writeError(exchange, HttpStatus.UNAUTHORIZED, "Sign in is required")
+            }
+        val forbidden =
+            ServerAccessDeniedHandler { exchange, _ ->
+                writeError(exchange, HttpStatus.FORBIDDEN, "Role $USER_ROLE is required")
+            }
         return http {
             csrf { disable() }
             cors { configurationSource = corsSource() }
@@ -77,24 +80,31 @@ class SecurityConfig(
     }
 
     private fun corsSource(): CorsConfigurationSource {
-        val cors = CorsConfiguration().apply {
-            allowedOrigins = properties.allowedOrigins
-            allowedMethods = listOf(HttpMethod.GET, HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH, HttpMethod.DELETE).map { it.name() }
-            allowedHeaders = listOf(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE)
-        }
+        val cors =
+            CorsConfiguration().apply {
+                allowedOrigins = properties.allowedOrigins
+                allowedMethods =
+                    ALLOWED_METHODS.map { it.name() }
+                allowedHeaders = listOf(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE)
+            }
         return UrlBasedCorsConfigurationSource().apply { registerCorsConfiguration("/api/**", cors) }
     }
 
     private fun groupsConverter(): ReactiveJwtAuthenticationConverterAdapter {
-        val authorities = JwtGrantedAuthoritiesConverter().apply {
-            setAuthoritiesClaimName("groups")
-            setAuthorityPrefix("ROLE_")
-        }
+        val authorities =
+            JwtGrantedAuthoritiesConverter().apply {
+                setAuthoritiesClaimName("groups")
+                setAuthorityPrefix("ROLE_")
+            }
         val converter = JwtAuthenticationConverter().apply { setJwtGrantedAuthoritiesConverter(authorities) }
         return ReactiveJwtAuthenticationConverterAdapter(converter)
     }
 
-    private fun writeError(exchange: ServerWebExchange, status: HttpStatus, message: String): Mono<Void> {
+    private fun writeError(
+        exchange: ServerWebExchange,
+        status: HttpStatus,
+        message: String,
+    ): Mono<Void> {
         val response = exchange.response
         response.statusCode = status
         response.headers.contentType = MediaType.APPLICATION_JSON

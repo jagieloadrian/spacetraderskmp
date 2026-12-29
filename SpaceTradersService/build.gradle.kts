@@ -36,6 +36,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.reactor)
     implementation(libs.reactor.kotlin.extensions)
     runtimeOnly(libs.flyway.postgresql)
+    runtimeOnly(libs.micrometer.registry.prometheus)
     runtimeOnly(libs.postgresql)
 
     testImplementation(libs.spring.boot.starter.test)
