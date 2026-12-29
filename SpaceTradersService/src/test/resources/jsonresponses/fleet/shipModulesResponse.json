@@ -1,0 +1,15 @@
+{
+  "data": [
+    {
+      "symbol": "MODULE_CARGO_HOLD_I",
+      "capacity": 30,
+      "name": "string",
+      "description": "string",
+      "requirements": {
+        "power": 1,
+        "crew": 0,
+        "slots": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "data": {
+    "agent": {
+      "accountId": "string",
+      "symbol": "string",
+      "headquarters": "string",
+      "credits": 0,
+      "startingFaction": "string",
+      "shipCount": 0
+    },
+    "cargo": {
+      "capacity": 0,
+      "units": 0,
+      "inventory": [
+        {
+          "symbol": "PRECIOUS_STONES",
+          "name": "string",
+          "description": "string",
+          "units": 1
+        }
+      ]
+    },
+    "transaction": {
+      "waypointSymbol": "string",
+      "shipSymbol": "string",
+      "tradeSymbol": "MODULE_CARGO_HOLD_I",
+      "totalPrice": 0,
+      "timestamp": "2019-08-24T14:15:22Z"
+    },
+    "modules": [
+      {
+        "symbol": "MODULE_CARGO_HOLD_I",
+        "capacity": 30,
+        "name": "string",
+        "description": "string",
+        "requirements": {
+          "power": 1,
+          "crew": 0,
+          "slots": 1
+        }
+      }
+    ]
+  }
+}

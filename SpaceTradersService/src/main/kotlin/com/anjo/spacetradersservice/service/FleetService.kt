@@ -7,8 +7,10 @@ import com.anjo.spacetradersservice.generated.models.Contract
 import com.anjo.spacetradersservice.generated.models.Cooldown
 import com.anjo.spacetradersservice.generated.models.ExtractResourcesRequest
 import com.anjo.spacetradersservice.generated.models.ExtractShipResponseData
+import com.anjo.spacetradersservice.generated.models.InstallModuleResponseData
 import com.anjo.spacetradersservice.generated.models.InstallMountRequest
 import com.anjo.spacetradersservice.generated.models.InstallMountResponseData
+import com.anjo.spacetradersservice.generated.models.InstallShipModuleRequest
 import com.anjo.spacetradersservice.generated.models.JettisonRequest
 import com.anjo.spacetradersservice.generated.models.JumpShipRequest
 import com.anjo.spacetradersservice.generated.models.JumpShipResponseData
@@ -22,6 +24,7 @@ import com.anjo.spacetradersservice.generated.models.RefuelShipRequest
 import com.anjo.spacetradersservice.generated.models.RefuelShipResponseData
 import com.anjo.spacetradersservice.generated.models.RemoveMountRequest
 import com.anjo.spacetradersservice.generated.models.RemoveMountResponseData
+import com.anjo.spacetradersservice.generated.models.RemoveShipModuleRequest
 import com.anjo.spacetradersservice.generated.models.RepairShipResponseData
 import com.anjo.spacetradersservice.generated.models.RepairTransaction
 import com.anjo.spacetradersservice.generated.models.ScanShipResponseData
@@ -31,6 +34,7 @@ import com.anjo.spacetradersservice.generated.models.SellCargoRequest
 import com.anjo.spacetradersservice.generated.models.SellShipResponseData
 import com.anjo.spacetradersservice.generated.models.Ship
 import com.anjo.spacetradersservice.generated.models.ShipCargo
+import com.anjo.spacetradersservice.generated.models.ShipModule
 import com.anjo.spacetradersservice.generated.models.ShipMount
 import com.anjo.spacetradersservice.generated.models.ShipNav
 import com.anjo.spacetradersservice.generated.models.ShipPurchaseResponseData
@@ -303,6 +307,30 @@ class FleetService(
 
     suspend fun removeMount(shipId: String, token: String, removeMountRequest: RemoveMountRequest): RemoveMountResponseData {
         return fleetApi.removeMount(shipId, prepareToken(token), removeMountRequest)
+                .awaitSingle()
+                .data
+    }
+
+    suspend fun getModules(shipId: String, token: String): List<ShipModule> {
+        return fleetApi.getShipModules(shipId, prepareToken(token))
+                .awaitSingle()
+                .data
+    }
+
+    suspend fun installModule(shipId: String, token: String, request: InstallShipModuleRequest): InstallModuleResponseData {
+        if (!shipActionValidatorService.hasModuleInCargo(getMyShip(shipId, token), request.symbol)) {
+            throw NonValidActionException("This ship does not have this module in cargo")
+        }
+        return fleetApi.installShipModule(shipId, prepareToken(token), request)
+                .awaitSingle()
+                .data
+    }
+
+    suspend fun removeModule(shipId: String, token: String, request: RemoveShipModuleRequest): InstallModuleResponseData {
+        if (!shipActionValidatorService.hasInstalledModule(getMyShip(shipId, token), request.symbol)) {
+            throw NonValidActionException("This ship does not have this module installed")
+        }
+        return fleetApi.removeShipModule(shipId, prepareToken(token), request)
                 .awaitSingle()
                 .data
     }

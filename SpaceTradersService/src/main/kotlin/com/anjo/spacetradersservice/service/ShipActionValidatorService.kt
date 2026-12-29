@@ -40,6 +40,12 @@ class ShipActionValidatorService(val fleetApi: FleetApi, val systemsApi: Systems
                 .any { requiredModules.contains(it) }
     }
 
+    fun hasModuleInCargo(ship: Ship, moduleSymbol: String): Boolean =
+        ship.cargo.inventory.any { it.symbol.value == moduleSymbol }
+
+    fun hasInstalledModule(ship: Ship, moduleSymbol: String): Boolean =
+        ship.modules.any { it.symbol.value == moduleSymbol }
+
     suspend fun isShipInOrbit(shipId: String, token: String): Boolean {
         return getShip(token, shipId)
                 .nav

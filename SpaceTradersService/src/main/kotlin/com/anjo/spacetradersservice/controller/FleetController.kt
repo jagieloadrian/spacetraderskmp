@@ -5,8 +5,10 @@ import com.anjo.spacetradersservice.generated.models.Contract
 import com.anjo.spacetradersservice.generated.models.Cooldown
 import com.anjo.spacetradersservice.generated.models.ExtractResourcesRequest
 import com.anjo.spacetradersservice.generated.models.ExtractShipResponseData
+import com.anjo.spacetradersservice.generated.models.InstallModuleResponseData
 import com.anjo.spacetradersservice.generated.models.InstallMountRequest
 import com.anjo.spacetradersservice.generated.models.InstallMountResponseData
+import com.anjo.spacetradersservice.generated.models.InstallShipModuleRequest
 import com.anjo.spacetradersservice.generated.models.JettisonRequest
 import com.anjo.spacetradersservice.generated.models.JumpShipRequest
 import com.anjo.spacetradersservice.generated.models.JumpShipResponseData
@@ -20,6 +22,7 @@ import com.anjo.spacetradersservice.generated.models.RefuelShipRequest
 import com.anjo.spacetradersservice.generated.models.RefuelShipResponseData
 import com.anjo.spacetradersservice.generated.models.RemoveMountRequest
 import com.anjo.spacetradersservice.generated.models.RemoveMountResponseData
+import com.anjo.spacetradersservice.generated.models.RemoveShipModuleRequest
 import com.anjo.spacetradersservice.generated.models.RepairShipResponseData
 import com.anjo.spacetradersservice.generated.models.RepairTransaction
 import com.anjo.spacetradersservice.generated.models.ScanShipResponseData
@@ -29,6 +32,7 @@ import com.anjo.spacetradersservice.generated.models.SellCargoRequest
 import com.anjo.spacetradersservice.generated.models.SellShipResponseData
 import com.anjo.spacetradersservice.generated.models.Ship
 import com.anjo.spacetradersservice.generated.models.ShipCargo
+import com.anjo.spacetradersservice.generated.models.ShipModule
 import com.anjo.spacetradersservice.generated.models.ShipMount
 import com.anjo.spacetradersservice.generated.models.ShipNav
 import com.anjo.spacetradersservice.generated.models.ShipPurchaseResponseData
@@ -267,6 +271,26 @@ class FleetController(val fleetService: FleetService) {
                             @RequestHeader("token") token: String,
                             @RequestBody request: RemoveMountRequest): RemoveMountResponseData {
         return fleetService.removeMount(shipId, token, request)
+    }
+
+    @GetMapping("/{shipId}/module")
+    suspend fun getShipModules(@PathVariable shipId: String,
+                               @RequestHeader("token") token: String): List<ShipModule> {
+        return fleetService.getModules(shipId, token)
+    }
+
+    @PostMapping("/{shipId}/module")
+    suspend fun installModule(@PathVariable shipId: String,
+                              @RequestHeader("token") token: String,
+                              @RequestBody request: InstallShipModuleRequest): InstallModuleResponseData {
+        return fleetService.installModule(shipId, token, request)
+    }
+
+    @DeleteMapping("/{shipId}/module")
+    suspend fun removeModule(@PathVariable shipId: String,
+                             @RequestHeader("token") token: String,
+                             @RequestBody request: RemoveShipModuleRequest): InstallModuleResponseData {
+        return fleetService.removeModule(shipId, token, request)
     }
 
     @GetMapping("/{shipId}/scrap")

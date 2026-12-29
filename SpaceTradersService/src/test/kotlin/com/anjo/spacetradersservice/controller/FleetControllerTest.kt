@@ -1335,6 +1335,123 @@ class FleetControllerTest {
     }
 
     @Test
+    fun `should return modules when getShipModules is called`() {
+        // given
+        val shipId = "shipId"
+        val token = UUID.randomUUID().toString()
+        mockExternalQueryWithAuth(
+                mockServerClient, token, GET, "/my/ships/$shipId/modules", "/jsonresponses/fleet/shipModulesResponse.json")
+
+        // when
+        given()
+                .contentType(ContentType.JSON)
+                .header("token", token)
+                .get("/api/fleet/$shipId/module")
+                .then()
+                .statusCode(200)
+                .body("size()", `is`(1))
+
+        // then
+        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId/modules", 1)
+    }
+
+    @Test
+    fun `should install module when it is in the cargo`() {
+        // given
+        val shipId = "shipId"
+        val token = UUID.randomUUID().toString()
+        mockExternalQueryWithAuth(mockServerClient, token, GET, "/my/ships/$shipId", "/jsonresponses/fleet/shipWithModuleInCargoResponse.json")
+        mockExternalQueryWithAuth(
+                mockServerClient, token, POST, "/my/ships/$shipId/modules/install",
+                "/jsonresponses/fleet/installModuleResponse.json")
+
+        // when
+        given()
+                .contentType(ContentType.JSON)
+                .header("token", token)
+                .body("""{"symbol": "MODULE_CARGO_HOLD_I"}""")
+                .post("/api/fleet/$shipId/module")
+                .then()
+                .statusCode(200)
+                .body("agent", notNullValue())
+                .body("modules.size()", `is`(1))
+                .body("cargo", notNullValue())
+                .body("transaction", notNullValue())
+
+        // then
+        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/modules/install", 1)
+    }
+
+    @Test
+    fun `should reject module installation when it is not in the cargo`() {
+        // given
+        val shipId = "shipId"
+        val token = UUID.randomUUID().toString()
+        mockExternalQueryWithAuth(mockServerClient, token, GET, "/my/ships/$shipId", "/jsonresponses/fleet/nonValidShipResponse.json")
+
+        // when
+        given()
+                .contentType(ContentType.JSON)
+                .header("token", token)
+                .body("""{"symbol": "MODULE_CARGO_HOLD_I"}""")
+                .post("/api/fleet/$shipId/module")
+                .then()
+                .statusCode(400)
+                .body("errorMessage", `is`("This ship does not have this module in cargo"))
+
+        // then
+        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/modules/install", 0)
+    }
+
+    @Test
+    fun `should remove module when it is installed`() {
+        // given
+        val shipId = "shipId"
+        val token = UUID.randomUUID().toString()
+        mockExternalQueryWithAuth(mockServerClient, token, GET, "/my/ships/$shipId", "/jsonresponses/fleet/shipResponse.json")
+        mockExternalQueryWithAuth(
+                mockServerClient, token, POST, "/my/ships/$shipId/modules/remove",
+                "/jsonresponses/fleet/installModuleResponse.json")
+
+        // when
+        given()
+                .contentType(ContentType.JSON)
+                .header("token", token)
+                .body("""{"symbol": "MODULE_WARP_DRIVE_I"}""")
+                .delete("/api/fleet/$shipId/module")
+                .then()
+                .statusCode(200)
+                .body("agent", notNullValue())
+                .body("modules.size()", `is`(1))
+                .body("cargo", notNullValue())
+                .body("transaction", notNullValue())
+
+        // then
+        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/modules/remove", 1)
+    }
+
+    @Test
+    fun `should reject module removal when it is not installed`() {
+        // given
+        val shipId = "shipId"
+        val token = UUID.randomUUID().toString()
+        mockExternalQueryWithAuth(mockServerClient, token, GET, "/my/ships/$shipId", "/jsonresponses/fleet/nonValidShipResponse.json")
+
+        // when
+        given()
+                .contentType(ContentType.JSON)
+                .header("token", token)
+                .body("""{"symbol": "MODULE_WARP_DRIVE_I"}""")
+                .delete("/api/fleet/$shipId/module")
+                .then()
+                .statusCode(400)
+                .body("errorMessage", `is`("This ship does not have this module installed"))
+
+        // then
+        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/modules/remove", 0)
+    }
+
+    @Test
     fun `should return game error code when the game rejects the action`() {
         // given
         val shipId = "shipId"

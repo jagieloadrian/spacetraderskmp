@@ -2,6 +2,7 @@ package com.anjo.spacetradersservice.configuration
 
 import com.anjo.spacetradersservice.generated.apis.AgentsApi
 import com.anjo.spacetradersservice.generated.apis.ContractsApi
+import com.anjo.spacetradersservice.generated.apis.DataApi
 import com.anjo.spacetradersservice.generated.apis.FactionsApi
 import com.anjo.spacetradersservice.generated.apis.FleetApi
 import com.anjo.spacetradersservice.generated.apis.GlobalApi
@@ -29,6 +30,11 @@ class ApiClientConfig(
     @Bean
     fun getGlobalApi(): GlobalApi {
         return GlobalApi(baseUrl)
+    }
+
+    @Bean
+    fun getDataApi(): DataApi {
+        return DataApi(baseUrl)
     }
 
     @Bean

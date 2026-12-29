@@ -1,0 +1,9 @@
+{
+  "data": {
+    "exportToImportMap": {
+      "LIQUID_HYDROGEN": [
+        "MACHINERY"
+      ]
+    }
+  }
+}
