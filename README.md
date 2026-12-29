@@ -41,8 +41,11 @@ needed only for registration, see [Tokens](#tokens):
 ```bash
 cd SpaceTradersService
 export SPACETRADERS_ACCOUNT_TOKEN=<account token>
-./gradlew bootRun
+./gradlew runLocal
 ```
+
+`runLocal` signs in the fixed user from `.devops/application-local.yaml`, so requests need no token. The code behind it
+lives in the test sources and is not part of the application jar. Never expose this mode to a network.
 
 Desktop UI:
 
@@ -58,15 +61,32 @@ cd SpaceTradersUI
 ./gradlew :composeApp:wasmJsBrowserDevelopmentRun
 ```
 
-The database credentials in the Compose file and `application.yml` are for local use only. Do not expose the service
-to a network: `/api/auth/*` returns agent tokens without authentication.
+The credentials and the token key in `.devops` are for local use only.
+
+## Configuration
+
+Outside `runLocal` the service reads these environment variables and does not start without the required ones:
+
+| Variable | Required | Meaning |
+|----------|----------|---------|
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | yes | PostgreSQL connection, `DB_URL` in JDBC form. |
+| `OIDC_ISSUER_URI` | yes | Issuer of the access tokens, for example the Authentik provider. |
+| `OIDC_AUDIENCE` | yes | Expected `aud` claim, the client ID of the app. |
+| `SPACETRADERS_TOKEN_KEY` | yes | 32 random bytes in Base64 (`openssl rand -base64 32`). Encrypts agent tokens. After a change, stored agents cannot be used. |
+| `SPACETRADERS_ACCOUNT_TOKEN` | no | Needed for `POST /api/register`. |
+| `CORS_ALLOWED_ORIGINS` | no | Comma-separated origins of the web UI. |
+
+Every `/api/**` request needs a bearer JWT whose `groups` claim contains `spacetraders-user`.
+
+All game requests share one limiter: 2 per second plus a burst of 30 per minute. The limit is kept in memory, so run
+one instance of the service.
 
 ## Tokens
 
 | Token | Source | Use |
 |-------|--------|-----|
 | `AccountToken` | Create an account on <https://my.spacetraders.io> and generate the token in its dashboard. | Only for `POST /register`, which creates an agent. |
-| `AgentToken` | Returned when an agent is registered. Valid until the next server reset. | Pass it in the `token` header of the service endpoints that act for an agent. |
+| `AgentToken` | Returned when an agent is registered. Valid until the next server reset. | Stored encrypted by the service, which adds it to game requests. It is never returned to a client. |
 
 The service reads the `AccountToken` from the `SPACETRADERS_ACCOUNT_TOKEN` environment variable. Without it,
 `POST /api/register` returns 503 and the other endpoints work. Never commit a token.

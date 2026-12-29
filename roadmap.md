@@ -63,27 +63,27 @@
 
 ## Faza 2 — Bezpieczeństwo i stabilność backendu
 
-- [ ] **Krytyczne:** `/api/auth/email` i `/api/auth/username` zwracają `AgentToken` każdemu, kto zna e-mail / nazwę.
+- [x] **Krytyczne:** `/api/auth/email` i `/api/auth/username` zwracają `AgentToken` każdemu, kto zna e-mail / nazwę.
       Dodać uwierzytelnianie użytkowników aplikacji (Spring Security, sesja/JWT) i nie wydawać tokenów gry
       na zewnątrz — serwis trzyma tokeny i sam podpisuje wywołania API gry.
-- [ ] Obecnie każdy endpoint `/my/**` przyjmuje token gry w nagłówku `token` od klienta — po wprowadzeniu
+- [x] Obecnie każdy endpoint `/my/**` przyjmuje token gry w nagłówku `token` od klienta — po wprowadzeniu
       logowania brać token agenta z bazy na podstawie zalogowanego użytkownika.
-- [ ] Szyfrować tokeny w bazie (obecnie plain text w `SpaceTraderUser.token`); `AccountToken` tylko w sekretach.
-- [ ] Przenieść dane dostępowe DB z `application.yml` do zmiennych środowiskowych / profili.
-- [ ] `AuthService` ładuje wszystkich aktywnych użytkowników i filtruje w pamięci — zamienić na zapytania
+- [x] Szyfrować tokeny w bazie (obecnie plain text w `SpaceTraderUser.token`); `AccountToken` tylko w sekretach.
+- [x] Przenieść dane dostępowe DB z `application.yml` do zmiennych środowiskowych / profili.
+- [x] `AuthService` ładuje wszystkich aktywnych użytkowników i filtruje w pamięci — zamienić na zapytania
       repozytorium (`findByEmailAndIsActiveTrue`, `findByNameAndIsActiveTrue`) + unikalny indeks.
-- [ ] Flaga `isActive` liczona tylko przy rejestracji — po resecie serwera nigdy nie wygasa. Liczyć ją z
+- [x] Flaga `isActive` liczona tylko przy rejestracji — po resecie serwera nigdy nie wygasa. Liczyć ją z
       `resetDate` w zapytaniu albo dezaktywować agentów, gdy `GET /` zwróci nowy `resetDate`.
-- [ ] Blokujące wywołania JPA w WebFlux (`RegisterService.save` bez `Dispatchers.IO`) — opakować spójnie
+- [x] Blokujące wywołania JPA w WebFlux (`RegisterService.save` bez `Dispatchers.IO`) — opakować spójnie
       albo przejść na R2DBC.
-- [ ] Obsługa błędów API gry: statusy i treść błędu z API są już przekazywane (faza 1). Zostają błędy połączenia
+- [x] Obsługa błędów API gry: statusy i treść błędu z API są już przekazywane (faza 1). Zostają błędy połączenia
       i timeouty (`WebClientRequestException`), które nadal kończą się 500.
-- [ ] **Rate limit** zgodnie z docs: jeden wspólny limiter na konto (2 req/s, burst 30/60 s), bo limit liczy się
+- [x] **Rate limit** zgodnie z docs: jeden wspólny limiter na konto (2 req/s, burst 30/60 s), bo limit liczy się
       per konto i per IP — wszystkie agenty i boty dzielą tę samą pulę. Retry z backoffem na 429 wg
       `x-ratelimit-reset`, retry na 502.
-- [ ] Migracje schematu (Flyway) zamiast `ddl-auto: update`.
-- [ ] Przypiąć wersję obrazu `postgres` w Testcontainers (docker-compose: zrobione, `postgres:16`).
-- [ ] CORS dla klienta wasm.
+- [x] Migracje schematu (Flyway) zamiast `ddl-auto: update`.
+- [x] Przypiąć wersję obrazu `postgres` w Testcontainers (docker-compose: zrobione, `postgres:16`).
+- [x] CORS dla klienta wasm.
 
 ## Faza 3 — Aktualizacja zależności
 

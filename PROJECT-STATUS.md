@@ -1,5 +1,14 @@
 # Project status
 
+## Completed (2026-12-29, branch `feature-7/backend-security`)
+
+- Roadmap phase 2 finished. Every `/api/**` endpoint needs an OIDC access token with the group `spacetraders-user`; `/api/auth/*` is removed.
+- The service finds the agent by the `sub` of the user, one agent per user and server reset. The `token` header is gone and `POST /api/register` no longer returns the game token.
+- Agent tokens are encrypted with AES-GCM. The schema is managed by Flyway.
+- Game requests share one rate limiter, retry 429 (all methods) and 502 (GET only) and have timeouts.
+- `./gradlew runLocal` starts the service with a fixed local user.
+- Checked with `runLocal` against the live API and with signed test JWTs. Not checked with a real Authentik.
+
 ## Completed (2026-12-29, branch `feature-6/api-2-3-0`)
 
 - Roadmap phase 1 finished: the service uses the official 2.3.0 specification.
@@ -22,6 +31,12 @@
 
 ## Decisions
 
+- OIDC resource server instead of own accounts and passwords, as the coding standards require. E-mail addresses are no longer stored.
+- 502 is not retried for actions, because a purchase could run twice.
+- A 401 from the game becomes 502, so the UI does not take it for an expired sign-in.
+- The old table `space_trader_user` is left in existing databases. It has no owner column and holds plain text tokens of past resets; drop it by hand when it is not needed.
+- `feature-7/backend-security` is based on `feature-6/api-2-3-0`.
+
 - The client is generated from the unmodified file in `docs/reference`. The Gradle task `adaptSpec` adds the `Authorization` parameter and response names, so a new spec version needs no hand editing.
 - `feature-6/api-2-3-0` is based on `feature-5/repo-cleanup`.
 - Module installation and removal are checked locally first, which costs one extra game request per call.
@@ -37,6 +52,6 @@
 ## Next steps
 
 - Register an agent with a real `AccountToken` once. The spec defines `ships` in the response but lists `ship` as required, so the real field name is unconfirmed.
-- Roadmap phase 2: secure `/api/auth/*` (returns game tokens unauthenticated).
-- Pin the `postgres` image used by Testcontainers (`TestcontainersConfiguration.kt`).
+- Create the Authentik provider in the infra repository: group `spacetraders-user`, `groups` in the access token.
+- Roadmap phase 3: dependency updates (Spring Boot 3.3 is out of support).
 - First workflow run on GitHub has not been observed yet — check Actions tab after push.
