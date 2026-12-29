@@ -55,15 +55,17 @@ class SystemController(val systemService: SystemService) {
     @GetMapping("/{systemId}/waypoints/{waypointId}/market")
     suspend fun getMarket(
             @PathVariable systemId: String,
-            @PathVariable waypointId: String): Market {
-        return systemService.getMarket(systemId, waypointId)
+            @PathVariable waypointId: String,
+            @AgentToken token: String?): Market {
+        return systemService.getMarket(systemId, waypointId, token)
     }
 
     @GetMapping("/{systemId}/waypoints/{waypointId}/shipyard")
     suspend fun getShipYard(
             @PathVariable systemId: String,
-            @PathVariable waypointId: String): Shipyard {
-        return systemService.getShipyard(systemId, waypointId)
+            @PathVariable waypointId: String,
+            @AgentToken token: String?): Shipyard {
+        return systemService.getShipyard(systemId, waypointId, token)
     }
 
     @GetMapping("/{systemId}/waypoints/{waypointId}/jump-gate")

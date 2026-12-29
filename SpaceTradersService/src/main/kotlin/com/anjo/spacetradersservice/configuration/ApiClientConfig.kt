@@ -1,5 +1,6 @@
 package com.anjo.spacetradersservice.configuration
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import com.anjo.spacetradersservice.generated.apis.AgentsApi
 import com.anjo.spacetradersservice.generated.apis.ContractsApi
 import com.anjo.spacetradersservice.generated.apis.DataApi
@@ -36,7 +37,7 @@ class ApiClientConfig {
             .baseUrl(properties.baseUrl)
             .clientConnector(ReactorClientHttpConnector(httpClient))
             .codecs {
-                it.defaultCodecs().jacksonJsonEncoder(JacksonJsonEncoder(jsonMapper))
+                it.defaultCodecs().jacksonJsonEncoder(JacksonJsonEncoder(jsonMapper.withoutNulls()))
                 it.defaultCodecs().jacksonJsonDecoder(JacksonJsonDecoder(jsonMapper))
             }
             .filter(GameRequestFilter(GameRateLimiter(properties.requestsPerSecond), Clock.systemUTC()))
@@ -64,3 +65,6 @@ class ApiClientConfig {
     @Bean
     fun fleetApi(gameWebClient: WebClient) = FleetApi(gameWebClient)
 }
+
+private fun JsonMapper.withoutNulls(): JsonMapper =
+    rebuild().changeDefaultPropertyInclusion { it.withValueInclusion(JsonInclude.Include.NON_NULL) }.build()

@@ -34,5 +34,13 @@ class AgentTokenArgumentResolver(
         bindingContext: BindingContext,
         exchange: ServerWebExchange,
     ): Mono<Any> =
-        exchange.getPrincipal<Principal>().flatMap { mono { registeredAgentService.getActiveToken(it.name) } }
+        exchange.getPrincipal<Principal>().flatMap {
+            mono {
+                if (parameter.isOptional) {
+                    registeredAgentService.findActiveToken(it.name)
+                } else {
+                    registeredAgentService.getActiveToken(it.name)
+                }
+            }
+        }
 }

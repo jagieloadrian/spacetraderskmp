@@ -47,14 +47,14 @@ class SystemService(private val systemsApi: SystemsApi) {
                 .data
     }
 
-    suspend fun getMarket(systemId: String, waypointSymbol: String): Market {
-        return systemsApi.getMarket(systemId, waypointSymbol)
+    suspend fun getMarket(systemId: String, waypointSymbol: String, token: String?): Market {
+        return systemsApi.getMarket(systemId, waypointSymbol, token?.let(::prepareToken))
                 .awaitSingle()
                 .data
     }
 
-    suspend fun getShipyard(systemId: String, waypointSymbol: String): Shipyard {
-        return systemsApi.getShipyard(systemId, waypointSymbol)
+    suspend fun getShipyard(systemId: String, waypointSymbol: String, token: String?): Shipyard {
+        return systemsApi.getShipyard(systemId, waypointSymbol, token?.let(::prepareToken))
                 .awaitSingle()
                 .data
     }

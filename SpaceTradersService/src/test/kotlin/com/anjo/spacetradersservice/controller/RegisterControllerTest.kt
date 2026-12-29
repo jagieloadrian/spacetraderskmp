@@ -1,5 +1,9 @@
 package com.anjo.spacetradersservice.controller
 
+import org.mockserver.matchers.MatchType
+import org.mockserver.model.HttpRequest.request
+import org.mockserver.model.JsonBody.json
+import org.mockserver.verify.VerificationTimes
 import org.hamcrest.CoreMatchers.`is`
 import com.anjo.spacetradersservice.IntegrationTest
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.GET
@@ -103,5 +107,24 @@ class RegisterControllerTest : IntegrationTest() {
                 .then()
                 .statusCode(409)
         mockServerClient.verifyMockServerRequest(POST.name, "/register", 0)
+    }
+
+    @Test
+    fun `should leave out the email when the player gives none`() {
+        // given
+        mockExternalQuery(mockServerClient, GET, "/", "/jsonresponses/statusResponse.json")
+        mockExternalQuery(mockServerClient, POST, "/register", "/jsonresponses/registerResponse.json")
+        val body = """{"symbol": "SYMBOL", "faction": "CULT"}"""
+
+        // when
+        given()
+            .contentType(ContentType.JSON)
+            .body(body)
+            .post("/api/register")
+            .then()
+            .statusCode(200)
+
+        // then
+        mockServerClient.verify(request("/register").withBody(json(body, MatchType.STRICT)), VerificationTimes.once())
     }
 }

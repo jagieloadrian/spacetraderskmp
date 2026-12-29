@@ -97,26 +97,23 @@ val adaptSpec by tasks.registering {
 @Suppress("UNCHECKED_CAST")
 fun adaptSpec(officialSpec: String, responseNames: Properties): String {
     val spec = JsonSlurper().parseText(officialSpec) as Map<String, Any>
-    val authorization = mapOf(
-        "name" to "Authorization",
-        "in" to "header",
-        "required" to true,
-        "schema" to mapOf("type" to "string"),
-    )
     (spec["paths"] as Map<String, MutableMap<String, Any>>).values.forEach { path ->
         val pathParameters = path.remove("parameters") as List<Any>? ?: emptyList()
         path.values.map { it as MutableMap<String, Any> }.forEach { operation ->
             val id = operation["operationId"] as String
             val security = operation["security"] as List<Map<String, Any>>?
-            val needsToken = security == null || security.none { it.isEmpty() }
+            val authorization = mapOf(
+                "name" to "Authorization",
+                "in" to "header",
+                "required" to (security == null || security.none { it.isEmpty() }),
+                "schema" to mapOf("type" to "string"),
+            )
             val operationParameters = operation["parameters"] as List<MutableMap<String, Any>>? ?: emptyList()
             operationParameters.forEach { parameter ->
                 val variants = (parameter["schema"] as Map<String, Any>)["oneOf"] as List<Map<String, Any>>?
                 variants?.first { it["type"] == "array" }?.let { parameter["schema"] = it }
             }
-            operation["parameters"] = pathParameters +
-                operationParameters +
-                listOfNotNull(authorization.takeIf { needsToken })
+            operation["parameters"] = pathParameters + operationParameters + authorization
             val success = (operation["responses"] as Map<String, Map<String, Any>>)
                 .entries.first { it.key.startsWith("2") && "content" in it.value }.value
             val content = success["content"] as Map<String, Map<String, Any>>

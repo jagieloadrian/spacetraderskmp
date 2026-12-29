@@ -1,5 +1,7 @@
 package com.anjo.spacetradersservice.controller
 
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.mockserver.model.HttpRequest.request
 import org.mockserver.verify.VerificationTimes
 import org.hamcrest.CoreMatchers.`is`
@@ -252,5 +254,17 @@ class SystemControllerTest : IntegrationTest() {
 
         //then
         mockServerClient.verifyMockServerRequest(GET.name, path, 1)
+    }
+
+    @ParameterizedTest
+    @CsvSource("market, systemMarketResponse", "shipyard, systemShipyardResponse")
+    fun `should send the agent token when prices are requested`(resource: String, response: String) {
+        // given
+        val token = testAgents.signIn()
+        val path = "/systems/string/waypoints/waypoint/$resource"
+        mockExternalQueryWithAuth(mockServerClient, token, GET, path, "/jsonresponses/system/$response.json")
+
+        // then
+        given().get("/api/solar-system/string/waypoints/waypoint/$resource").then().statusCode(200)
     }
 }

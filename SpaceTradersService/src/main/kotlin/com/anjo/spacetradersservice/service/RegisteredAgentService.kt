@@ -14,9 +14,11 @@ class RegisteredAgentService(
     private val tokenCipher: TokenCipher,
 ) {
 
-    suspend fun getActiveToken(ownerSub: String): String =
+    suspend fun findActiveToken(ownerSub: String): String? =
         findActive(ownerSub)?.let { tokenCipher.decrypt(it.encryptedToken) }
-            ?: throw NoActiveAgentException("You have no agent in the current server reset")
+
+    suspend fun getActiveToken(ownerSub: String): String =
+        findActiveToken(ownerSub) ?: throw NoActiveAgentException("You have no agent in the current server reset")
 
     suspend fun hasActiveAgent(ownerSub: String): Boolean = findActive(ownerSub) != null
 
