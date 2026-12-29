@@ -1,0 +1,21 @@
+name: API spec drift
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compare the vendored spec with the official one
+        run: |
+          set -o pipefail
+          curl -fsSL --retry 3 https://spacetraders.io/SpaceTraders.json | jq -S . > official.json
+          jq -S . docs/reference/SpaceTraders-2.3.0.json > vendored.json
+          diff -u vendored.json official.json | tee -a "$GITHUB_STEP_SUMMARY"
