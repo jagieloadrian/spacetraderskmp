@@ -10,6 +10,11 @@ import androidx.compose.ui.test.performTextReplacement
 import com.anjo.spacetraders.api.AccountTokenState
 import com.anjo.spacetraders.api.Extraction
 import com.anjo.spacetraders.api.RegistrationSettings
+import com.anjo.spacetraders.presentation.Dashboard
+import com.anjo.spacetraders.presentation.NextStep
+import com.anjo.spacetraders.presentation.nextStep
+import com.anjo.spacetraders.ui.Language
+import com.anjo.spacetraders.ui.chooseLanguage
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import kotlin.test.Test
@@ -53,17 +58,16 @@ class AppTest : StartedAppTest() {
             .on("GET /api/factions", pageOf(*Samples.factions.toTypedArray()))
             .on("POST /api/register", "{}")
         startedApp {
-            waitForText("Register an agent")
+            waitForText("Start a new game")
 
             // when
             onNode(hasSetTextAction()).performTextInput("ab")
-            click("Register agent")
+            click("Start as Cosmic Engineers")
             waitForText("Use from 3 to 14 characters")
             onNode(hasSetTextAction()).performTextReplacement("orion")
-            click("Change faction")
             onAllNodesWithText("The Ancients").fetchSemanticsNodes() shouldHaveSize 0
             click("Voidfarers")
-            click("Register agent")
+            click("Start as Voidfarers")
 
             // then
             waitForText("Agent ORION is registered")
@@ -87,7 +91,7 @@ class AppTest : StartedAppTest() {
             click("Save token")
 
             // then
-            waitForText("Register an agent")
+            waitForText("Start a new game")
             sent("PUT /api/account-token") shouldBe listOf("""{"token":"account.token"}""")
             click("Change account token")
             waitForText("Connect your game account")
@@ -170,7 +174,38 @@ class AppTest : StartedAppTest() {
             click("ORION-1")
 
             // then
-            waitForText("Extraction")
+            waitForText("Mounts")
         }
     }
+
+    @Test
+    fun `should name the next step when the state of the game changes`() {
+        // given
+        val done = Samples.delivery.copy(unitsFulfilled = Samples.delivery.unitsRequired)
+        val delivered = Samples.contract.copy(terms = Samples.contract.terms.copy(deliver = listOf(done)))
+        val idle = Dashboard(listOf(Samples.ship), emptyList(), Samples.contract)
+
+        // then
+        nextStep(idle.copy(contract = Samples.offeredContract)) shouldBe NextStep.ACCEPT_CONTRACT
+        nextStep(idle.copy(contract = delivered)) shouldBe NextStep.COLLECT_PAYMENT
+        nextStep(idle) shouldBe NextStep.START_BOT
+        nextStep(idle.copy(bots = Samples.bots.map { it.copy(active = false) })) shouldBe NextStep.START_BOT
+        nextStep(idle.copy(bots = Samples.bots)) shouldBe NextStep.BUY_SHIP
+    }
+
+    @Test
+    fun `should speak Polish when the player chooses it`() =
+        try {
+            startedApp {
+                click("English")
+                click("Polski")
+
+                // then
+                waitForText("Siedziba")
+                waitForText("175 000 kredytów")
+                loadSetting("language") shouldBe "pl"
+            }
+        } finally {
+            chooseLanguage(Language.ENGLISH)
+        }
 }

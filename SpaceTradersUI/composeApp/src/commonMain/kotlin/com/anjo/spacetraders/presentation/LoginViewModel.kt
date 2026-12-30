@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anjo.spacetraders.auth.Session
 import com.anjo.spacetraders.auth.SignInException
+import com.anjo.spacetraders.ui.tr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,7 +41,7 @@ class LoginViewModel(
                 } catch (e: SignInException) {
                     LoginState(error = e.message)
                 } catch (_: Exception) {
-                    LoginState(error = "Could not reach the identity provider. Check the connection and try again.")
+                    LoginState(error = tr("Could not reach the identity provider. Check the connection and try again."))
                 }
         }
     }

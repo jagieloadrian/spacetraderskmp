@@ -77,8 +77,17 @@ object Samples {
             ShipCargo(80, 65, listOf(CargoItem("IRON_ORE", "Iron Ore", 60), CargoItem("MOUNT_GAS_SIPHON_I", "Gas Siphon I", 5))),
             ShipFuel(320, 400),
         )
+    private val gasGiant = RouteWaypoint("X1-UA6-C5", "GAS_GIANT", 10, -58)
     val dockedShip = ship.copy(nav = nav(ShipNav.DOCKED))
     val flyingShip = ship.copy(symbol = "ORION-2", nav = nav(ShipNav.IN_TRANSIT))
+    val distantShip =
+        ship.copy(
+            symbol = "ORION-3",
+            nav =
+                nav(
+                    ShipNav.IN_ORBIT,
+                ).copy(waypointSymbol = "X1-UA6-C5", route = nav(ShipNav.IN_ORBIT).route.copy(destination = gasGiant)),
+        )
     val survey = Survey("signature-1", "X1-UA6-H50", listOf(Deposit("IRON_ORE"), Deposit("COPPER_ORE")), now + 20.minutes, "LARGE")
     val system =
         StarSystem(
@@ -101,7 +110,15 @@ object Samples {
                     SystemWaypoint("X1-UA6-B$it", "ASTEROID", (distance * cos(it * 1.7)).toInt(), (distance * sin(it * 1.7)).toInt())
                 },
         )
-    val systems = Page(listOf(system, system.copy(symbol = "X1-ZZ9")), Meta(total = 8_498, page = 1, limit = 20))
+    val galaxy =
+        listOf(system) +
+            (1..60).map {
+                val types = listOf("RED_STAR", "BLUE_STAR", "YOUNG_STAR", "WHITE_DWARF", "BLACK_HOLE")
+                val x = (it * 9 * cos(it * 0.7)).toInt()
+                val y = (it * 9 * sin(it * 0.7)).toInt()
+                StarSystem("X1-S$it", types[it % types.size], x, y, emptyList())
+            }
+    val systems = Page(listOf(system, system.copy(symbol = "X1-ZZ9", x = 300)), Meta(total = 8_498, page = 1, limit = 20))
     val waypoint =
         Waypoint(
             "X1-UA6-H50",
@@ -145,6 +162,7 @@ object Samples {
                 RouteWaypoint("X1-UA6-H50", "PLANET", 40, 0),
                 if (status == ShipNav.IN_TRANSIT) now + 7.minutes else now,
                 now - 21.minutes,
+                RouteWaypoint("X1-UA6-I10", "JUMP_GATE", -210, 150),
             ),
             status,
             "CRUISE",

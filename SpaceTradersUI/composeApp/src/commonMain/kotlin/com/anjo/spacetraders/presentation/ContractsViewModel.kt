@@ -6,6 +6,7 @@ import com.anjo.spacetraders.api.GameApi
 import com.anjo.spacetraders.api.Ship
 import com.anjo.spacetraders.api.ShipCargoRequest
 import com.anjo.spacetraders.ui.Loadable
+import com.anjo.spacetraders.ui.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,7 +18,7 @@ data class ContractsState(
 
 fun List<Ship>.readyToDeliver(delivery: Delivery): Ship? =
     firstOrNull {
-        it.nav.isDocked &&
+        !it.nav.isInTransit &&
             it.nav.waypointSymbol == delivery.destinationSymbol &&
             it.cargo.unitsOf(delivery.tradeSymbol) > 0
     }
@@ -35,14 +36,14 @@ class ContractsViewModel(
         perform {
             api.acceptContract(contract.id)
             refresh()
-            "Contract accepted"
+            tr("Contract accepted")
         }
 
     fun fulfill(contract: Contract) =
         perform {
             api.fulfillContract(contract.id)
             refresh()
-            "Contract fulfilled"
+            tr("Contract fulfilled")
         }
 
     fun deliver(
@@ -51,9 +52,10 @@ class ContractsViewModel(
         ship: Ship,
     ) = perform {
         val units = minOf(delivery.unitsLeft, ship.cargo.unitsOf(delivery.tradeSymbol))
+        api.ensureDocked(ship)
         val updated = api.deliver(contract.id, ShipCargoRequest(ship.symbol, delivery.tradeSymbol, units))
         refresh()
-        if (updated.fulfilled) "Contract fulfilled" else "Delivered $units units"
+        if (updated.fulfilled) tr("Contract fulfilled") else tr("Delivered {0} units", units)
     }
 
     private suspend fun fetch() = ContractsState(api.contracts().sortedBy { it.fulfilled }, api.ships())

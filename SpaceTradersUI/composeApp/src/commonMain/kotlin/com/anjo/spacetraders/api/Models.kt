@@ -141,6 +141,7 @@ data class ShipRoute(
     val destination: RouteWaypoint,
     val arrival: Instant,
     val departureTime: Instant? = null,
+    val origin: RouteWaypoint? = null,
 ) {
     fun progress(now: Instant): Float? {
         val length = departureTime?.let { arrival - it }?.takeIf { it.isPositive() } ?: return null

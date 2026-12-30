@@ -38,12 +38,12 @@ fun <T> LoadableContent(
     when (state) {
         is Loadable.Loading -> {
             Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(Modifier.semantics { contentDescription = "Loading" })
+                CircularProgressIndicator(Modifier.semantics { contentDescription = tr("Loading") })
             }
         }
 
         is Loadable.Failed -> {
-            MessageState("Could not load the data", state.message, "Try again", onRetry, modifier)
+            MessageState(tr("Could not load the data"), state.message, tr("Try again"), onRetry, modifier)
         }
 
         is Loadable.Ready -> {

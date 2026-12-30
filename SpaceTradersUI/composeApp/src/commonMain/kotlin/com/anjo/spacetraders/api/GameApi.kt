@@ -1,6 +1,8 @@
 package com.anjo.spacetraders.api
 
 import com.anjo.spacetraders.auth.Session
+import com.anjo.spacetraders.ui.tr
+import com.anjo.spacetraders.ui.trGame
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.call.NoTransformationFoundException
@@ -153,10 +155,7 @@ class GameApi(
 
     suspend fun system(symbol: String): StarSystem = call(HttpMethod.Get, "solar-system", symbol)
 
-    suspend fun waypointsWithTrait(
-        system: String,
-        trait: String,
-    ): List<Waypoint> = allPages("solar-system", system, "waypoints") { parameter("traits", trait) }
+    suspend fun waypoints(system: String): List<Waypoint> = allPages("solar-system", system, "waypoints")
 
     suspend fun waypoint(symbol: String): Waypoint = call(HttpMethod.Get, *waypointPath(symbol))
 
@@ -244,7 +243,8 @@ class GameApi(
         }
     }
 
-    private fun unexpectedResponse(response: HttpResponse) = ApiException("The server sent an unexpected response", response.status.value)
+    private fun unexpectedResponse(response: HttpResponse) =
+        ApiException(tr("The server sent an unexpected response"), response.status.value)
 
     private suspend fun send(
         method: HttpMethod,
@@ -266,7 +266,7 @@ class GameApi(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                throw ApiException("No connection to the server")
+                throw ApiException(tr("No connection to the server"))
             }
         if (response.status.isSuccess()) return response
         if (response.status == HttpStatusCode.Unauthorized) session.signOut()
@@ -280,8 +280,8 @@ class GameApi(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                ApiError("The server answered with status ${status.value}", status.value)
+                ApiError(tr("The server answered with status {0}", status.value), status.value)
             }
-        return ApiException(error.errorMessage, status.value, error.gameErrorCode)
+        return ApiException(trGame(error.errorMessage), status.value, error.gameErrorCode)
     }
 }

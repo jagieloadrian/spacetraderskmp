@@ -14,10 +14,28 @@ fun formatNumber(value: Long): String {
     return if (value < 0) "-$grouped" else grouped
 }
 
-fun credits(value: Long) = "${formatNumber(value)} credits"
+fun credits(value: Long): String {
+    val word =
+        when (language) {
+            Language.POLISH -> polishPlural(value, "kredyt", "kredyty", "kredytów")
+            Language.ENGLISH -> if (value == 1L) "credit" else "credits"
+        }
+    return "${formatNumber(value)} $word"
+}
+
+fun polishPlural(
+    value: Long,
+    one: String,
+    few: String,
+    many: String,
+) = when {
+    value == 1L -> one
+    value % 10 in 2..4 && value % 100 !in 12..14 -> few
+    else -> many
+}
 
 fun readable(symbol: String) =
-    symbol
+    language.symbol(symbol) ?: symbol
         .lowercase()
         .replace('_', ' ')
         .replaceFirstChar(Char::uppercase)

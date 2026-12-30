@@ -32,6 +32,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -84,6 +86,7 @@ fun GameScreen(
     messages: Flow<String>,
     onRefresh: () -> Unit,
     onBack: (() -> Unit)? = null,
+    hint: String? = null,
     content: @Composable () -> Unit,
 ) {
     val snackbar = remember { SnackbarHostState() }
@@ -95,11 +98,12 @@ fun GameScreen(
                     title = { Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium) },
                     navigationIcon = {
                         if (onBack != null) {
-                            IconButton(onClick = onBack) { Icon(painterResource(Res.drawable.ic_back), "Back") }
+                            IconButton(onClick = onBack) { Icon(painterResource(Res.drawable.ic_back), tr("Back")) }
                         }
                     },
                     actions = {
-                        IconButton(onClick = onRefresh) { Icon(painterResource(Res.drawable.ic_refresh), "Refresh") }
+                        LanguageMenu()
+                        IconButton(onClick = onRefresh) { Icon(painterResource(Res.drawable.ic_refresh), tr("Refresh")) }
                     },
                 )
                 RainbowStripe()
@@ -108,8 +112,32 @@ fun GameScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
-            content()
+            Column {
+                if (hint != null) {
+                    Box(Modifier.padding(start = Spacing.medium, top = Spacing.small, end = Spacing.medium)) { Note(hint) }
+                }
+                Box(Modifier.weight(1f)) { content() }
+            }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
+        }
+    }
+}
+
+@Composable
+fun LanguageMenu() {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }) { Text(language.label) }
+        DropdownMenu(open, { open = false }) {
+            Language.entries.forEach {
+                DropdownMenuItem(
+                    { Text(it.label) },
+                    onClick = {
+                        open = false
+                        chooseLanguage(it)
+                    },
+                )
+            }
         }
     }
 }
@@ -214,7 +242,7 @@ fun Meter(
 ) {
     if (max <= 0) return
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.tiny)) {
-        Fact(label, "$value of $max")
+        Fact(label, tr("{0} of {1}", value, max))
         ProgressBar(value.toFloat() / max, color)
     }
 }
@@ -312,7 +340,7 @@ fun ConfirmDialog(
                 },
             ) { Text(confirmLabel) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -334,9 +362,9 @@ fun UnitsDialog(
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
-                label = { Text("Units") },
+                label = { Text(tr("Units")) },
                 isError = error != null,
-                supportingText = { Text(error ?: "From 1 to $max$hint") },
+                supportingText = { Text(error ?: tr("From 1 to {0}{1}", max, hint)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
@@ -346,7 +374,7 @@ fun UnitsDialog(
                 onClick = {
                     val units = text.trim().toIntOrNull()?.takeIf { it in 1..max }
                     if (units == null) {
-                        error = "Enter a number from 1 to $max"
+                        error = tr("Enter a number from 1 to {0}", max)
                     } else {
                         onDismiss()
                         onConfirm(units)
@@ -354,7 +382,7 @@ fun UnitsDialog(
                 },
             ) { Text(confirmLabel) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -380,7 +408,7 @@ fun ChoiceDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
                 if (choices.size > FILTER_THRESHOLD) {
-                    OutlinedTextField(filter, { filter = it }, label = { Text("Filter") }, singleLine = true)
+                    OutlinedTextField(filter, { filter = it }, label = { Text(tr("Filter")) }, singleLine = true)
                 }
                 if (visible.isEmpty()) Text(emptyText)
                 LazyColumn(Modifier.heightIn(max = 400.dp)) {
@@ -397,7 +425,7 @@ fun ChoiceDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -424,7 +452,7 @@ fun SymbolDialog(
                 onValueChange = { symbol = it },
                 label = { Text(label) },
                 isError = error,
-                supportingText = { Text("For example X1-UA6-AB1C") },
+                supportingText = { Text(tr("For example X1-UA6-AB1C")) },
                 singleLine = true,
             )
         },
@@ -439,6 +467,6 @@ fun SymbolDialog(
                 },
             ) { Text(confirmLabel) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }

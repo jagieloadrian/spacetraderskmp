@@ -14,13 +14,14 @@ import com.anjo.spacetraders.api.Waypoint
 import com.anjo.spacetraders.ui.Loadable
 import com.anjo.spacetraders.ui.credits
 import com.anjo.spacetraders.ui.readableInline
+import com.anjo.spacetraders.ui.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 data class WaypointState(
     val waypoint: Waypoint,
-    val dockedShips: List<Ship> = emptyList(),
+    val ships: List<Ship> = emptyList(),
     val market: Market? = null,
     val supplyChain: Map<String, List<String>> = emptyMap(),
     val shipyard: Shipyard? = null,
@@ -42,42 +43,50 @@ class WaypointViewModel(
         perform {
             api.buyShip(PurchaseShipRequest(type, symbol))
             refresh()
-            "Bought ${readableInline(type)}"
+            tr("Bought {0}", readableInline(type))
         }
 
     fun buy(
         ship: String,
         cargo: CargoRequest,
     ) = perform {
-        val price = api.buy(ship, cargo).transaction.totalPrice
+        val price = docked(ship) { api.buy(ship, cargo) }.transaction.totalPrice
         refresh()
-        "Bought ${cargo.units} units for ${credits(price)}"
+        tr("Bought {0} units for {1}", cargo.units, credits(price))
     }
 
     fun sell(
         ship: String,
         cargo: CargoRequest,
     ) = perform {
-        val price = api.sell(ship, cargo).transaction.totalPrice
+        val price = docked(ship) { api.sell(ship, cargo) }.transaction.totalPrice
         refresh()
-        "Sold ${cargo.units} units for ${credits(price)}"
+        tr("Sold {0} units for {1}", cargo.units, credits(price))
     }
 
     fun supply(request: ShipCargoRequest) =
         perform {
-            api.supplyConstruction(symbol, request)
+            docked(request.shipSymbol) { api.supplyConstruction(symbol, request) }
             refresh()
-            "Supplied ${request.units} units"
+            tr("Supplied {0} units", request.units)
         }
+
+    private suspend fun <T> docked(
+        ship: String,
+        action: suspend () -> T,
+    ): T {
+        api.ensureDocked(api.ship(ship))
+        return action()
+    }
 
     private suspend fun fetch(): WaypointState {
         val waypoint = api.waypoint(symbol)
         val isMarket = waypoint.hasTrait(Trait.MARKETPLACE)
         return WaypointState(
             waypoint = waypoint,
-            dockedShips =
+            ships =
                 if (isMarket || waypoint.isUnderConstruction) {
-                    api.ships().filter { it.nav.isDocked && it.nav.waypointSymbol == symbol }
+                    api.ships().filter { !it.nav.isInTransit && it.nav.waypointSymbol == symbol }
                 } else {
                     emptyList()
                 },

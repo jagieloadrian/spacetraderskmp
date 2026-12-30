@@ -14,8 +14,8 @@ fun formatRemaining(remaining: Duration): String =
         val time = listOf(hours, minutes, seconds).joinToString(":") { it.toString().padStart(2, '0') }
         when (days) {
             0L -> time
-            1L -> "1 day $time"
-            else -> "$days days $time"
+            1L -> tr("1 day {0}", time)
+            else -> tr("{0} days {1}", days, time)
         }
     }
 

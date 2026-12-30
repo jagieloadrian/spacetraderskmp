@@ -30,6 +30,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.anjo.spacetraders.ui.quickSilver
+import com.anjo.spacetraders.ui.tr
 import com.anjo.spacetraders.utils.Constants
 import com.anjo.spacetraders.utils.Constants.colors
 import org.jetbrains.compose.resources.painterResource
@@ -50,7 +51,7 @@ fun SplashScreen(onFinished: () -> Unit) {
 
     SplashContent(
         progress.value,
-        Modifier.clickable(onClickLabel = "Skip the intro", onClick = onFinished),
+        Modifier.clickable(onClickLabel = tr("Skip the intro"), onClick = onFinished),
     )
 }
 

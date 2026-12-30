@@ -31,18 +31,21 @@ import com.anjo.spacetraders.ui.Section
 import com.anjo.spacetraders.ui.StatusDot
 import com.anjo.spacetraders.ui.readable
 import com.anjo.spacetraders.ui.readableInline
+import com.anjo.spacetraders.ui.tr
+import com.anjo.spacetraders.ui.trGame
 import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.seconds
 
 private val REFRESH_INTERVAL = 10.seconds
-private val TASKS =
+
+private fun tasks() =
     listOf(
-        Choice("CONTRACTS", "Contracts", "Accepts contracts, buys or mines the goods and delivers them. Needs a cargo hold."),
-        Choice("MINING", "Mining", "Extracts ore, delivers it to a contract or sells it. Needs a mining laser and a cargo hold."),
+        Choice("CONTRACTS", tr("Contracts"), tr("Accepts contracts, buys or mines the goods and delivers them. Needs a cargo hold.")),
+        Choice("MINING", tr("Mining"), tr("Extracts ore, delivers it to a contract or sells it. Needs a mining laser and a cargo hold.")),
         Choice(
             "TRADING",
-            "Trading",
-            "Buys goods where they are cheap and sells them for more. A ship without a cargo hold records prices.",
+            tr("Trading"),
+            tr("Buys goods where they are cheap and sells them for more. A ship without a cargo hold records prices."),
         ),
     )
 
@@ -60,25 +63,25 @@ fun BotsContent(
     LoadableContent(state, actions::refresh) { current ->
         var starting by remember { mutableStateOf<String?>(null) }
         ScreenColumn {
-            Section("Working ships") {
-                if (current.bots.isEmpty()) Note("No bot is running. Start one on a ship below.")
+            Section(tr("Working ships")) {
+                if (current.bots.isEmpty()) Note(tr("No bot is running. Choose a ship and start one."))
                 current.bots.forEach { bot ->
                     ItemRow(
                         "${bot.shipSymbol}, ${readableInline(bot.task)}",
-                        if (bot.active) bot.status else "Stopped. ${bot.status}",
+                        if (bot.active) trGame(bot.status) else tr("Stopped. {0}", trGame(bot.status)),
                         leading = { StatusDot(if (bot.active) Accent.green else Accent.red) },
                     ) {
                         OutlinedButton(onClick = { actions.stop(bot.shipSymbol) }) {
-                            Text(if (bot.active) "Stop bot" else "Remove bot")
+                            Text(if (bot.active) tr("Stop bot") else tr("Remove bot"))
                         }
                     }
                 }
             }
-            Section("Ships without a bot") {
-                if (current.idleShips.isEmpty()) Note("Every ship has a bot.")
+            Section(tr("Ships without a bot")) {
+                if (current.idleShips.isEmpty()) Note(tr("Every ship has a bot."))
                 current.idleShips.forEach { ship ->
-                    ItemRow(ship.symbol, "${readable(ship.registration.role)}, cargo hold for ${ship.cargo.capacity} units") {
-                        FilledTonalButton(onClick = { starting = ship.symbol }) { Text("Start bot") }
+                    ItemRow(ship.symbol, tr("{0}, cargo hold for {1} units", readable(ship.registration.role), ship.cargo.capacity)) {
+                        FilledTonalButton(onClick = { starting = ship.symbol }) { Text(tr("Start bot")) }
                     }
                 }
             }
@@ -86,9 +89,9 @@ fun BotsContent(
         }
         starting?.let { ship ->
             ChoiceDialog(
-                "Choose a task for $ship",
-                TASKS,
-                "No task matches the filter",
+                tr("Choose a task for {0}", ship),
+                tasks(),
+                tr("No task matches the filter"),
                 { actions.start(ship, it) },
             ) { starting = null }
         }
@@ -100,7 +103,7 @@ private fun RegistrationSection(
     enabled: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
-    Section("After a server reset") {
+    Section(tr("After a server reset")) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -108,9 +111,9 @@ private fun RegistrationSection(
                 .toggleable(enabled, role = Role.Switch, onValueChange = onChange),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Register the agent again", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Text(tr("Register the agent again"), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Switch(enabled, onCheckedChange = null)
         }
-        Note("The new agent keeps the callsign and faction. Bots of the first ships continue their tasks.")
+        Note(tr("The new agent keeps the callsign and faction. Bots of the first ships continue their tasks."))
     }
 }

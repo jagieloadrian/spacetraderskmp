@@ -114,7 +114,7 @@ compose.desktop {
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            modules("java.instrument", "java.management", "jdk.httpserver", "jdk.unsupported")
+            modules("java.instrument", "java.management", "java.prefs", "jdk.httpserver", "jdk.unsupported")
             packageName = "SpaceTradersKMP"
             packageVersion = providers.gradleProperty("appVersion").get()
         }

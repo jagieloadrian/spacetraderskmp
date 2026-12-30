@@ -3,6 +3,8 @@ package com.anjo.spacetraders.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.anjo.spacetraders.api.ApiException
+import com.anjo.spacetraders.api.GameApi
+import com.anjo.spacetraders.api.Ship
 import com.anjo.spacetraders.ui.Loadable
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -11,6 +13,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+
+suspend fun GameApi.ensureOrbit(ship: Ship) {
+    if (ship.nav.isDocked) orbit(ship.symbol)
+}
+
+suspend fun GameApi.ensureDocked(ship: Ship) {
+    if (!ship.nav.isDocked) dock(ship.symbol)
+}
 
 abstract class GameViewModel : ViewModel() {
     private val mutableBusy = MutableStateFlow(false)
@@ -32,6 +42,8 @@ abstract class GameViewModel : ViewModel() {
                     Loadable.Failed(e.message.orEmpty())
                 }
         }
+
+    protected suspend fun report(message: String) = messageChannel.send(message)
 
     protected fun perform(action: suspend () -> String?) {
         if (!mutableBusy.compareAndSet(expect = false, update = true)) return

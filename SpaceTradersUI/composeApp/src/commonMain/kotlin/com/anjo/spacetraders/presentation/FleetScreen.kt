@@ -25,6 +25,7 @@ import com.anjo.spacetraders.ui.StatusTag
 import com.anjo.spacetraders.ui.formatRemaining
 import com.anjo.spacetraders.ui.readable
 import com.anjo.spacetraders.ui.rememberRemaining
+import com.anjo.spacetraders.ui.tr
 import kotlin.time.Clock
 
 @Composable
@@ -36,7 +37,7 @@ fun FleetContent(
 ) {
     LoadableContent(ships, onRetry) { fleet ->
         if (fleet.isEmpty()) {
-            MessageState("No ships", "Buy a ship at a waypoint with a shipyard. The system screen can list them.")
+            MessageState(tr("No ships"), tr("Buy a ship at a shipyard. The map can show the shipyards."))
         } else {
             ScreenList(fleet, { it.symbol }) { ship -> ShipCard(ship, clock) { onOpenShip(ship.symbol) } }
         }
@@ -58,8 +59,8 @@ private fun ShipCard(
             Text(ship.symbol, style = MaterialTheme.typography.titleMedium)
             Note(readable(ship.registration.role))
             NavigationTag(ship.nav, clock)
-            Meter("Fuel", ship.fuel.current, ship.fuel.capacity, Accent.orange)
-            Meter("Cargo", ship.cargo.units, ship.cargo.capacity, Accent.blue)
+            Meter(tr("Fuel"), ship.fuel.current, ship.fuel.capacity, Accent.orange)
+            Meter(tr("Cargo"), ship.cargo.units, ship.cargo.capacity, Accent.blue)
         }
     }
 }
@@ -93,9 +94,9 @@ fun navigationLabel(
 ): String {
     val remaining = rememberRemaining(nav.route.arrival, clock)
     return when {
-        nav.isDocked -> "Docked at ${nav.waypointSymbol}"
-        nav.isInTransit && remaining.isPositive() -> "Flying to ${nav.route.destination.symbol}, ${formatRemaining(remaining)} left"
-        nav.isInTransit -> "Arrived at ${nav.route.destination.symbol}"
-        else -> "In orbit of ${nav.waypointSymbol}"
+        nav.isDocked -> tr("Docked at {0}", nav.waypointSymbol)
+        nav.isInTransit && remaining.isPositive() -> tr("Flying to {0}, {1} left", nav.route.destination.symbol, formatRemaining(remaining))
+        nav.isInTransit -> tr("Arrived at {0}", nav.route.destination.symbol)
+        else -> tr("In orbit of {0}", nav.waypointSymbol)
     }
 }

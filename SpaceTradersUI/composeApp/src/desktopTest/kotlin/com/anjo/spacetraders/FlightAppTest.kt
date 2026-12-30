@@ -2,16 +2,22 @@ package com.anjo.spacetraders
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import com.anjo.spacetraders.api.CargoRequest
 import com.anjo.spacetraders.api.ExtractRequest
 import com.anjo.spacetraders.api.ExtractResult
 import com.anjo.spacetraders.api.Extraction
+import com.anjo.spacetraders.api.RouteWaypoint
 import com.anjo.spacetraders.api.SurveyResult
 import com.anjo.spacetraders.api.TradeResult
 import com.anjo.spacetraders.api.Transaction
@@ -25,23 +31,33 @@ import kotlin.time.Duration.Companion.minutes
 @OptIn(ExperimentalTestApi::class)
 class FlightAppTest : StartedAppTest() {
     @Test
-    fun `should navigate when a destination is chosen`() {
-        backend.on("POST /api/fleet/ORION-1/navigate", "{}")
+    fun `should leave the dock and fly when a place is chosen on the map`() {
+        backend
+            .on("GET /api/fleet", pageOf(Samples.dockedShip))
+            .on("POST /api/fleet/ORION-1/orbit", "{}")
+            .on("POST /api/fleet/ORION-1/navigate", "{}")
         startedApp {
             openShip()
-            click("Choose a destination")
-            click("X1-UA6-B3")
+            click("Choose a destination on the map")
+            selectPlace("Asteroid B3")
+            click("Send ORION-1 here")
 
             // then
-            waitForText("Flying to X1-UA6-B3")
+            waitForText("ORION-1 is flying to X1-UA6-B3")
+            sent("POST /api/fleet/ORION-1/orbit") shouldHaveSize 1
             sent("POST /api/fleet/ORION-1/navigate") shouldBe listOf("""{"waypointSymbol":"X1-UA6-B3"}""")
         }
     }
 
     @Test
     fun `should extract from the survey when it is still valid`() {
+        val asteroid = RouteWaypoint("X1-UA6-H50", "ASTEROID", 40, 0)
+        val route =
+            Samples.ship.nav.route
+                .copy(destination = asteroid)
         val survey = Samples.survey.copy(expiration = Clock.System.now() + 20.minutes)
         backend
+            .on("GET /api/fleet/ORION-1", Samples.ship.copy(nav = Samples.ship.nav.copy(route = route)))
             .on("POST /api/fleet/ORION-1/create-survey", SurveyResult(listOf(survey)))
             .on("POST /api/fleet/ORION-1/extract-from-waypoint", ExtractResult(Extraction(CargoRequest("IRON_ORE", 7))))
         startedApp {
@@ -57,7 +73,7 @@ class FlightAppTest : StartedAppTest() {
 
     @Test
     fun `should install a mount from the cargo when the button is pressed`() {
-        backend.on("POST /api/fleet/ORION-1/mount", "{}")
+        backend.on("POST /api/fleet/ORION-1/dock", "{}").on("POST /api/fleet/ORION-1/mount", "{}")
         startedApp {
             openShip()
             click("Install")
@@ -88,6 +104,7 @@ class FlightAppTest : StartedAppTest() {
     fun `should sell at most the trade volume when a ship is docked at the market`() {
         backend
             .on("GET /api/fleet", pageOf(Samples.dockedShip))
+            .on("GET /api/fleet/ORION-1", Samples.dockedShip)
             .on("POST /api/fleet/ORION-1/sell-cargo", TradeResult(Transaction(2_320)))
         startedApp {
             openWaypoint()
@@ -108,27 +125,40 @@ class FlightAppTest : StartedAppTest() {
     }
 
     @Test
-    fun `should list only shipyards when the filter is chosen`() =
+    fun `should show only shipyards when the filter is chosen`() =
         startedApp {
-            openTab("Systems")
-            click("X1-UA6")
-            waitForText("X1-UA6-B1")
+            openTab("Map")
+            waitUntilAtLeastOneExists(hasContentDescription("Asteroid B1"), 5_000)
+            waitUntil { sent("GET /api/solar-system/X1-UA6/waypoints").isNotEmpty() }
             click("Shipyards")
 
             // then
-            waitUntil { onAllNodesWithText("X1-UA6-B1").fetchSemanticsNodes().isEmpty() }
-            waitForText("X1-UA6-H50")
-            backend.requests.last().query shouldBe "page=1&traits=SHIPYARD"
+            waitUntil { onAllNodesWithContentDescription("Asteroid B1").fetchSemanticsNodes().isEmpty() }
+            onNodeWithContentDescription("Planet H50").assertExists()
         }
 
     @Test
-    fun `should show own ships when a system is open`() =
+    fun `should tell what a place offers when the pointer is over it`() =
         startedApp {
-            openTab("Systems")
-            click("X1-UA6")
+            openTab("Map")
+            waitUntilAtLeastOneExists(hasContentDescription("Gas giant C5"), 5_000)
+            onNodeWithContentDescription("Gas giant C5").performMouseInput { moveTo(center) }
 
             // then
-            waitForText("ORION-1 is here")
-            waitForText("ORION-2 is on the way")
+            waitForText("Gas giant C5")
+            waitForText("Gas")
         }
+
+    @Test
+    fun `should open another system when its star is clicked`() {
+        backend.on("GET /api/solar-system/X1-ZZ9", Samples.system.copy(symbol = "X1-ZZ9"))
+        startedApp {
+            openTab("Map")
+            click("Show the galaxy")
+            selectPlace("X1-ZZ9")
+
+            // then
+            waitForText("None of your ships is in this system.")
+        }
+    }
 }

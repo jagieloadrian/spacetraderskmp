@@ -4,10 +4,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import com.anjo.spacetraders.Samples
+import com.anjo.spacetraders.api.StarSystem
 import com.anjo.spacetraders.api.SystemWaypoint
 import com.anjo.spacetraders.api.systemOf
+import com.anjo.spacetraders.presentation.galaxyPositions
+import io.kotest.matchers.floats.plusOrMinus
 import io.kotest.matchers.floats.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.minutes
 
@@ -28,17 +32,28 @@ class FormatTest {
     }
 
     @Test
-    fun `should find the closest waypoint when the map is tapped`() {
+    fun `should space the orbits evenly when the distances differ a lot`() {
         // given
-        val near = SystemWaypoint("A", "PLANET", 100, 0)
-        val far = SystemWaypoint("B", "PLANET", 0, 400)
-        val projection = MapProjection(listOf(near, far), Size(200f, 200f))
+        val near = SystemWaypoint("A", "PLANET", 10, 0)
+        val middle = SystemWaypoint("B", "PLANET", 0, 20)
+        val far = SystemWaypoint("C", "PLANET", -800, 0)
+        val projection = MapProjection(listOf(near, middle, far), Size(200f, 200f))
 
         // then
-        projection.position(near) shouldBe Offset(146f, 100f)
-        projection.position(far) shouldBe Offset(100f, 8f)
-        projection.nearest(listOf(near, far), Offset(141f, 104f), within = 24f) shouldBe near
-        projection.nearest(listOf(near, far), Offset(50f, 150f), within = 24f) shouldBe null
+        projection.orbits
+            .zipWithNext { a, b -> ((b - a) * 100).roundToInt() }
+            .toSet()
+            .size shouldBe 1
+        projection.position(far).x shouldBe (0f plusOrMinus 0.01f)
+    }
+
+    @Test
+    fun `should keep the galaxy inside the map when the coordinates are large`() {
+        // given
+        val systems = listOf(StarSystem("A", "RED_STAR", -900, 40, emptyList()), StarSystem("B", "RED_STAR", 700, 90, emptyList()))
+
+        // then
+        galaxyPositions(systems, Size(300f, 200f), 20f) shouldBe mapOf("A" to Offset(20f, 180f), "B" to Offset(280f, 20f))
     }
 
     @Test

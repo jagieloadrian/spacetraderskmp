@@ -19,8 +19,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.anjo.spacetraders.ui.LanguageMenu
 import com.anjo.spacetraders.ui.RainbowText
 import com.anjo.spacetraders.ui.Spacing
+import com.anjo.spacetraders.ui.tr
 import org.jetbrains.compose.resources.painterResource
 import spacetradersui.composeapp.generated.resources.Res
 import spacetradersui.composeapp.generated.resources.spaceship
@@ -49,9 +51,9 @@ fun LoginScreen(
         )
         Text(
             if (requiresAccount) {
-                "Sign in with your account to command your fleet."
+                tr("Sign in with your account to command your fleet.")
             } else {
-                "Local mode. The server signs you in as its local user."
+                tr("Local mode. The server signs you in as its local user.")
             },
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
@@ -59,13 +61,14 @@ fun LoginScreen(
         )
         if (state.inProgress) {
             CircularProgressIndicator()
-            Text("Waiting for the sign-in page", style = MaterialTheme.typography.bodyLarge)
+            Text(tr("Waiting for the sign-in page"), style = MaterialTheme.typography.bodyLarge)
         } else {
-            Button(onClick = onSignIn) { Text(if (requiresAccount) "Sign in" else "Start") }
+            Button(onClick = onSignIn) { Text(if (requiresAccount) tr("Sign in") else tr("Start")) }
         }
+        LanguageMenu()
         state.error?.let {
             Text(
-                "Could not sign in: $it",
+                tr("Could not sign in: {0}", it),
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyLarge,
                 textAlign = TextAlign.Center,

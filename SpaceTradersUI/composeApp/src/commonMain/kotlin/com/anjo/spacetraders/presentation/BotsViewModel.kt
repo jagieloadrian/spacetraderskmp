@@ -6,6 +6,7 @@ import com.anjo.spacetraders.api.RegistrationSettings
 import com.anjo.spacetraders.api.Ship
 import com.anjo.spacetraders.ui.Loadable
 import com.anjo.spacetraders.ui.readable
+import com.anjo.spacetraders.ui.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,14 +39,14 @@ class BotsViewModel(
     ) = perform {
         api.startBot(ship, task)
         refresh()
-        "${readable(task)} bot started on $ship"
+        tr("{0} bot started on {1}", readable(task), ship)
     }
 
     fun stop(ship: String) =
         perform {
             api.stopBot(ship)
             refresh()
-            "Bot stopped on $ship"
+            tr("Bot stopped on {0}", ship)
         }
 
     fun setAutomaticRegistration(enabled: Boolean) =

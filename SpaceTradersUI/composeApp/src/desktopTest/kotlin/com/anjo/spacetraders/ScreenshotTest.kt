@@ -23,6 +23,8 @@ import com.anjo.spacetraders.presentation.ContractsContent
 import com.anjo.spacetraders.presentation.ContractsState
 import com.anjo.spacetraders.presentation.Dashboard
 import com.anjo.spacetraders.presentation.FleetContent
+import com.anjo.spacetraders.presentation.GalaxyContent
+import com.anjo.spacetraders.presentation.GalaxyState
 import com.anjo.spacetraders.presentation.HomeContent
 import com.anjo.spacetraders.presentation.HomeViewModel
 import com.anjo.spacetraders.presentation.LoginScreen
@@ -34,7 +36,7 @@ import com.anjo.spacetraders.presentation.ShipViewModel
 import com.anjo.spacetraders.presentation.SplashContent
 import com.anjo.spacetraders.presentation.SystemContent
 import com.anjo.spacetraders.presentation.SystemState
-import com.anjo.spacetraders.presentation.SystemsContent
+import com.anjo.spacetraders.presentation.SystemViewModel
 import com.anjo.spacetraders.presentation.WaypointContent
 import com.anjo.spacetraders.presentation.WaypointState
 import com.anjo.spacetraders.presentation.WaypointViewModel
@@ -67,12 +69,21 @@ private fun home(player: Player): @Composable () -> Unit =
             {},
             {},
             {},
+            {},
+            {},
             Samples.clock,
         )
     }
 
 private fun ship(ship: Ship): @Composable () -> Unit =
-    { ShipContent(Loadable.Ready(ShipState(ship, listOf(Samples.survey))), shipModel, {}, Samples.clock) }
+    { ShipContent(Loadable.Ready(ShipState(ship, listOf(Samples.survey))), shipModel, {}, {}, Samples.clock) }
+
+private fun system(selected: String?): @Composable () -> Unit =
+    {
+        val waypoints = mapOf(Samples.waypoint.symbol to Samples.waypoint)
+        val state = SystemState(Samples.system, waypoints, listOf(Samples.dockedShip, Samples.flyingShip, Samples.distantShip))
+        SystemContent(Loadable.Ready(state), null, SystemViewModel(unusedApi, null), {}, {}, {}, selected, Samples.clock)
+    }
 
 private val SCREENS: Map<String, @Composable () -> Unit> =
     mapOf(
@@ -96,9 +107,9 @@ private val SCREENS: Map<String, @Composable () -> Unit> =
         "ship" to ship(Samples.ship),
         "ship-docked" to ship(Samples.dockedShip),
         "ship-flying" to ship(Samples.flyingShip),
-        "systems" to { SystemsContent(Loadable.Ready(Samples.systems), {}, {}, {}) },
-        "system" to
-            { SystemContent(Loadable.Ready(SystemState(Samples.system, ships = listOf(Samples.ship, Samples.flyingShip))), {}, {}, {}) },
+        "systems" to { GalaxyContent(Loadable.Ready(GalaxyState(Samples.galaxy, 8_498, listOf(Samples.ship))), {}, {}, {}) },
+        "system" to system(null),
+        "system-selected" to system("X1-UA6-H50"),
         "waypoint" to {
             val state =
                 WaypointState(

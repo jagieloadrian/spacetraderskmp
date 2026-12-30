@@ -29,9 +29,12 @@ import com.anjo.spacetraders.ui.ScreenColumn
 import com.anjo.spacetraders.ui.Section
 import com.anjo.spacetraders.ui.SymbolDialog
 import com.anjo.spacetraders.ui.UnitsDialog
+import com.anjo.spacetraders.ui.WaypointKind
 import com.anjo.spacetraders.ui.formatRemaining
+import com.anjo.spacetraders.ui.nameOf
 import com.anjo.spacetraders.ui.readable
 import com.anjo.spacetraders.ui.rememberRemaining
+import com.anjo.spacetraders.ui.tr
 import kotlinx.coroutines.delay
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -46,6 +49,7 @@ fun ShipContent(
     state: Loadable<ShipState>,
     actions: ShipViewModel,
     onOpenWaypoint: (String) -> Unit,
+    onOpenMap: () -> Unit,
     clock: Clock = Clock.System,
 ) {
     LoadableContent(state, actions::refresh) { (ship, surveys) ->
@@ -57,11 +61,11 @@ fun ShipContent(
             }
         }
         ScreenColumn {
-            NavigationSection(ship, actions, onOpenWaypoint, clock)
+            NavigationSection(ship, actions, onOpenWaypoint, onOpenMap, clock)
             CargoSection(ship, actions)
             if (!ship.nav.isInTransit) WorkSection(ship, surveys, actions, clock)
-            PartsSection("Mounts", ship.mounts, ship.nav.isDocked, actions::remove)
-            PartsSection("Modules", ship.modules, ship.nav.isDocked, actions::remove)
+            PartsSection(tr("Mounts"), ship.mounts, !ship.nav.isInTransit, actions::remove)
+            PartsSection(tr("Modules"), ship.modules, !ship.nav.isInTransit, actions::remove)
         }
     }
 }
@@ -71,13 +75,14 @@ private fun NavigationSection(
     ship: Ship,
     actions: ShipViewModel,
     onOpenWaypoint: (String) -> Unit,
+    onOpenMap: () -> Unit,
     clock: Clock,
 ) {
     var warping by remember { mutableStateOf(false) }
     Section(readable(ship.registration.role)) {
         NavigationTag(ship.nav, clock)
-        Meter("Fuel", ship.fuel.current, ship.fuel.capacity, Accent.orange)
-        Note("Flight mode")
+        Meter(tr("Fuel"), ship.fuel.current, ship.fuel.capacity, Accent.orange)
+        Text(tr("Flight mode"))
         ActionRow {
             FLIGHT_MODES.forEach { mode ->
                 FilterChip(
@@ -87,25 +92,24 @@ private fun NavigationSection(
                 )
             }
         }
+        Note(flightModeHint(ship.nav.flightMode))
         ActionRow {
             if (!ship.nav.isInTransit) {
-                if (ship.nav.isDocked) {
-                    Button(onClick = actions::orbit) { Text("Go to orbit") }
-                    FilledTonalButton(onClick = actions::refuel) { Text("Refuel") }
-                    OutlinedButton(onClick = actions::negotiateContract) { Text("Negotiate a contract") }
-                } else {
-                    Button(onClick = { actions.openDestinations(ship) }) { Text("Choose a destination") }
-                    FilledTonalButton(onClick = actions::dock) { Text("Dock") }
-                    if (ship.modules.any { it.symbol.startsWith("MODULE_WARP_DRIVE") }) {
-                        OutlinedButton(onClick = { warping = true }) { Text("Warp to another system") }
-                    }
+                Button(onClick = onOpenMap) { Text(tr("Choose a destination on the map")) }
+                FilledTonalButton(onClick = actions::refuel) { Text(tr("Refuel")) }
+                if (ship.nav.route.destination.type == ShipViewModel.JUMP_GATE) {
+                    FilledTonalButton(onClick = actions::openJumps) { Text(tr("Jump to another system")) }
                 }
+                if (ship.modules.any { it.symbol.startsWith("MODULE_WARP_DRIVE") }) {
+                    OutlinedButton(onClick = { warping = true }) { Text(tr("Warp to another system")) }
+                }
+                OutlinedButton(onClick = actions::negotiateContract) { Text(tr("Negotiate a contract")) }
             }
-            TextButton(onClick = { onOpenWaypoint(ship.nav.waypointSymbol) }) { Text("Open waypoint") }
+            TextButton(onClick = { onOpenWaypoint(ship.nav.waypointSymbol) }) { Text(tr("Open waypoint")) }
         }
     }
     if (warping) {
-        SymbolDialog("Warp to another system", "Waypoint", "Start warp", actions::warp) { warping = false }
+        SymbolDialog(tr("Warp to another system"), tr("Waypoint"), tr("Start warp"), actions::warp) { warping = false }
     }
 }
 
@@ -115,20 +119,23 @@ private fun CargoSection(
     actions: ShipViewModel,
 ) {
     var dropping by remember { mutableStateOf<CargoItem?>(null) }
-    Section("Cargo") {
-        Meter("Units in the hold", ship.cargo.units, ship.cargo.capacity, Accent.blue)
-        if (ship.cargo.inventory.isEmpty()) Note("The hold is empty. Extract resources or buy goods at a market.")
+    Section(tr("Cargo")) {
+        Meter(tr("Units in the hold"), ship.cargo.units, ship.cargo.capacity, Accent.blue)
+        if (ship.cargo.inventory.isEmpty()) Note(tr("The hold is empty. Extract resources or buy goods at a market."))
         ship.cargo.inventory.forEach { item ->
-            ItemRow(item.name, "${item.units} units") {
+            ItemRow(nameOf(item.symbol, item.name), tr("{0} units", item.units)) {
                 if (item.symbol.startsWith("MOUNT_") || item.symbol.startsWith("MODULE_")) {
-                    TextButton(onClick = { actions.install(item.symbol) }) { Text("Install") }
+                    TextButton(onClick = { actions.install(item.symbol) }) { Text(tr("Install")) }
                 }
-                TextButton(onClick = { dropping = item }) { Text("Drop") }
+                TextButton(onClick = { dropping = item }) { Text(tr("Drop")) }
             }
         }
     }
     dropping?.let { item ->
-        UnitsDialog("Drop ${item.name}", item.units, "Drop cargo", { actions.jettison(item.symbol, it) }) { dropping = null }
+        UnitsDialog(tr("Drop {0}", nameOf(item.symbol, item.name)), item.units, tr("Drop cargo"), { actions.jettison(item.symbol, it) }) {
+            dropping =
+                null
+        }
     }
 }
 
@@ -146,43 +153,46 @@ private fun WorkSection(
     if (!canSurvey && !canExtract && !canSiphon && !canRefine) return
 
     var refining by remember { mutableStateOf(false) }
+    val place = WaypointKind.of(ship.nav.route.destination.type)
     val cooldown = ship.cooldown.expiration?.let { rememberRemaining(it, clock) } ?: Duration.ZERO
-    Section("Extraction") {
+    Section(tr("Extraction")) {
         when {
-            ship.nav.isDocked -> {
-                Note("Go to orbit to extract resources.")
-            }
-
             cooldown.isPositive() -> {
-                Note("Ready in ${formatRemaining(cooldown)}")
+                Note(tr("Ready in {0}", formatRemaining(cooldown)))
             }
 
             else -> {
                 ActionRow {
-                    if (canExtract) Button(onClick = { actions.extract() }) { Text("Extract") }
-                    if (canSurvey) FilledTonalButton(onClick = actions::survey) { Text("Survey") }
-                    if (canSiphon) FilledTonalButton(onClick = actions::siphon) { Text("Siphon gas") }
-                    if (canRefine) FilledTonalButton(onClick = { refining = true }) { Text("Refine") }
+                    if (canExtract && place.isMined) Button(onClick = { actions.extract() }) { Text(tr("Extract")) }
+                    if (canSurvey && place.isMined) FilledTonalButton(onClick = actions::survey) { Text(tr("Survey")) }
+                    if (canSiphon &&
+                        place == WaypointKind.GAS_GIANT
+                    ) {
+                        FilledTonalButton(onClick = actions::siphon) { Text(tr("Siphon gas")) }
+                    }
+                    if (canRefine) FilledTonalButton(onClick = { refining = true }) { Text(tr("Refine")) }
                 }
             }
         }
+        if ((canExtract || canSurvey) && !place.isMined) Note(tr("Ore can be extracted only at an asteroid. Fly to one first."))
+        if (canSiphon && place != WaypointKind.GAS_GIANT) Note(tr("Gas can be siphoned only at a gas giant. Fly to one first."))
         surveys.forEach { survey ->
             val left = rememberRemaining(survey.expiration, clock)
             ItemRow(
                 survey.deposits.joinToString { readable(it.symbol) },
-                "${readable(survey.size)} deposit, ${formatRemaining(left)} left",
+                tr("{0} deposit, {1} left", readable(survey.size), formatRemaining(left)),
             ) {
-                if (canExtract && !ship.nav.isDocked && !cooldown.isPositive() && left.isPositive()) {
-                    TextButton(onClick = { actions.extract(survey) }) { Text("Extract here") }
+                if (canExtract && !cooldown.isPositive() && left.isPositive()) {
+                    TextButton(onClick = { actions.extract(survey) }) { Text(tr("Extract here")) }
                 }
             }
         }
     }
     if (refining) {
         ChoiceDialog(
-            "Choose a product",
+            tr("Choose a product"),
             REFINED_GOODS.map { Choice(it, readable(it)) },
-            "No product matches the filter",
+            tr("No product matches the filter"),
             actions::refine,
         ) { refining = false }
     }
@@ -196,30 +206,35 @@ private fun PartsSection(
     onRemove: (String) -> Unit,
 ) {
     Section(title) {
-        if (parts.isEmpty()) Note("Nothing is installed.")
+        if (parts.isEmpty()) Note(tr("Nothing is installed."))
         parts.forEach { part ->
-            ItemRow(part.name, "") {
-                if (canRemove) TextButton(onClick = { onRemove(part.symbol) }) { Text("Remove") }
+            ItemRow(nameOf(part.symbol, part.name), "") {
+                if (canRemove) TextButton(onClick = { onRemove(part.symbol) }) { Text(tr("Remove")) }
             }
         }
-        if (parts.isNotEmpty() && !canRemove) Note("Dock at a shipyard to change the equipment.")
+        if (parts.isNotEmpty()) Note(tr("The equipment can be changed only at a shipyard."))
     }
 }
 
 @Composable
-fun DestinationDialog(
-    destinations: Destinations,
-    onNavigate: (String) -> Unit,
+fun JumpDialog(
+    connections: List<String>,
     onJump: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val jumps = destinations.jumpConnections.map { Choice(it, it, "Jump gate connection") }
-    val waypoints = destinations.waypoints.map { Choice(it.symbol, it.symbol, "${readable(it.type)} at ${it.x}, ${it.y}") }
     ChoiceDialog(
-        "Choose a destination",
-        jumps + waypoints,
-        "No waypoint matches the filter",
-        onChoose = { if (it in destinations.jumpConnections) onJump(it) else onNavigate(it) },
-        onDismiss = onDismiss,
+        tr("Jump to another system"),
+        connections.map { Choice(it, it, tr("Jump gate connection")) },
+        tr("No waypoint matches the filter"),
+        onJump,
+        onDismiss,
     )
 }
+
+private fun flightModeHint(mode: String) =
+    when (mode) {
+        "DRIFT" -> tr("Drift uses almost no fuel, but is very slow.")
+        "STEALTH" -> tr("Stealth is slower than cruise and hides the ship.")
+        "BURN" -> tr("Burn is the fastest and uses twice as much fuel.")
+        else -> tr("Cruise is the normal speed and fuel use.")
+    }

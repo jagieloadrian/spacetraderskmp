@@ -41,8 +41,10 @@ import com.anjo.spacetraders.ui.StatusDot
 import com.anjo.spacetraders.ui.UnitsDialog
 import com.anjo.spacetraders.ui.credits
 import com.anjo.spacetraders.ui.formatNumber
+import com.anjo.spacetraders.ui.nameOf
 import com.anjo.spacetraders.ui.readable
 import com.anjo.spacetraders.ui.readableInline
+import com.anjo.spacetraders.ui.tr
 
 private val PRICE_WIDTH = 104.dp
 
@@ -69,23 +71,23 @@ fun WaypointContent(
     LoadableContent(state, actions::refresh) { current ->
         ScreenColumn {
             Section(readable(current.waypoint.type)) {
-                Fact("Position", "${current.waypoint.x}, ${current.waypoint.y}")
+                Fact(tr("Position"), "${current.waypoint.x}, ${current.waypoint.y}")
                 Fact(
-                    "Traits",
+                    tr("Traits"),
                     current.waypoint.traits
-                        .joinToString { it.name }
-                        .ifEmpty { "None known" },
+                        .joinToString { nameOf(it.symbol, it.name) }
+                        .ifEmpty { tr("None known") },
                 )
                 OutlinedButton(onClick = { onOpenSystem(current.waypoint.systemSymbol) }) {
-                    Text("Open system ${current.waypoint.systemSymbol}")
+                    Text(tr("Open system {0}", current.waypoint.systemSymbol))
                 }
             }
             current.shipyard?.let { ShipyardSection(it, actions::buyShip) }
-            current.market?.let { MarketSection(it, current.dockedShips, current.supplyChain, actions) }
-            current.construction?.let { ConstructionSection(it, current.dockedShips, actions::supply) }
+            current.market?.let { MarketSection(it, current.ships, current.supplyChain, actions) }
+            current.construction?.let { ConstructionSection(it, current.ships, actions::supply) }
             current.jumpGate?.let { gate ->
-                Section("Jump gate") {
-                    Note("Select a connection to see the waypoint. A ship in orbit here can jump to it.")
+                Section(tr("Jump gate")) {
+                    Note(tr("A ship that is here can jump to these places. Open its screen to jump."))
                     gate.connections.forEach { ItemRow(it, "", onClick = { onOpenWaypoint(it) }) }
                 }
             }
@@ -99,22 +101,22 @@ private fun ShipyardSection(
     onBuy: (String) -> Unit,
 ) {
     var buying by remember { mutableStateOf<ShipOffer?>(null) }
-    Section("Shipyard") {
+    Section(tr("Shipyard")) {
         if (shipyard.ships.isEmpty()) {
-            Note("Prices are visible only when one of your ships is here.")
-            shipyard.shipTypes.forEach { ItemRow(readable(it.type), "") }
+            Note(tr("Prices are visible only when one of your ships is here."))
+            shipyard.shipTypes.forEach { ItemRow(readable(it.type), shipPurpose(it.type).orEmpty()) }
         }
         shipyard.ships.forEach { offer ->
-            ItemRow(offer.name, "${credits(offer.purchasePrice)}. ${offer.description}") {
-                Button(onClick = { buying = offer }) { Text("Buy ship") }
+            ItemRow(nameOf(offer.type, offer.name), "${credits(offer.purchasePrice)}. ${shipPurpose(offer.type) ?: offer.description}") {
+                Button(onClick = { buying = offer }) { Text(tr("Buy ship")) }
             }
         }
     }
     buying?.let { offer ->
         ConfirmDialog(
-            "Buy ${offer.name}?",
-            "The ship costs ${credits(offer.purchasePrice)}. Selling it back returns only a part of the price.",
-            "Buy ship",
+            tr("Buy {0}?", nameOf(offer.type, offer.name)),
+            tr("The ship costs {0}. Selling it back returns only a part of the price.", credits(offer.purchasePrice)),
+            tr("Buy ship"),
             { onBuy(offer.type) },
         ) { buying = null }
     }
@@ -131,46 +133,46 @@ private fun MarketSection(
     var choosingShip by remember { mutableStateOf(false) }
     var trade by remember { mutableStateOf<Trade?>(null) }
     val ship = ships.firstOrNull { it.symbol == selected } ?: ships.firstOrNull()
-    Section("Market") {
+    Section(tr("Market")) {
         if (market.tradeGoods.isEmpty()) {
-            Note("Prices are visible only when one of your ships is here.")
+            Note(tr("Prices are visible only when one of your ships is here."))
         } else if (ship == null) {
-            Note("Dock a ship here to trade.")
+            Note(tr("Send a ship here to trade."))
         } else {
-            Meter("Cargo of ${ship.symbol}", ship.cargo.units, ship.cargo.capacity, Accent.blue)
-            if (ships.size > 1) OutlinedButton(onClick = { choosingShip = true }) { Text("Change ship") }
+            Meter(tr("Cargo of {0}", ship.symbol), ship.cargo.units, ship.cargo.capacity, Accent.blue)
+            if (ships.size > 1) OutlinedButton(onClick = { choosingShip = true }) { Text(tr("Change ship")) }
         }
         market.tradeGoods.forEach { good ->
             ItemRow(
                 readable(good.symbol),
-                "${readable(good.type)}, supply ${readableInline(good.supply)}",
+                tr("{0}, supply {1}", readable(good.type), readableInline(good.supply)),
                 leading = { StatusDot(supplyColor(good.supply)) },
             ) {
-                PriceButton("Buy", good.purchasePrice, ship?.let { Trade(good, it, buying = true) }) { trade = it }
-                PriceButton("Sell", good.sellPrice, ship?.let { Trade(good, it, buying = false) }) { trade = it }
+                PriceButton(tr("Buy"), good.purchasePrice, ship?.let { Trade(good, it, buying = true) }) { trade = it }
+                PriceButton(tr("Sell"), good.sellPrice, ship?.let { Trade(good, it, buying = false) }) { trade = it }
             }
         }
         if (market.tradeGoods.isEmpty()) {
-            GoodsNames("Exports", market.exports)
-            GoodsNames("Imports", market.imports)
-            GoodsNames("Exchange", market.exchange)
+            GoodsNames(tr("Exports"), market.exports)
+            GoodsNames(tr("Imports"), market.imports)
+            GoodsNames(tr("Exchange"), market.exchange)
         }
         market.exports.forEach { good ->
             supplyChain[good.symbol]?.takeIf { it.isNotEmpty() }?.let { inputs ->
-                Note("${good.name} is made from ${inputs.joinToString { readableInline(it) }}.")
+                Note(tr("{0} is made from {1}.", nameOf(good.symbol, good.name), inputs.joinToString { readableInline(it) }))
             }
         }
     }
     if (choosingShip) {
         ChoiceDialog(
-            "Choose a trading ship",
-            ships.map { Choice(it.symbol, it.symbol, "Cargo ${it.cargo.units} of ${it.cargo.capacity}") },
-            "No ship matches the filter",
+            tr("Choose a trading ship"),
+            ships.map { Choice(it.symbol, it.symbol, tr("Cargo {0} of {1}", it.cargo.units, it.cargo.capacity)) },
+            tr("No ship matches the filter"),
             { selected = it },
         ) { choosingShip = false }
     }
     trade?.let { current ->
-        val verb = if (current.buying) "Buy" else "Sell"
+        val verb = if (current.buying) tr("Buy") else tr("Sell")
         UnitsDialog(
             "$verb ${readableInline(current.good.symbol)}",
             current.units,
@@ -179,7 +181,7 @@ private fun MarketSection(
                 val cargo = CargoRequest(current.good.symbol, units)
                 if (current.buying) actions.buy(current.ship.symbol, cargo) else actions.sell(current.ship.symbol, cargo)
             },
-            hint = ", ${credits(if (current.buying) current.good.purchasePrice else current.good.sellPrice)} each",
+            hint = tr(", {0} each", credits(if (current.buying) current.good.purchasePrice else current.good.sellPrice)),
         ) { trade = null }
     }
 }
@@ -213,7 +215,7 @@ private fun GoodsNames(
     label: String,
     goods: List<TradeGood>,
 ) {
-    if (goods.isNotEmpty()) Fact(label, goods.joinToString { it.name })
+    if (goods.isNotEmpty()) Fact(label, goods.joinToString { nameOf(it.symbol, it.name) })
 }
 
 @Composable
@@ -222,20 +224,37 @@ private fun ConstructionSection(
     ships: List<Ship>,
     onSupply: (ShipCargoRequest) -> Unit,
 ) {
-    Section("Construction site") {
+    Section(tr("Construction site")) {
         construction.materials.forEach { material ->
             val missing = material.required - material.fulfilled
             val ship = ships.firstOrNull { it.cargo.unitsOf(material.tradeSymbol) > 0 }.takeIf { missing > 0 }
             Meter(readable(material.tradeSymbol), material.fulfilled, material.required, Accent.green)
-            ItemRow("${formatNumber(missing.toLong())} units missing", "") {
+            ItemRow(tr("{0} units missing", formatNumber(missing.toLong())), "") {
                 if (ship != null) {
                     val units = minOf(missing, ship.cargo.unitsOf(material.tradeSymbol))
                     FilledTonalButton(
                         onClick = { onSupply(ShipCargoRequest(ship.symbol, material.tradeSymbol, units)) },
-                    ) { Text("Supply from ${ship.symbol}") }
+                    ) { Text(tr("Supply from {0}", ship.symbol)) }
                 }
             }
         }
-        Note("To supply materials, dock a ship that carries them here.")
+        Note(tr("To supply materials, fly here with a ship that carries them."))
     }
 }
+
+private fun shipPurpose(type: String) =
+    when (type) {
+        "SHIP_PROBE" -> tr("Watches prices at markets. Needs no fuel, carries no cargo.")
+        "SHIP_MINING_DRONE" -> tr("Extracts ore from asteroids.")
+        "SHIP_SIPHON_DRONE" -> tr("Collects gas at gas giants.")
+        "SHIP_SURVEYOR" -> tr("Finds the best deposits for mining ships.")
+        "SHIP_ORE_HOUND" -> tr("A better mining ship with a larger hold.")
+        "SHIP_LIGHT_SHUTTLE" -> tr("Carries small loads. A cheap start for trading.")
+        "SHIP_LIGHT_HAULER" -> tr("Carries goods. Good for trading and contracts.")
+        "SHIP_HEAVY_FREIGHTER", "SHIP_BULK_FREIGHTER" -> tr("Carries very large loads.")
+        "SHIP_REFINING_FREIGHTER" -> tr("Turns ore into metal and carries it.")
+        "SHIP_COMMAND_FRIGATE" -> tr("Does everything: mines, trades and explores.")
+        "SHIP_EXPLORER" -> tr("Flies to other star systems.")
+        "SHIP_INTERCEPTOR" -> tr("A fast armed ship.")
+        else -> null
+    }

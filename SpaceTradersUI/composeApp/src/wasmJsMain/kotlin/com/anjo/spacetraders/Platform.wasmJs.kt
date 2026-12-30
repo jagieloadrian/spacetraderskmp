@@ -4,6 +4,7 @@ import com.anjo.spacetraders.auth.AuthorizationCallback
 import com.anjo.spacetraders.auth.PendingSignIn
 import com.anjo.spacetraders.auth.SignInBrowser
 import io.ktor.http.parseQueryString
+import kotlinx.browser.localStorage
 import kotlinx.browser.sessionStorage
 import kotlinx.browser.window
 import kotlinx.coroutines.awaitCancellation
@@ -12,6 +13,15 @@ import kotlinx.serialization.json.Json
 private const val PENDING_KEY = "pending-sign-in"
 
 actual val sameOriginUrl: String = window.location.origin
+
+actual fun systemLanguage(): String = window.navigator.language.substringBefore('-')
+
+actual fun loadSetting(key: String): String? = localStorage.getItem(key)
+
+actual fun saveSetting(
+    key: String,
+    value: String,
+) = localStorage.setItem(key, value)
 
 actual fun signInBrowser(): SignInBrowser = RedirectBrowser
 

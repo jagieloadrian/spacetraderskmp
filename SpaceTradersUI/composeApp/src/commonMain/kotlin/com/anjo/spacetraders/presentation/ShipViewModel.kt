@@ -8,6 +8,7 @@ import com.anjo.spacetraders.api.SystemWaypoint
 import com.anjo.spacetraders.ui.Loadable
 import com.anjo.spacetraders.ui.credits
 import com.anjo.spacetraders.ui.readableInline
+import com.anjo.spacetraders.ui.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,100 +19,93 @@ data class ShipState(
     val surveys: List<Survey> = emptyList(),
 )
 
-data class Destinations(
-    val waypoints: List<SystemWaypoint> = emptyList(),
-    val jumpConnections: List<String> = emptyList(),
-)
-
 class ShipViewModel(
     private val api: GameApi,
     private val symbol: String,
     private val clock: Clock = Clock.System,
 ) : GameViewModel() {
     private val mutableState = MutableStateFlow<Loadable<ShipState>>(Loadable.Loading)
-    private val mutableDestinations = MutableStateFlow<Destinations?>(null)
+    private val mutableJumps = MutableStateFlow<List<String>>(emptyList())
     private var surveys = emptyList<Survey>()
 
     val state: StateFlow<Loadable<ShipState>> = mutableState.asStateFlow()
-    val destinations: StateFlow<Destinations?> = mutableDestinations.asStateFlow()
+    val jumps: StateFlow<List<String>> = mutableJumps.asStateFlow()
 
     fun refresh() = load(mutableState, ::fetch)
 
-    fun orbit() = change("Ship is in orbit") { api.orbit(symbol) }
-
-    fun dock() = change("Ship is docked") { api.dock(symbol) }
-
-    fun openDestinations(ship: Ship) =
+    fun openJumps() =
         perform {
-            val waypoints =
-                api
-                    .system(ship.nav.systemSymbol)
-                    .waypoints
-                    .filter { it.symbol != ship.nav.waypointSymbol }
-                    .sortedBy { it.squaredDistanceTo(ship) }
-            val connections =
-                if (ship.nav.route.destination.type == JUMP_GATE && !ship.nav.isInTransit) {
-                    api.jumpGate(ship.nav.waypointSymbol).connections
-                } else {
-                    emptyList()
-                }
-            mutableDestinations.value = Destinations(waypoints, connections)
+            val ship = api.ship(symbol)
+            mutableJumps.value = api.jumpGate(ship.nav.waypointSymbol).connections
             null
         }
 
-    fun closeDestinations() {
-        mutableDestinations.value = null
+    fun closeJumps() {
+        mutableJumps.value = emptyList()
     }
 
-    fun navigate(waypoint: String) = change("Flying to $waypoint") { api.navigate(symbol, waypoint) }
+    fun warp(waypoint: String) = change(tr("Warping to {0}", waypoint)) { inOrbit { api.warp(symbol, waypoint) } }
 
-    fun warp(waypoint: String) = change("Warping to $waypoint") { api.warp(symbol, waypoint) }
+    fun jump(waypoint: String) =
+        change(tr("Jumped to {0}", waypoint)) {
+            inOrbit { api.jump(symbol, waypoint) }
+            closeJumps()
+        }
 
-    fun jump(waypoint: String) = change("Jumped to $waypoint") { api.jump(symbol, waypoint) }
-
-    fun setFlightMode(mode: String) = change("Flight mode is ${readableInline(mode)}") { api.setFlightMode(symbol, mode) }
+    fun setFlightMode(mode: String) = change(tr("Flight mode is {0}", readableInline(mode))) { api.setFlightMode(symbol, mode) }
 
     fun refuel() =
         perform {
-            val cost = api.refuel(symbol).transaction.totalPrice
+            val cost = docked { api.refuel(symbol) }.transaction.totalPrice
             refresh()
-            "Refuelled for ${credits(cost)}"
+            tr("Refuelled for {0}", credits(cost))
         }
 
     fun jettison(
         good: String,
         units: Int,
-    ) = change("Dropped $units units of ${readableInline(good)}") { api.jettison(symbol, CargoRequest(good, units)) }
+    ) = change(tr("Dropped {0} units of {1}", units, readableInline(good))) { api.jettison(symbol, CargoRequest(good, units)) }
 
     fun survey() =
         perform {
-            val found = api.survey(symbol).surveys
+            val found = inOrbit { api.survey(symbol) }.surveys
             surveys = surveys + found
             refresh()
-            "Found ${found.size} deposits"
+            tr("Found {0} deposits", found.size)
         }
 
     fun extract(survey: Survey? = null) =
         perform {
-            val yield = api.extract(symbol, survey).extraction.yield
+            val yield = inOrbit { api.extract(symbol, survey) }.extraction.yield
             refresh()
-            "Extracted ${yield.units} units of ${readableInline(yield.symbol)}"
+            tr("Extracted {0} units of {1}", yield.units, readableInline(yield.symbol))
         }
 
     fun siphon() =
         perform {
-            val yield = api.siphon(symbol).siphon.yield
+            val yield = inOrbit { api.siphon(symbol) }.siphon.yield
             refresh()
-            "Siphoned ${yield.units} units of ${readableInline(yield.symbol)}"
+            tr("Siphoned {0} units of {1}", yield.units, readableInline(yield.symbol))
         }
 
-    fun refine(product: String) = change("Refined ${readableInline(product)}") { api.refine(symbol, product) }
+    fun refine(product: String) = change(tr("Refined {0}", readableInline(product))) { inOrbit { api.refine(symbol, product) } }
 
-    fun install(part: String) = change("Installed ${readableInline(part)}") { api.install(symbol, part) }
+    fun install(part: String) = change(tr("Installed {0}", readableInline(part))) { docked { api.install(symbol, part) } }
 
-    fun remove(part: String) = change("Removed ${readableInline(part)}") { api.remove(symbol, part) }
+    fun remove(part: String) = change(tr("Removed {0}", readableInline(part))) { docked { api.remove(symbol, part) } }
 
-    fun negotiateContract() = change("New contract offered. Open the contracts to accept it.") { api.negotiateContract(symbol) }
+    fun negotiateContract() =
+        change(tr("New contract offered. Open the contracts to accept it.")) { docked { api.negotiateContract(symbol) } }
+
+    private suspend fun <T> inOrbit(action: suspend () -> T): T {
+        api.ensureOrbit(api.ship(symbol))
+        return action()
+    }
+
+    private suspend fun <T> docked(action: suspend () -> T): T {
+        api.ensureDocked(api.ship(symbol))
+        return action()
+    }
 
     private fun change(
         success: String,
@@ -133,9 +127,9 @@ class ShipViewModel(
     }
 }
 
-private fun SystemWaypoint.squaredDistanceTo(ship: Ship): Int {
-    val from = ship.nav.route.destination
-    val dx = x - from.x
-    val dy = y - from.y
-    return dx * dx + dy * dy
-}
+fun Loadable<ShipState>.systemOfShip() =
+    (this as? Loadable.Ready)
+        ?.value
+        ?.ship
+        ?.nav
+        ?.systemSymbol

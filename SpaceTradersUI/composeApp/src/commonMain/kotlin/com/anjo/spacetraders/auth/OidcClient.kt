@@ -1,5 +1,6 @@
 package com.anjo.spacetraders.auth
 
+import com.anjo.spacetraders.ui.tr
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.forms.submitForm
@@ -65,8 +66,8 @@ class OidcClient(
         pending: PendingSignIn,
         redirectUri: String,
     ): Tokens {
-        if (callback.state != pending.state) throw SignInException("The sign-in response does not match this window")
-        val code = callback.code ?: throw SignInException(callback.error ?: "The identity provider returned no code")
+        if (callback.state != pending.state) throw SignInException(tr("The sign-in response does not match this window"))
+        val code = callback.code ?: throw SignInException(callback.error ?: tr("The identity provider returned no code"))
         return requestTokens(
             "grant_type" to "authorization_code",
             "code" to code,
@@ -88,14 +89,14 @@ class OidcClient(
                     fields.forEach { (name, value) -> append(name, value) }
                 },
             )
-        if (!response.status.isSuccess()) throw SignInException("The identity provider rejected the sign-in")
+        if (!response.status.isSuccess()) throw SignInException(tr("The identity provider rejected the sign-in"))
         return response.body()
     }
 
     private suspend fun discover(): Discovery =
         discovery ?: http
             .get("${issuer.trimEnd('/')}/.well-known/openid-configuration")
-            .also { if (!it.status.isSuccess()) throw SignInException("The identity provider is not available") }
+            .also { if (!it.status.isSuccess()) throw SignInException(tr("The identity provider is not available")) }
             .body<Discovery>()
             .also { discovery = it }
 

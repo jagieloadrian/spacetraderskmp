@@ -10,6 +10,7 @@ import com.anjo.spacetraders.api.RegisterRequest
 import com.anjo.spacetraders.api.ServerStatus
 import com.anjo.spacetraders.api.Ship
 import com.anjo.spacetraders.ui.Loadable
+import com.anjo.spacetraders.ui.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,10 +40,28 @@ data class Dashboard(
     val contract: Contract?,
 )
 
+enum class NextStep {
+    ACCEPT_CONTRACT,
+    COLLECT_PAYMENT,
+    START_BOT,
+    BUY_SHIP,
+}
+
+fun nextStep(dashboard: Dashboard): NextStep {
+    val contract = dashboard.contract
+    val working = dashboard.bots.filter { it.active }.map { it.shipSymbol }
+    return when {
+        contract != null && !contract.accepted -> NextStep.ACCEPT_CONTRACT
+        contract != null && contract.terms.deliver.none { it.unitsLeft > 0 } -> NextStep.COLLECT_PAYMENT
+        dashboard.ships.any { it.symbol !in working } -> NextStep.START_BOT
+        else -> NextStep.BUY_SHIP
+    }
+}
+
 fun callsignError(callsign: String): String? =
     when {
-        callsign.length !in CALLSIGN_LENGTH -> "Use from ${CALLSIGN_LENGTH.first} to ${CALLSIGN_LENGTH.last} characters"
-        !CALLSIGN.matches(callsign) -> "Use letters, digits, hyphens and underscores"
+        callsign.length !in CALLSIGN_LENGTH -> tr("Use from {0} to {1} characters", CALLSIGN_LENGTH.first, CALLSIGN_LENGTH.last)
+        !CALLSIGN.matches(callsign) -> tr("Use letters, digits, hyphens and underscores")
         else -> null
     }
 
@@ -76,7 +95,7 @@ class HomeViewModel(
     ) = perform {
         api.register(RegisterRequest(callsign.uppercase(), faction))
         loadPlayer()
-        "Agent ${callsign.uppercase()} is registered"
+        tr("Agent {0} is registered", callsign.uppercase())
     }
 
     fun saveAccountToken(token: String) =

@@ -22,6 +22,7 @@ import com.anjo.spacetraders.ui.credits
 import com.anjo.spacetraders.ui.formatRemaining
 import com.anjo.spacetraders.ui.readable
 import com.anjo.spacetraders.ui.rememberRemaining
+import com.anjo.spacetraders.ui.tr
 import kotlin.time.Clock
 
 @Composable
@@ -35,7 +36,10 @@ fun ContractsContent(
 ) {
     LoadableContent(state, onRetry) { (contracts, ships) ->
         if (contracts.isEmpty()) {
-            MessageState("No contracts", "Dock a ship at a faction waypoint and negotiate a contract from the ship screen.")
+            MessageState(
+                tr("No contracts"),
+                tr("Fly to the headquarters of your faction and negotiate a contract on the screen of the ship."),
+            )
         } else {
             ScreenList(contracts, { it.id }) { contract ->
                 ContractSection(contract, ships, clock, { onAccept(contract) }, { onFulfill(contract) }) { delivery, ship ->
@@ -56,27 +60,27 @@ private fun ContractSection(
     onDeliver: (Delivery, Ship) -> Unit,
 ) {
     val active = contract.accepted && !contract.fulfilled
-    Section("${readable(contract.type)} for ${readable(contract.factionSymbol)}") {
+    Section(tr("{0} for {1}", readable(contract.type), readable(contract.factionSymbol))) {
         StatusTag(contract.stateLabel(), contract.stateColor())
-        Fact("Paid on acceptance", credits(contract.terms.payment.onAccepted))
-        Fact("Paid on fulfilment", credits(contract.terms.payment.onFulfilled))
+        Fact(tr("Paid on acceptance"), credits(contract.terms.payment.onAccepted))
+        Fact(tr("Paid on fulfilment"), credits(contract.terms.payment.onFulfilled))
         if (!contract.fulfilled) {
-            Fact("Time left", formatRemaining(rememberRemaining(contract.terms.deadline, clock)))
+            Fact(tr("Time left"), formatRemaining(rememberRemaining(contract.terms.deadline, clock)))
         }
         contract.terms.deliver.forEach { delivery ->
             val ship = ships.readyToDeliver(delivery).takeIf { active && delivery.unitsLeft > 0 }
             Meter(readable(delivery.tradeSymbol), delivery.unitsFulfilled, delivery.unitsRequired, Accent.green)
-            ItemRow("Deliver to ${delivery.destinationSymbol}", "") {
+            ItemRow(tr("Deliver to {0}", delivery.destinationSymbol), "") {
                 if (ship != null) {
-                    FilledTonalButton(onClick = { onDeliver(delivery, ship) }) { Text("Deliver from ${ship.symbol}") }
+                    FilledTonalButton(onClick = { onDeliver(delivery, ship) }) { Text(tr("Deliver from {0}", ship.symbol)) }
                 }
             }
             if (active && ship == null && delivery.unitsLeft > 0) {
-                Note("To deliver, dock a ship with this cargo at ${delivery.destinationSymbol}.")
+                Note(tr("To deliver, fly here with this cargo: {0}.", delivery.destinationSymbol))
             }
         }
-        if (active && contract.terms.deliver.none { it.unitsLeft > 0 }) Button(onClick = onFulfill) { Text("Collect payment") }
-        if (!contract.accepted) Button(onClick = onAccept) { Text("Accept contract") }
+        if (active && contract.terms.deliver.none { it.unitsLeft > 0 }) Button(onClick = onFulfill) { Text(tr("Collect payment")) }
+        if (!contract.accepted) Button(onClick = onAccept) { Text(tr("Accept contract")) }
     }
 }
 
@@ -89,7 +93,7 @@ private fun Contract.stateColor() =
 
 private fun Contract.stateLabel() =
     when {
-        fulfilled -> "Fulfilled"
-        accepted -> "In progress"
-        else -> "Offered"
+        fulfilled -> tr("Fulfilled")
+        accepted -> tr("In progress")
+        else -> tr("Offered")
     }

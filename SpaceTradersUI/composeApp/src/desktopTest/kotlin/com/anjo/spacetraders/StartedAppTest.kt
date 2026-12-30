@@ -4,6 +4,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
@@ -55,15 +56,21 @@ abstract class StartedAppTest {
     protected fun ComposeUiTest.openShip() {
         openTab("Fleet")
         click("ORION-1")
-        waitForText("Extraction")
+        waitForText("Mounts")
     }
 
     protected fun ComposeUiTest.openWaypoint() {
-        openTab("Systems")
-        click("X1-UA6")
-        click("X1-UA6-H50")
-        waitForText("Market")
+        openTab("Map")
+        selectPlace("Planet H50")
+        click("Open this place")
+        waitForText("Traits")
         onNodeWithContentDescription("Back").assertExists()
+    }
+
+    protected fun ComposeUiTest.selectPlace(description: String) {
+        waitUntilAtLeastOneExists(hasContentDescription(description), 5_000)
+        waitForIdle()
+        runOnUiThread { onNodeWithContentDescription(description).performClick() }
     }
 
     protected fun ComposeUiTest.click(text: String) {
