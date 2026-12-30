@@ -195,6 +195,9 @@ private fun deliveryStep(
 private val Ship.canMineHere
     get() = canExtract && WaypointKind.of(nav.route.destination.type).isMined
 
+val Ship.isReadyToMine
+    get() = canMineHere && !nav.isInTransit && cargo.units < cargo.capacity
+
 val Ship.canExtract
     get() = mounts.any { it.symbol.startsWith("MOUNT_MINING_LASER") }
 

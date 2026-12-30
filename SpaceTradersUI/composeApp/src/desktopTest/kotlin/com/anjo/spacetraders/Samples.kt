@@ -156,6 +156,10 @@ object Samples {
             TradingPlace("X1-UA6-A2", -20, 14, sells = setOf("IRON_ORE"), buys = setOf("MOUNT_GAS_SIPHON_I")),
         )
     val emptyShip = dockedShip.copy(cargo = ShipCargo(80, 0, emptyList()))
+    val miningShip =
+        emptyShip.copy(
+            nav = emptyShip.nav.copy(route = emptyShip.nav.route.copy(destination = RouteWaypoint("X1-UA6-H50", "ASTEROID", 40, 0))),
+        )
 
     val bots =
         listOf(

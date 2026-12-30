@@ -138,6 +138,7 @@ private val SCREENS: Map<String, @Composable () -> Unit> =
         "fleet" to fleetScreen,
         "ship" to ship(Samples.ship),
         "ship-docked" to ship(Samples.dockedShip),
+        "ship-mining" to ship(Samples.miningShip),
         "ship-flying" to ship(Samples.flyingShip),
         "systems" to { GalaxyContent(Loadable.Ready(GalaxyState(Samples.galaxy, 8_498, listOf(Samples.ship))), {}, {}, {}) },
         "system" to system(null),

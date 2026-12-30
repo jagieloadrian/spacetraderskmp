@@ -10,6 +10,7 @@ import com.anjo.spacetraders.api.TradingPlace
 import com.anjo.spacetraders.presentation.Command
 import com.anjo.spacetraders.presentation.Dashboard
 import com.anjo.spacetraders.presentation.NextStep
+import com.anjo.spacetraders.presentation.isReadyToMine
 import com.anjo.spacetraders.presentation.nextStep
 import com.anjo.spacetraders.presentation.number
 import io.kotest.matchers.collections.shouldHaveSize
@@ -55,14 +56,23 @@ class NextStepTest : StartedAppTest() {
     @Test
     fun `should extract the goods when nobody sells them and the ship is at an asteroid`() {
         // given
-        val asteroid =
-            empty.nav.route.destination
-                .copy(type = "ASTEROID")
-        val miner = empty.copy(nav = empty.nav.copy(route = empty.nav.route.copy(destination = asteroid)))
+        val miner = Samples.miningShip
 
         // then
         step(miner, places = emptyList()) shouldBe NextStep.Extract(Samples.delivery, miner)
         step(miner.copy(mounts = emptyList()), places = emptyList()).shouldBeInstanceOf<NextStep.NoSeller>()
+    }
+
+    @Test
+    fun `should be ready to mine when the ship is at an asteroid and has free space`() {
+        // given
+        val miner = Samples.miningShip
+
+        // then
+        miner.isReadyToMine shouldBe true
+        miner.copy(cargo = ShipCargo(80, 80, emptyList())).isReadyToMine shouldBe false
+        miner.copy(mounts = emptyList()).isReadyToMine shouldBe false
+        empty.isReadyToMine shouldBe false
     }
 
     @Test

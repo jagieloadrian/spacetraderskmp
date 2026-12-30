@@ -98,7 +98,7 @@ private fun NavigationSection(
         Note(flightModeHint(ship.nav.flightMode))
         ActionRow {
             if (!ship.nav.isInTransit) {
-                Button(onClick = onOpenMap) { Text(tr("Choose a destination on the map")) }
+                ActionButton(tr("Choose a destination on the map"), isMain = !ship.isReadyToMine, onOpenMap)
                 FilledTonalButton(onClick = actions::refuel) { Text(tr("Refuel")) }
                 if (ship.nav.route.destination.type == ShipViewModel.JUMP_GATE) {
                     FilledTonalButton(onClick = actions::openJumps) { Text(tr("Jump to another system")) }
@@ -114,6 +114,15 @@ private fun NavigationSection(
     if (warping) {
         SymbolDialog(tr("Warp to another system"), tr("Waypoint"), tr("Start warp"), actions::warp) { warping = false }
     }
+}
+
+@Composable
+private fun ActionButton(
+    label: String,
+    isMain: Boolean,
+    onClick: () -> Unit,
+) {
+    if (isMain) Button(onClick) { Text(label) } else FilledTonalButton(onClick) { Text(label) }
 }
 
 @Composable
@@ -166,7 +175,7 @@ private fun WorkSection(
 
             else -> {
                 ActionRow {
-                    if (canExtract && place.isMined) Button(onClick = { actions.extract() }) { Text(tr("Extract")) }
+                    if (canExtract && place.isMined) ActionButton(tr("Extract"), isMain = ship.isReadyToMine) { actions.extract() }
                     if (canSurvey && place.isMined) FilledTonalButton(onClick = actions::survey) { Text(tr("Survey")) }
                     if (canSiphon &&
                         place == WaypointKind.GAS_GIANT
