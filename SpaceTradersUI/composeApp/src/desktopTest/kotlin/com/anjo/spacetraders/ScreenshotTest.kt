@@ -37,10 +37,12 @@ import com.anjo.spacetraders.presentation.SystemsContent
 import com.anjo.spacetraders.presentation.WaypointContent
 import com.anjo.spacetraders.presentation.WaypointState
 import com.anjo.spacetraders.presentation.WaypointViewModel
+import com.anjo.spacetraders.ui.GameScreen
 import com.anjo.spacetraders.ui.Loadable
 import com.anjo.spacetraders.ui.LoadableContent
 import com.anjo.spacetraders.ui.SpaceTradersTheme
 import io.kotest.matchers.file.shouldExist
+import kotlinx.coroutines.flow.emptyFlow
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import java.io.File
@@ -100,15 +102,16 @@ private val SCREENS: Map<String, @Composable () -> Unit> =
         "failed" to { LoadableContent<Unit>(Loadable.Failed("No connection to the server"), {}) {} },
     )
 
+private val FULL_PAGE = setOf("splash", "login")
+
 private enum class Variant(
     val width: Int,
     val height: Int,
-    val dark: Boolean,
     val fontScale: Float = 1f,
 ) {
-    COMPACT_LIGHT(400, 800, dark = false),
-    WIDE_DARK(1280, 800, dark = true),
-    LARGE_TEXT(400, 800, dark = true, fontScale = 2f),
+    COMPACT(400, 800),
+    WIDE(1280, 800),
+    LARGE_TEXT(400, 800, fontScale = 2f),
 }
 
 @OptIn(ExperimentalTestApi::class)
@@ -117,15 +120,18 @@ class ScreenshotTest(
     private val name: String,
 ) {
     @Test
-    fun `should render when the size, theme and font scale change`() {
+    fun `should render when the size and font scale change`() {
         Variant.entries.forEach { variant ->
             val file = File("build/screenshots/$name-${variant.name.lowercase()}.png")
             file.delete()
             runDesktopComposeUiTest(variant.width, variant.height) {
                 setContent {
                     CompositionLocalProvider(LocalDensity provides Density(1f, variant.fontScale)) {
-                        SpaceTradersTheme(variant.dark) {
-                            Surface(Modifier.fillMaxSize()) { SCREENS.getValue(name)() }
+                        SpaceTradersTheme {
+                            Surface(Modifier.fillMaxSize()) {
+                                val screen = SCREENS.getValue(name)
+                                if (name in FULL_PAGE) screen() else GameScreen(name, false, emptyFlow(), {}, content = screen)
+                            }
                         }
                     }
                 }

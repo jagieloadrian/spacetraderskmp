@@ -1,7 +1,5 @@
 package com.anjo.spacetraders.presentation
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
@@ -9,13 +7,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.anjo.spacetraders.api.Trait
+import com.anjo.spacetraders.ui.ActionRow
 import com.anjo.spacetraders.ui.ItemRow
 import com.anjo.spacetraders.ui.Loadable
 import com.anjo.spacetraders.ui.LoadableContent
 import com.anjo.spacetraders.ui.Note
 import com.anjo.spacetraders.ui.ScreenList
 import com.anjo.spacetraders.ui.Section
-import com.anjo.spacetraders.ui.Spacing
 import com.anjo.spacetraders.ui.SystemMap
 import com.anjo.spacetraders.ui.readable
 
@@ -47,7 +45,7 @@ private fun SystemHeader(
 ) {
     Section("${readable(state.system.type)}, ${state.system.waypoints.size} waypoints") {
         SystemMap(state.system.waypoints, state.visible, onOpen, Modifier.widthIn(max = 480.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.small)) {
+        ActionRow {
             FILTERS.forEach { (label, trait) ->
                 FilterChip(selected = trait == state.trait, onClick = { onShowTrait(trait) }, label = { Text(label) })
             }

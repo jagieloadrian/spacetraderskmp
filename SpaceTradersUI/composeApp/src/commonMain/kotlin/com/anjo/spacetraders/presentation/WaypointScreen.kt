@@ -19,6 +19,7 @@ import com.anjo.spacetraders.api.ShipCargoRequest
 import com.anjo.spacetraders.api.ShipOffer
 import com.anjo.spacetraders.api.Shipyard
 import com.anjo.spacetraders.api.TradeGood
+import com.anjo.spacetraders.ui.Accent
 import com.anjo.spacetraders.ui.Choice
 import com.anjo.spacetraders.ui.ChoiceDialog
 import com.anjo.spacetraders.ui.ConfirmDialog
@@ -26,6 +27,7 @@ import com.anjo.spacetraders.ui.Fact
 import com.anjo.spacetraders.ui.ItemRow
 import com.anjo.spacetraders.ui.Loadable
 import com.anjo.spacetraders.ui.LoadableContent
+import com.anjo.spacetraders.ui.Meter
 import com.anjo.spacetraders.ui.Note
 import com.anjo.spacetraders.ui.ScreenColumn
 import com.anjo.spacetraders.ui.Section
@@ -195,7 +197,8 @@ private fun ConstructionSection(
         construction.materials.forEach { material ->
             val missing = material.required - material.fulfilled
             val ship = ships.firstOrNull { it.cargo.unitsOf(material.tradeSymbol) > 0 }.takeIf { missing > 0 }
-            ItemRow(readable(material.tradeSymbol), "${material.fulfilled} of ${material.required} units supplied") {
+            Meter(readable(material.tradeSymbol), material.fulfilled, material.required, Accent.green)
+            ItemRow("${formatNumber(missing.toLong())} units missing", "") {
                 if (ship != null) {
                     val units = minOf(missing, ship.cargo.unitsOf(material.tradeSymbol))
                     FilledTonalButton(

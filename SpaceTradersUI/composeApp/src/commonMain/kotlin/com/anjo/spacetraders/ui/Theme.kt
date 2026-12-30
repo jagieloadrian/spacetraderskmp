@@ -1,12 +1,13 @@
 package com.anjo.spacetraders.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 object Spacing {
+    val tiny = 4.dp
     val small = 8.dp
     val medium = 16.dp
     val field = 24.dp
@@ -14,17 +15,16 @@ object Spacing {
 }
 
 @Composable
-fun SpaceTradersTheme(
-    dark: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit,
-) {
+fun SpaceTradersTheme(content: @Composable () -> Unit) {
     val brand = quickSilver()
     val base = Typography()
     MaterialTheme(
-        colorScheme = if (dark) DarkColors else LightColors,
+        colorScheme = RetroColors,
         typography =
             base.copy(
                 displaySmall = base.displaySmall.copy(fontFamily = brand),
+                headlineMedium = base.headlineMedium.copy(fontFamily = brand),
+                titleMedium = base.titleLarge.copy(fontWeight = FontWeight.SemiBold),
             ),
         content = content,
     )

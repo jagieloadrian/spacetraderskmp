@@ -1,7 +1,5 @@
 package com.anjo.spacetraders.presentation
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedButton
@@ -12,18 +10,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import com.anjo.spacetraders.api.Page
 import com.anjo.spacetraders.api.StarSystem
+import com.anjo.spacetraders.ui.ActionRow
 import com.anjo.spacetraders.ui.ItemRow
 import com.anjo.spacetraders.ui.Loadable
 import com.anjo.spacetraders.ui.LoadableContent
 import com.anjo.spacetraders.ui.Note
 import com.anjo.spacetraders.ui.ScreenList
 import com.anjo.spacetraders.ui.Section
-import com.anjo.spacetraders.ui.Spacing
 import com.anjo.spacetraders.ui.formatNumber
 import com.anjo.spacetraders.ui.readable
 
@@ -63,11 +59,10 @@ private fun SystemsHeader(
     }
 
     Section("Find a system") {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.small), verticalAlignment = Alignment.CenterVertically) {
+        ActionRow {
             OutlinedTextField(
                 value = symbol,
                 onValueChange = { symbol = it },
-                modifier = Modifier.weight(1f),
                 label = { Text("System symbol") },
                 isError = error,
                 supportingText = { Text("For example X1-UA6") },
@@ -79,7 +74,7 @@ private fun SystemsHeader(
         }
         val pages = (page.meta.total + page.meta.limit - 1) / page.meta.limit
         Note("Page ${page.meta.page} of $pages, ${formatNumber(page.meta.total.toLong())} systems")
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.small)) {
+        ActionRow {
             if (page.meta.page > 1) {
                 OutlinedButton(onClick = { onShowPage(page.meta.page - 1) }) { Text("Previous page") }
             }

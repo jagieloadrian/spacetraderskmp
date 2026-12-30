@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.anjo.spacetraders.ui.Accent
 import com.anjo.spacetraders.ui.Choice
 import com.anjo.spacetraders.ui.ChoiceDialog
 import com.anjo.spacetraders.ui.ItemRow
@@ -27,6 +28,7 @@ import com.anjo.spacetraders.ui.LoadableContent
 import com.anjo.spacetraders.ui.Note
 import com.anjo.spacetraders.ui.ScreenColumn
 import com.anjo.spacetraders.ui.Section
+import com.anjo.spacetraders.ui.StatusDot
 import com.anjo.spacetraders.ui.readable
 import com.anjo.spacetraders.ui.readableInline
 import kotlinx.coroutines.delay
@@ -61,8 +63,11 @@ fun BotsContent(
             Section("Working ships") {
                 if (current.bots.isEmpty()) Note("No bot is running. Start one on a ship below.")
                 current.bots.forEach { bot ->
-                    val state = if (bot.active) "" else "Stopped. "
-                    ItemRow("${bot.shipSymbol}, ${readableInline(bot.task)}", state + bot.status) {
+                    ItemRow(
+                        "${bot.shipSymbol}, ${readableInline(bot.task)}",
+                        if (bot.active) bot.status else "Stopped. ${bot.status}",
+                        leading = { StatusDot(if (bot.active) Accent.green else Accent.red) },
+                    ) {
                         OutlinedButton(onClick = { actions.stop(bot.shipSymbol) }) {
                             Text(if (bot.active) "Stop bot" else "Remove bot")
                         }

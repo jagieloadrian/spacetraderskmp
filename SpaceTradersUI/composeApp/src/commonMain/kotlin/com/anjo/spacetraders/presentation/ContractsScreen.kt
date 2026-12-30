@@ -7,14 +7,17 @@ import androidx.compose.runtime.Composable
 import com.anjo.spacetraders.api.Contract
 import com.anjo.spacetraders.api.Delivery
 import com.anjo.spacetraders.api.Ship
+import com.anjo.spacetraders.ui.Accent
 import com.anjo.spacetraders.ui.Fact
 import com.anjo.spacetraders.ui.ItemRow
 import com.anjo.spacetraders.ui.Loadable
 import com.anjo.spacetraders.ui.LoadableContent
 import com.anjo.spacetraders.ui.MessageState
+import com.anjo.spacetraders.ui.Meter
 import com.anjo.spacetraders.ui.Note
 import com.anjo.spacetraders.ui.ScreenList
 import com.anjo.spacetraders.ui.Section
+import com.anjo.spacetraders.ui.StatusTag
 import com.anjo.spacetraders.ui.credits
 import com.anjo.spacetraders.ui.formatRemaining
 import com.anjo.spacetraders.ui.readable
@@ -54,7 +57,7 @@ private fun ContractSection(
 ) {
     val active = contract.accepted && !contract.fulfilled
     Section("${readable(contract.type)} for ${readable(contract.factionSymbol)}") {
-        Fact("State", contract.stateLabel())
+        StatusTag(contract.stateLabel(), contract.stateColor())
         Fact("Paid on acceptance", credits(contract.terms.payment.onAccepted))
         Fact("Paid on fulfilment", credits(contract.terms.payment.onFulfilled))
         if (!contract.fulfilled) {
@@ -62,10 +65,8 @@ private fun ContractSection(
         }
         contract.terms.deliver.forEach { delivery ->
             val ship = ships.readyToDeliver(delivery).takeIf { active && delivery.unitsLeft > 0 }
-            ItemRow(
-                readable(delivery.tradeSymbol),
-                "${delivery.unitsFulfilled} of ${delivery.unitsRequired} units delivered to ${delivery.destinationSymbol}",
-            ) {
+            Meter(readable(delivery.tradeSymbol), delivery.unitsFulfilled, delivery.unitsRequired, Accent.green)
+            ItemRow("Deliver to ${delivery.destinationSymbol}", "") {
                 if (ship != null) {
                     FilledTonalButton(onClick = { onDeliver(delivery, ship) }) { Text("Deliver from ${ship.symbol}") }
                 }
@@ -78,6 +79,13 @@ private fun ContractSection(
         if (!contract.accepted) Button(onClick = onAccept) { Text("Accept contract") }
     }
 }
+
+private fun Contract.stateColor() =
+    when {
+        fulfilled -> Accent.green
+        accepted -> Accent.orange
+        else -> Accent.blue
+    }
 
 private fun Contract.stateLabel() =
     when {

@@ -304,7 +304,7 @@ class AppTest {
 
     private fun ComposeUiTest.openShip() {
         openTab("Fleet")
-        click("ORION-1, command")
+        click("ORION-1")
         waitForText("Extraction")
     }
 

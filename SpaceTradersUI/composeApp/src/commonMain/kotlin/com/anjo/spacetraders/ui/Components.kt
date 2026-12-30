@@ -1,8 +1,10 @@
 package com.anjo.spacetraders.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -11,12 +13,19 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -43,9 +52,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.Flow
 import org.jetbrains.compose.resources.painterResource
@@ -53,8 +68,13 @@ import spacetradersui.composeapp.generated.resources.Res
 import spacetradersui.composeapp.generated.resources.ic_back
 import spacetradersui.composeapp.generated.resources.ic_refresh
 
-private val CONTENT_WIDTH = 840.dp
+private val CONTENT_WIDTH = 1240.dp
+private val WIDE_CONTENT = 800.dp
+private val TILE_WIDTH = 380.dp
 private val ROW_HEIGHT = 48.dp
+private const val LARGE_TEXT = 1.5f
+private val BAR_HEIGHT = 8.dp
+private val STATUS_DOT = 10.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,17 +90,20 @@ fun GameScreen(
     LaunchedEffect(messages) { messages.collect { snackbar.showSnackbar(it) } }
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(title, Modifier.semantics { heading() }) },
-                navigationIcon = {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack) { Icon(painterResource(Res.drawable.ic_back), "Back") }
-                    }
-                },
-                actions = {
-                    IconButton(onClick = onRefresh) { Icon(painterResource(Res.drawable.ic_refresh), "Refresh") }
-                },
-            )
+            Column {
+                TopAppBar(
+                    title = { Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium) },
+                    navigationIcon = {
+                        if (onBack != null) {
+                            IconButton(onClick = onBack) { Icon(painterResource(Res.drawable.ic_back), "Back") }
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = onRefresh) { Icon(painterResource(Res.drawable.ic_refresh), "Refresh") }
+                    },
+                )
+                RainbowStripe()
+            }
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
@@ -92,13 +115,25 @@ fun GameScreen(
 }
 
 @Composable
-fun ScreenColumn(content: @Composable ColumnScope.() -> Unit) {
+fun ScreenColumn(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
-        Column(
-            Modifier.widthIn(max = CONTENT_WIDTH).fillMaxWidth().padding(Spacing.medium),
-            verticalArrangement = Arrangement.spacedBy(Spacing.medium),
-            content = content,
-        )
+        Layout(content, Modifier.widthIn(max = CONTENT_WIDTH).fillMaxWidth().padding(Spacing.medium)) { measurables, constraints ->
+            val gap = Spacing.medium.roundToPx()
+            val columns = if (constraints.maxWidth >= WIDE_CONTENT.roundToPx()) 2 else 1
+            val width = (constraints.maxWidth - gap * (columns - 1)) / columns
+            val heights = IntArray(columns)
+            val placed =
+                measurables.map { measurable ->
+                    val section = measurable.measure(Constraints.fixedWidth(width))
+                    val column = heights.indices.minBy { heights[it] }
+                    val position = IntOffset(column * (width + gap), heights[column])
+                    if (section.height > 0) heights[column] += section.height + gap
+                    section to position
+                }
+            layout(constraints.maxWidth, (heights.max() - gap).coerceAtLeast(0)) {
+                placed.forEach { (section, position) -> section.placeRelative(position) }
+            }
+        }
     }
 }
 
@@ -109,15 +144,35 @@ fun <T> ScreenList(
     header: (@Composable () -> Unit)? = null,
     content: @Composable (T) -> Unit,
 ) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(
-            Modifier.widthIn(max = CONTENT_WIDTH).fillMaxWidth(),
-            contentPadding = PaddingValues(Spacing.medium),
-            verticalArrangement = Arrangement.spacedBy(Spacing.small),
-        ) {
-            header?.let { item { it() } }
-            items(items, key) { content(it) }
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        if (header != null && maxWidth >= WIDE_CONTENT) {
+            Row(Modifier.widthIn(max = CONTENT_WIDTH)) {
+                Box(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(Spacing.medium)) { header() }
+                Tiles(items, key, null, Modifier.weight(1f), content)
+            }
+        } else {
+            Tiles(items, key, header, Modifier.widthIn(max = CONTENT_WIDTH), content)
         }
+    }
+}
+
+@Composable
+private fun <T> Tiles(
+    items: List<T>,
+    key: (T) -> Any,
+    header: (@Composable () -> Unit)?,
+    modifier: Modifier,
+    content: @Composable (T) -> Unit,
+) {
+    LazyVerticalStaggeredGrid(
+        StaggeredGridCells.Adaptive(TILE_WIDTH),
+        modifier.fillMaxSize(),
+        contentPadding = PaddingValues(Spacing.medium),
+        verticalItemSpacing = Spacing.small,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.medium),
+    ) {
+        header?.let { item(span = StaggeredGridItemSpan.FullLine) { it() } }
+        items(items, key) { content(it) }
     }
 }
 
@@ -151,6 +206,52 @@ fun Fact(
 }
 
 @Composable
+fun Meter(
+    label: String,
+    value: Int,
+    max: Int,
+    color: Color,
+) {
+    if (max <= 0) return
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.tiny)) {
+        Fact(label, "$value of $max")
+        ProgressBar(value.toFloat() / max, color)
+    }
+}
+
+@Composable
+fun ProgressBar(
+    progress: Float,
+    color: Color,
+) {
+    LinearProgressIndicator(
+        progress = { progress.coerceIn(0f, 1f) },
+        modifier = Modifier.fillMaxWidth().height(BAR_HEIGHT),
+        color = color,
+        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        strokeCap = StrokeCap.Butt,
+        gapSize = 0.dp,
+        drawStopIndicator = {},
+    )
+}
+
+@Composable
+fun StatusDot(color: Color) {
+    Box(Modifier.size(STATUS_DOT).background(color, CircleShape))
+}
+
+@Composable
+fun StatusTag(
+    text: String,
+    color: Color,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.small), verticalAlignment = Alignment.CenterVertically) {
+        StatusDot(color)
+        Text(text, style = MaterialTheme.typography.bodyLarge, color = color)
+    }
+}
+
+@Composable
 fun Note(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
@@ -160,22 +261,35 @@ fun ItemRow(
     title: String,
     supporting: String,
     onClick: (() -> Unit)? = null,
+    leading: @Composable () -> Unit = {},
     trailing: @Composable () -> Unit = {},
 ) {
-    Row(
+    val stacked = LocalDensity.current.fontScale >= LARGE_TEXT
+    Column(
         Modifier
             .fillMaxWidth()
-            .then(if (onClick == null) Modifier else Modifier.clickable(onClick = onClick))
-            .heightIn(min = ROW_HEIGHT),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.small),
-        verticalAlignment = Alignment.CenterVertically,
+            .then(if (onClick == null) Modifier else Modifier.clickable(onClick = onClick)),
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            if (supporting.isNotBlank()) Note(supporting)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = ROW_HEIGHT),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.small),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            leading()
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge)
+                if (supporting.isNotBlank()) Note(supporting)
+            }
+            if (!stacked) trailing()
         }
-        trailing()
+        if (stacked) ActionRow(trailing)
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ActionRow(content: @Composable () -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.small)) { content() }
 }
 
 @Composable

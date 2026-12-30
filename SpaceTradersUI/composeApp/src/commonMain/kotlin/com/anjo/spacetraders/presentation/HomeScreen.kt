@@ -26,6 +26,7 @@ import com.anjo.spacetraders.ui.Fact
 import com.anjo.spacetraders.ui.Loadable
 import com.anjo.spacetraders.ui.LoadableContent
 import com.anjo.spacetraders.ui.Note
+import com.anjo.spacetraders.ui.RainbowText
 import com.anjo.spacetraders.ui.ScreenColumn
 import com.anjo.spacetraders.ui.Section
 import com.anjo.spacetraders.ui.credits
@@ -67,7 +68,7 @@ private fun AgentSection(
     onOpenWaypoint: (String) -> Unit,
 ) {
     Section("Agent ${agent.symbol}") {
-        Text(credits(agent.credits), style = MaterialTheme.typography.headlineMedium)
+        RainbowText(credits(agent.credits), MaterialTheme.typography.displaySmall)
         Fact("Ships", agent.shipCount.toString())
         Fact("Faction", readable(agent.startingFaction))
         Fact("Headquarters", agent.headquarters)

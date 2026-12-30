@@ -1,8 +1,5 @@
 package com.anjo.spacetraders.presentation
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -19,16 +16,17 @@ import com.anjo.spacetraders.api.CargoItem
 import com.anjo.spacetraders.api.Ship
 import com.anjo.spacetraders.api.ShipPart
 import com.anjo.spacetraders.api.Survey
+import com.anjo.spacetraders.ui.Accent
+import com.anjo.spacetraders.ui.ActionRow
 import com.anjo.spacetraders.ui.Choice
 import com.anjo.spacetraders.ui.ChoiceDialog
-import com.anjo.spacetraders.ui.Fact
 import com.anjo.spacetraders.ui.ItemRow
 import com.anjo.spacetraders.ui.Loadable
 import com.anjo.spacetraders.ui.LoadableContent
+import com.anjo.spacetraders.ui.Meter
 import com.anjo.spacetraders.ui.Note
 import com.anjo.spacetraders.ui.ScreenColumn
 import com.anjo.spacetraders.ui.Section
-import com.anjo.spacetraders.ui.Spacing
 import com.anjo.spacetraders.ui.SymbolDialog
 import com.anjo.spacetraders.ui.UnitsDialog
 import com.anjo.spacetraders.ui.formatRemaining
@@ -68,12 +66,6 @@ fun ShipContent(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ActionRow(content: @Composable () -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.small)) { content() }
-}
-
 @Composable
 private fun NavigationSection(
     ship: Ship,
@@ -82,9 +74,9 @@ private fun NavigationSection(
     clock: Clock,
 ) {
     var warping by remember { mutableStateOf(false) }
-    Section(navigationLabel(ship.nav, clock)) {
-        Fact("Role", readable(ship.registration.role))
-        Fact("Fuel", "${ship.fuel.current} of ${ship.fuel.capacity}")
+    Section(readable(ship.registration.role)) {
+        NavigationTag(ship.nav, clock)
+        Meter("Fuel", ship.fuel.current, ship.fuel.capacity, Accent.orange)
         Note("Flight mode")
         ActionRow {
             FLIGHT_MODES.forEach { mode ->
@@ -123,7 +115,8 @@ private fun CargoSection(
     actions: ShipViewModel,
 ) {
     var dropping by remember { mutableStateOf<CargoItem?>(null) }
-    Section("Cargo, ${ship.cargo.units} of ${ship.cargo.capacity} units") {
+    Section("Cargo") {
+        Meter("Units in the hold", ship.cargo.units, ship.cargo.capacity, Accent.blue)
         if (ship.cargo.inventory.isEmpty()) Note("The hold is empty. Extract resources or buy goods at a market.")
         ship.cargo.inventory.forEach { item ->
             ItemRow(item.name, "${item.units} units") {

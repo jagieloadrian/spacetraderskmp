@@ -1,5 +1,6 @@
 package com.anjo.spacetraders.presentation
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,14 +12,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.anjo.spacetraders.api.Ship
 import com.anjo.spacetraders.api.ShipNav
+import com.anjo.spacetraders.ui.Accent
 import com.anjo.spacetraders.ui.Loadable
 import com.anjo.spacetraders.ui.LoadableContent
 import com.anjo.spacetraders.ui.MessageState
+import com.anjo.spacetraders.ui.Meter
 import com.anjo.spacetraders.ui.Note
 import com.anjo.spacetraders.ui.ScreenList
 import com.anjo.spacetraders.ui.Spacing
+import com.anjo.spacetraders.ui.StatusTag
 import com.anjo.spacetraders.ui.formatRemaining
-import com.anjo.spacetraders.ui.readableInline
+import com.anjo.spacetraders.ui.readable
 import com.anjo.spacetraders.ui.rememberRemaining
 import kotlin.time.Clock
 
@@ -49,16 +53,32 @@ private fun ShipCard(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
-        Column(Modifier.padding(Spacing.medium)) {
-            Text("${ship.symbol}, ${readableInline(ship.registration.role)}", style = MaterialTheme.typography.titleMedium)
-            Text(navigationLabel(ship.nav, clock), style = MaterialTheme.typography.bodyLarge)
-            Note("Cargo ${ship.cargo.units} of ${ship.cargo.capacity}, fuel ${ship.fuel.current} of ${ship.fuel.capacity}")
+        Column(Modifier.padding(Spacing.medium), verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
+            Text(ship.symbol, style = MaterialTheme.typography.titleMedium)
+            Note(readable(ship.registration.role))
+            NavigationTag(ship.nav, clock)
+            Meter("Fuel", ship.fuel.current, ship.fuel.capacity, Accent.orange)
+            Meter("Cargo", ship.cargo.units, ship.cargo.capacity, Accent.blue)
         }
     }
 }
 
 @Composable
-fun navigationLabel(
+fun NavigationTag(
+    nav: ShipNav,
+    clock: Clock,
+) {
+    val color =
+        when {
+            nav.isDocked -> Accent.green
+            nav.isInTransit -> Accent.orange
+            else -> Accent.blue
+        }
+    StatusTag(navigationLabel(nav, clock), color)
+}
+
+@Composable
+private fun navigationLabel(
     nav: ShipNav,
     clock: Clock,
 ): String {
