@@ -81,6 +81,20 @@ class SystemControllerTest : IntegrationTest() {
     }
 
     @Test
+    fun `should leave out the traits when no trait is given`() {
+        // given
+        val path = "/systems/string/waypoints"
+        mockExternalQuery(mockServerClient, GET, path, "/jsonresponses/system/systemWaypointsResponse.json")
+
+        // when
+        given().get("/api/solar-system/string/waypoints").then().statusCode(200)
+
+        // then
+        mockServerClient.verify(request(path), VerificationTimes.once())
+        mockServerClient.verify(request(path).withQueryStringParameter("traits", ".*"), VerificationTimes.exactly(0))
+    }
+
+    @Test
     fun `given mock response when getSystemWaypoints then return response`() {
         // given
         val path = "/systems/string/waypoints"

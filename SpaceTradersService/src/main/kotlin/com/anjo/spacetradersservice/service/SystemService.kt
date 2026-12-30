@@ -42,7 +42,7 @@ class SystemService(
         traits: List<WaypointTraitSymbol>,
     ): SystemWaypointsResponse =
         systemsApi
-            .getSystemWaypoints(systemSymbol = systemId, page = page, limit = MAX_PAGE_SIZE, type = type, traits = traits)
+            .getSystemWaypoints(systemSymbol = systemId, page = page, limit = MAX_PAGE_SIZE, type = type, traits = traits.ifEmpty { null })
             .awaitSingle()
 
     suspend fun getWaypoint(
