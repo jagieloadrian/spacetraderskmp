@@ -1,0 +1,35 @@
+name: spacetraders-official
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: spacetraders
+      POSTGRES_USER: spacetraders
+      POSTGRES_PASSWORD: spacetraders
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U spacetraders -d spacetraders"]
+      interval: 2s
+      retries: 30
+
+  game:
+    image: spacetraders-local:dev
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/spacetraders
+      DB_USERNAME: spacetraders
+      DB_PASSWORD: spacetraders
+    ports:
+      - "127.0.0.1:${PORT:-8080}:8080"
+    volumes:
+      - game-data:/data
+
+volumes:
+  postgres-data:
+  game-data:

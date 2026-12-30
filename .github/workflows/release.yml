@@ -39,20 +39,24 @@ jobs:
       - run: ./gradlew :composeApp:wasmJsBrowserDistribution -PbackendUrl=
         working-directory: SpaceTradersUI
       - name: Publish to GHCR
-        working-directory: SpaceTradersService
         env:
           REGISTRY_USER: ${{ github.actor }}
           REGISTRY_TOKEN: ${{ github.token }}
         run: |
-          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/spacetraders-local:${GITHUB_REF_NAME#v}"
-          ./gradlew jib -PlocalImage -Pimage="$image" \
-            -Djib.to.auth.username="$REGISTRY_USER" -Djib.to.auth.password="$REGISTRY_TOKEN"
-          sed "s|spacetraders-local:dev|$image|" ../.devops/local-compose/compose.yaml > ../compose.yaml
-          grep -F "$image" ../compose.yaml
+          registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          version="${GITHUB_REF_NAME#v}"
+          auth=(-Djib.to.auth.username="$REGISTRY_USER" -Djib.to.auth.password="$REGISTRY_TOKEN")
+          (cd SpaceTradersServer && ./gradlew jib -Pimage="$registry/spacetraders-server:$version" "${auth[@]}")
+          (cd SpaceTradersService && ./gradlew jib -PlocalImage -Pimage="$registry/spacetraders-local:$version" "${auth[@]}")
+          mkdir compose
+          for file in compose.yaml compose.official.yaml; do
+            sed -E "s#(spacetraders-(local|server)):dev#$registry/\1:$version#" ".devops/local-compose/$file" > "compose/$file"
+          done
+          ! grep -F ":dev" compose/*
       - uses: actions/upload-artifact@v7
         with:
           name: compose
-          path: compose.yaml
+          path: compose/
 
   desktop:
     name: desktop (${{ matrix.os }})

@@ -15,8 +15,8 @@ services:
       interval: 2s
       retries: 30
 
-  game:
-    image: spacetraders-local:dev
+  server:
+    image: spacetraders-server:dev
     restart: unless-stopped
     depends_on:
       postgres:
@@ -25,6 +25,27 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/spacetraders
       DB_USERNAME: spacetraders
       DB_PASSWORD: spacetraders
+      ST_ACCOUNT_TOKEN: local-account
+      ST_ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      ST_SEED: ${SEED:-1}
+      ST_TIME_SCALE: ${TIME_SCALE:-10}
+      ST_RESET_DAYS: 365
+
+  game:
+    image: spacetraders-local:dev
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      server:
+        condition: service_started
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/spacetraders
+      DB_USERNAME: spacetraders
+      DB_PASSWORD: spacetraders
+      APP_BASEURL: http://server:8080/v2
+      APP_REQUESTSPERSECOND: 20
+      SPACETRADERS_ACCOUNT_TOKEN: local-account
     ports:
       - "127.0.0.1:${PORT:-8080}:8080"
     volumes:

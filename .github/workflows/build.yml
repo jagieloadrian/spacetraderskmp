@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [SpaceTradersService, SpaceTradersUI]
+        module: [SpaceTradersServer, SpaceTradersService, SpaceTradersUI]
     defaults:
       run:
         working-directory: ${{ matrix.module }}
