@@ -147,6 +147,23 @@ class AppTest {
     }
 
     @Test
+    fun `should collect the payment when everything is delivered but the contract is open`() {
+        val delivery = Samples.delivery.copy(unitsFulfilled = Samples.delivery.unitsRequired)
+        val delivered = Samples.contract.copy(terms = Samples.contract.terms.copy(deliver = listOf(delivery)))
+        backend
+            .on("GET /api/contracts", pageOf(delivered))
+            .on("POST /api/contracts/contract-1/fulfill", delivered.copy(fulfilled = true))
+        startedApp {
+            openTab("Contracts")
+            click("Collect payment")
+
+            // then
+            waitForText("Contract fulfilled")
+            sent("POST /api/contracts/contract-1/fulfill").size shouldBe 1
+        }
+    }
+
+    @Test
     fun `should navigate when a destination is chosen`() {
         backend.on("POST /api/fleet/ORION-1/navigate", "{}")
         startedApp {

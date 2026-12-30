@@ -26,6 +26,7 @@ fun ContractsContent(
     state: Loadable<ContractsState>,
     onRetry: () -> Unit,
     onAccept: (Contract) -> Unit,
+    onFulfill: (Contract) -> Unit,
     onDeliver: (Contract, Delivery, Ship) -> Unit,
     clock: Clock = Clock.System,
 ) {
@@ -34,7 +35,7 @@ fun ContractsContent(
             MessageState("No contracts", "Dock a ship at a faction waypoint and negotiate a contract from the ship screen.")
         } else {
             ScreenList(contracts, { it.id }) { contract ->
-                ContractSection(contract, ships, clock, { onAccept(contract) }) { delivery, ship ->
+                ContractSection(contract, ships, clock, { onAccept(contract) }, { onFulfill(contract) }) { delivery, ship ->
                     onDeliver(contract, delivery, ship)
                 }
             }
@@ -48,6 +49,7 @@ private fun ContractSection(
     ships: List<Ship>,
     clock: Clock,
     onAccept: () -> Unit,
+    onFulfill: () -> Unit,
     onDeliver: (Delivery, Ship) -> Unit,
 ) {
     val active = contract.accepted && !contract.fulfilled
@@ -72,6 +74,7 @@ private fun ContractSection(
                 Note("To deliver, dock a ship with this cargo at ${delivery.destinationSymbol}.")
             }
         }
+        if (active && contract.terms.deliver.none { it.unitsLeft > 0 }) Button(onClick = onFulfill) { Text("Collect payment") }
         if (!contract.accepted) Button(onClick = onAccept) { Text("Accept contract") }
     }
 }

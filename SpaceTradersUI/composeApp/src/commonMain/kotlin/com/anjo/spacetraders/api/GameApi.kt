@@ -64,6 +64,8 @@ class GameApi(
 
     suspend fun acceptContract(id: String): Contract = call(HttpMethod.Post, "contracts", id, "accept")
 
+    suspend fun fulfillContract(id: String): Contract = call(HttpMethod.Post, "contracts", id, "fulfill")
+
     suspend fun deliver(
         contractId: String,
         request: ShipCargoRequest,

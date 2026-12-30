@@ -71,6 +71,7 @@ private val SCREENS: Map<String, @Composable () -> Unit> =
                 Loadable.Ready(ContractsState(contracts, listOf(Samples.dockedShip))),
                 {},
                 {},
+                {},
                 { _, _, _ -> },
                 Samples.clock,
             )

@@ -38,6 +38,13 @@ class ContractsViewModel(
             "Contract accepted"
         }
 
+    fun fulfill(contract: Contract) =
+        perform {
+            api.fulfillContract(contract.id)
+            refresh()
+            "Contract fulfilled"
+        }
+
     fun deliver(
         contract: Contract,
         delivery: Delivery,

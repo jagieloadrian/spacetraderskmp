@@ -166,7 +166,7 @@ private fun Screens(
             val model = viewModel { ContractsViewModel(api) }
             val state by model.state.collectAsState()
             ModelScreen("Contracts", model, model::refresh) {
-                ContractsContent(state, model::refresh, model::accept, model::deliver)
+                ContractsContent(state, model::refresh, model::accept, model::fulfill, model::deliver)
             }
         }
         composable<FleetRoute> {
