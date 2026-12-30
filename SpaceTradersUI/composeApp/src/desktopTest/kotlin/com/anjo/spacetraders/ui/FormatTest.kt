@@ -1,6 +1,7 @@
 package com.anjo.spacetraders.ui
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import com.anjo.spacetraders.Samples
 import com.anjo.spacetraders.api.SystemWaypoint
@@ -60,5 +61,19 @@ class FormatTest {
         route.copy(departureTime = Samples.now - 21.minutes).progress(Samples.now) shouldBe 0.75f
         route.copy(departureTime = null).progress(Samples.now) shouldBe null
         route.copy(departureTime = route.arrival).progress(Samples.now) shouldBe null
+    }
+
+    @Test
+    fun `should move or leave out a label when its place is taken`() {
+        // given
+        val label = Size(20f, 10f)
+        val anchor = Offset(100f, 100f)
+        val below = labelPlace(anchor, label, 5f, emptyList())
+        val beside = labelPlace(anchor, label, 5f, listOfNotNull(below))
+
+        // then
+        below shouldBe Rect(Offset(90f, 105f), label)
+        beside shouldBe Rect(Offset(90f, 85f), label)
+        labelPlace(anchor, label, 5f, listOf(Rect(0f, 0f, 200f, 200f))) shouldBe null
     }
 }

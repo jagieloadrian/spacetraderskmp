@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -16,10 +17,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import com.anjo.spacetraders.api.Ship
 import com.anjo.spacetraders.api.StarSystem
 import com.anjo.spacetraders.api.SystemWaypoint
@@ -34,6 +35,7 @@ private const val MARGIN = 0.08f
 private val STAR = 10.dp
 private val ORBIT = 16.dp
 private val LABEL_DISTANCE = 10.dp
+private val MARKER = 6.dp
 private val SHIP = 6.dp
 private val SELECTABLE_DISTANCE = 24.dp
 
@@ -109,29 +111,44 @@ fun SystemMap(
             val kind = WaypointKind.of(waypoint.type)
             with(kind) { drawMarker(projection.position(waypoint), if (waypoint.symbol in shown) kind.color else hidden) }
         }
-        landmarks.filter { it.symbol in shown }.forEach { waypoint ->
-            val label = measurer.measure(waypoint.symbol.substringAfterLast('-'), style)
-            drawLabel(label, labelColor, projection.position(waypoint) + Offset(0f, LABEL_DISTANCE.toPx()))
+        val taken = all.mapTo(mutableListOf()) { Rect(projection.position(it), MARKER.toPx()) }
+
+        fun label(
+            text: String,
+            color: Color,
+            anchor: Offset,
+        ) {
+            val layout = measurer.measure(text, style)
+            val place = labelPlace(anchor, layout.size.toSize(), LABEL_DISTANCE.toPx(), taken) ?: return
+            taken += place
+            drawText(layout, color, place.topLeft)
         }
+
         ships.groupBy { it.nav.waypointSymbol }.forEach { (symbol, group) ->
             val waypoint = all.firstOrNull { it.symbol == symbol } ?: return@forEach
             val tip = projection.position(waypoint) - Offset(0f, LABEL_DISTANCE.toPx())
             drawShip(tip)
-            val label = measurer.measure(group.singleOrNull()?.symbol ?: "${group.size} ships", style)
-            drawLabel(label, Color.White, tip - Offset(0f, SHIP.toPx() * 2 + label.size.height))
+            taken += Rect(tip - Offset(0f, SHIP.toPx()), SHIP.toPx())
+            label(group.singleOrNull()?.symbol ?: "${group.size} ships", Color.White, tip - Offset(0f, SHIP.toPx()))
+        }
+        landmarks.filter { it.symbol in shown }.forEach { waypoint ->
+            label(waypoint.symbol.substringAfterLast('-'), labelColor, projection.position(waypoint))
         }
     }
 }
 
-private fun DrawScope.drawLabel(
-    label: TextLayoutResult,
-    color: Color,
-    topCenter: Offset,
-) {
-    val left = (topCenter.x - label.size.width / 2).coerceIn(0f, max(0f, size.width - label.size.width))
-    val top = topCenter.y.coerceIn(0f, max(0f, size.height - label.size.height))
-    drawText(label, color, Offset(left, top))
-}
+fun labelPlace(
+    anchor: Offset,
+    label: Size,
+    distance: Float,
+    taken: List<Rect>,
+): Rect? =
+    listOf(
+        Offset(-label.width / 2, distance),
+        Offset(-label.width / 2, -distance - label.height),
+        Offset(distance, -label.height / 2),
+        Offset(-distance - label.width, -label.height / 2),
+    ).map { Rect(anchor + it, label) }.firstOrNull { place -> taken.none(place::overlaps) }
 
 private fun DrawScope.drawShip(tip: Offset) {
     val side = SHIP.toPx()
