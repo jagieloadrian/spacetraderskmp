@@ -11,9 +11,11 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -27,6 +29,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.anjo.spacetraders.api.GameApi
+import com.anjo.spacetraders.api.systemOf
 import com.anjo.spacetraders.presentation.BotsContent
 import com.anjo.spacetraders.presentation.BotsViewModel
 import com.anjo.spacetraders.presentation.ContractsContent
@@ -41,6 +44,9 @@ import com.anjo.spacetraders.presentation.HomeViewModel
 import com.anjo.spacetraders.presentation.JumpDialog
 import com.anjo.spacetraders.presentation.ShipContent
 import com.anjo.spacetraders.presentation.ShipViewModel
+import com.anjo.spacetraders.presentation.SummaryPanel
+import com.anjo.spacetraders.presentation.SummaryStrip
+import com.anjo.spacetraders.presentation.SummaryViewModel
 import com.anjo.spacetraders.presentation.SystemContent
 import com.anjo.spacetraders.presentation.SystemViewModel
 import com.anjo.spacetraders.presentation.WaypointContent
@@ -59,6 +65,7 @@ import spacetradersui.composeapp.generated.resources.ic_home
 import spacetradersui.composeapp.generated.resources.ic_systems
 
 private val COMPACT_WIDTH = 600.dp
+private val PANEL_MIN_WIDTH = 1100.dp
 
 @Serializable
 data object HomeRoute
@@ -87,12 +94,15 @@ data object BotsRoute
 data class SystemRoute(
     val symbol: String,
     val ship: String? = null,
+    val place: String? = null,
 )
 
 @Serializable
 data class WaypointRoute(
     val symbol: String,
 )
+
+private val LocalBack = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 private enum class Tab(
     val label: () -> String,
@@ -112,17 +122,18 @@ fun MainNavigation(api: GameApi) {
     val entry by navigation.currentBackStackEntryAsState()
     val current = Tab.entries.firstOrNull { tab -> entry?.destination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true }
 
-    fun open(tab: Tab) {
-        navigation.navigate(tab.route) {
-            popUpTo(HomeRoute) { inclusive = tab == Tab.HOME }
-            launchSingleTop = true
-        }
-    }
+    val summaryModel = viewModel { SummaryViewModel(api) }
+    val summary by summaryModel.summary.collectAsState()
 
+    fun open(tab: Tab) = navigation.navigate(tab.route) { launchSingleTop = true }
+
+    LaunchedEffect(navigation) { bindHistory(navigation) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        val showsPanel = maxWidth >= PANEL_MIN_WIDTH
         if (maxWidth < COMPACT_WIDTH) {
             Column {
                 Screens(navigation, api, Modifier.weight(1f))
+                summary?.let { SummaryStrip(it) }
                 NavigationBar {
                     Tab.entries.forEach { tab ->
                         NavigationBarItem(tab == current, { open(tab) }, { TabIcon(tab) }, label = { Text(tab.label()) })
@@ -136,7 +147,13 @@ fun MainNavigation(api: GameApi) {
                         NavigationRailItem(tab == current, { open(tab) }, { TabIcon(tab) }, label = { Text(tab.label()) })
                     }
                 }
-                Screens(navigation, api, Modifier.weight(1f))
+                if (showsPanel) {
+                    summary?.let { SummaryPanel(it, { open(Tab.FLEET) }, { open(Tab.BOTS) }, { open(Tab.CONTRACTS) }) }
+                }
+                Column(Modifier.weight(1f)) {
+                    Screens(navigation, api, Modifier.weight(1f))
+                    if (!showsPanel) summary?.let { SummaryStrip(it) }
+                }
             }
         }
     }
@@ -155,78 +172,79 @@ private fun Screens(
 ) {
     fun openWaypoint(symbol: String) = navigation.navigate(WaypointRoute(symbol))
 
-    fun back() {
-        navigation.popBackStack()
-    }
+    val entry by navigation.currentBackStackEntryAsState()
+    val back = { goBack(navigation) }.takeIf { entry != null && navigation.previousBackStackEntry != null }
 
-    NavHost(navigation, startDestination = HomeRoute, modifier = modifier) {
-        composable<HomeRoute> {
-            val model = viewModel { HomeViewModel(api) }
-            val status by model.status.collectAsState()
-            val player by model.player.collectAsState()
-            val dashboard by model.dashboard.collectAsState()
-            ModelScreen(tr("Home"), model, model::refresh) {
-                HomeContent(
-                    status,
-                    player,
-                    dashboard,
+    CompositionLocalProvider(LocalBack provides back) {
+        NavHost(navigation, startDestination = HomeRoute, modifier = modifier) {
+            composable<HomeRoute> {
+                val model = viewModel { HomeViewModel(api) }
+                val status by model.status.collectAsState()
+                val player by model.player.collectAsState()
+                val dashboard by model.dashboard.collectAsState()
+                ModelScreen(tr("Home"), model, model::refresh) {
+                    HomeContent(
+                        status,
+                        player,
+                        dashboard,
+                        model::refresh,
+                        model,
+                        ::openWaypoint,
+                        onOpenShip = { navigation.navigate(ShipRoute(it)) },
+                        onOpenContracts = { navigation.navigate(ContractsRoute) },
+                        onOpenBots = { navigation.navigate(BotsRoute) },
+                        onOpenMap = { navigation.navigate(MapRoute) },
+                    )
+                }
+            }
+            composable<ContractsRoute> {
+                val model = viewModel { ContractsViewModel(api) }
+                val state by model.state.collectAsState()
+                ModelScreen(
+                    tr("Contracts"),
+                    model,
                     model::refresh,
+                    hint = tr("A contract pays for delivering goods to a place before its deadline."),
+                ) {
+                    ContractsContent(state, model::refresh, model::accept, model::fulfill, model::deliver)
+                }
+            }
+            composable<FleetRoute> {
+                val model = viewModel { FleetViewModel(api) }
+                val ships by model.ships.collectAsState()
+                ModelScreen(tr("Fleet"), model, model::refresh, hint = tr("Choose a ship to fly it, refuel it or manage its cargo.")) {
+                    FleetContent(ships, model::refresh, { navigation.navigate(ShipRoute(it)) })
+                }
+            }
+            composable<BotsRoute> {
+                val model = viewModel { BotsViewModel(api) }
+                val state by model.state.collectAsState()
+                ModelScreen(
+                    tr("Bots"),
                     model,
-                    ::openWaypoint,
-                    onOpenShip = { navigation.navigate(ShipRoute(it)) },
-                    onOpenContracts = { navigation.navigate(ContractsRoute) },
-                    onOpenBots = { navigation.navigate(BotsRoute) },
-                    onOpenMap = { navigation.navigate(MapRoute) },
-                )
+                    model::refresh,
+                    hint = tr("A bot flies a ship for you and earns credits, also when this window is closed."),
+                ) {
+                    BotsContent(state, model)
+                }
             }
-        }
-        composable<ContractsRoute> {
-            val model = viewModel { ContractsViewModel(api) }
-            val state by model.state.collectAsState()
-            ModelScreen(
-                tr("Contracts"),
-                model,
-                model::refresh,
-                hint = tr("A contract pays for delivering goods to a place before its deadline."),
-            ) {
-                ContractsContent(state, model::refresh, model::accept, model::fulfill, model::deliver)
+            composable<ShipRoute> { entry ->
+                val symbol = entry.toRoute<ShipRoute>().symbol
+                val model = viewModel { ShipViewModel(api, symbol) }
+                val state by model.state.collectAsState()
+                val jumps by model.jumps.collectAsState()
+                ModelScreen(symbol, model, model::refresh) {
+                    ShipContent(
+                        state,
+                        model,
+                        ::openWaypoint,
+                        onOpenMap = { navigation.navigate(SystemRoute(state.systemOfShip() ?: return@ShipContent, symbol)) },
+                    )
+                    if (jumps.isNotEmpty()) JumpDialog(jumps, model::jump, model::closeJumps)
+                }
             }
+            systemScreens(navigation, api, ::openWaypoint)
         }
-        composable<FleetRoute> {
-            val model = viewModel { FleetViewModel(api) }
-            val ships by model.ships.collectAsState()
-            ModelScreen(tr("Fleet"), model, model::refresh, hint = tr("Choose a ship to fly it, refuel it or manage its cargo.")) {
-                FleetContent(ships, model::refresh, { navigation.navigate(ShipRoute(it)) })
-            }
-        }
-        composable<BotsRoute> {
-            val model = viewModel { BotsViewModel(api) }
-            val state by model.state.collectAsState()
-            ModelScreen(
-                tr("Bots"),
-                model,
-                model::refresh,
-                hint = tr("A bot flies a ship for you and earns credits, also when this window is closed."),
-            ) {
-                BotsContent(state, model)
-            }
-        }
-        composable<ShipRoute> { entry ->
-            val symbol = entry.toRoute<ShipRoute>().symbol
-            val model = viewModel { ShipViewModel(api, symbol) }
-            val state by model.state.collectAsState()
-            val jumps by model.jumps.collectAsState()
-            ModelScreen(symbol, model, model::refresh, ::back) {
-                ShipContent(
-                    state,
-                    model,
-                    ::openWaypoint,
-                    onOpenMap = { navigation.navigate(SystemRoute(state.systemOfShip() ?: return@ShipContent, symbol)) },
-                )
-                if (jumps.isNotEmpty()) JumpDialog(jumps, model::jump, model::closeJumps)
-            }
-        }
-        systemScreens(navigation, api, ::openWaypoint, ::back)
     }
 }
 
@@ -234,7 +252,6 @@ private fun NavGraphBuilder.systemScreens(
     navigation: NavHostController,
     api: GameApi,
     onOpenWaypoint: (String) -> Unit,
-    onBack: () -> Unit,
 ) {
     fun openSystem(symbol: String) = navigation.navigate(SystemRoute(symbol))
 
@@ -246,7 +263,7 @@ private fun NavGraphBuilder.systemScreens(
         val model = viewModel { SystemViewModel(api, null) }
         val state by model.state.collectAsState()
         ModelScreen(tr("Map"), model, model::refresh) {
-            SystemContent(state, null, model, onOpenWaypoint, ::openShip, ::openGalaxy)
+            SystemContent(state, null, model, onOpenWaypoint, ::openShip, ::openGalaxy, ::openSystem)
         }
     }
     composable<GalaxyRoute> {
@@ -256,7 +273,6 @@ private fun NavGraphBuilder.systemScreens(
             tr("Galaxy"),
             model,
             model::refresh,
-            onBack,
             hint = tr("Every point is a star system. Point at it to see details, click to enter."),
         ) {
             GalaxyContent(state, model::refresh, model::showMore, ::openSystem)
@@ -266,16 +282,23 @@ private fun NavGraphBuilder.systemScreens(
         val route = entry.toRoute<SystemRoute>()
         val model = viewModel { SystemViewModel(api, route.symbol) }
         val state by model.state.collectAsState()
-        ModelScreen(route.symbol, model, model::refresh, onBack) {
-            SystemContent(state, route.ship, model, onOpenWaypoint, ::openShip, ::openGalaxy)
+        ModelScreen(route.symbol, model, model::refresh) {
+            SystemContent(state, route.ship, model, onOpenWaypoint, ::openShip, ::openGalaxy, ::openSystem, route.place)
         }
     }
     composable<WaypointRoute> { entry ->
         val symbol = entry.toRoute<WaypointRoute>().symbol
         val model = viewModel { WaypointViewModel(api, symbol) }
         val state by model.state.collectAsState()
-        ModelScreen(symbol, model, model::refresh, onBack) {
-            WaypointContent(state, model, ::openSystem, onOpenWaypoint)
+        ModelScreen(symbol, model, model::refresh) {
+            WaypointContent(
+                state,
+                model,
+                ::openSystem,
+                onOpenWaypoint,
+                ::openShip,
+                onSendShip = { navigation.navigate(SystemRoute(systemOf(symbol), place = symbol)) },
+            )
         }
     }
 }
@@ -285,10 +308,10 @@ private fun ModelScreen(
     title: String,
     model: GameViewModel,
     onRefresh: () -> Unit,
-    onBack: (() -> Unit)? = null,
     hint: String? = null,
     content: @Composable () -> Unit,
 ) {
+    val onBack = LocalBack.current
     val busy by model.busy.collectAsState()
     LaunchedEffect(model) { onRefresh() }
     GameScreen(title, busy, model.messages, onRefresh, onBack, hint, content)

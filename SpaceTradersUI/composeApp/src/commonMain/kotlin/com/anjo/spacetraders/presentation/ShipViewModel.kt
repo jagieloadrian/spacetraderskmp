@@ -17,6 +17,7 @@ import kotlin.time.Clock
 data class ShipState(
     val ship: Ship,
     val surveys: List<Survey> = emptyList(),
+    val automated: Boolean = false,
 )
 
 class ShipViewModel(
@@ -119,7 +120,7 @@ class ShipViewModel(
     private suspend fun fetch(): ShipState {
         val ship = api.ship(symbol)
         surveys = surveys.filter { it.expiration > clock.now() && it.symbol == ship.nav.waypointSymbol }
-        return ShipState(ship, surveys)
+        return ShipState(ship, surveys, symbol in api.automatedShips())
     }
 
     companion object {

@@ -1,5 +1,6 @@
 package com.anjo.spacetraders
 
+import androidx.navigation.NavController
 import com.anjo.spacetraders.auth.AuthorizationCallback
 import com.anjo.spacetraders.auth.PendingSignIn
 import com.anjo.spacetraders.auth.SignInBrowser
@@ -20,6 +21,12 @@ private const val CALLBACK_PORT = 47823
 private const val CALLBACK_PATH = "/callback"
 
 actual val sameOriginUrl: String = "http://localhost:8080"
+
+actual suspend fun bindHistory(navigation: NavController) = Unit
+
+actual fun goBack(navigation: NavController) {
+    navigation.popBackStack()
+}
 
 private val settings = Preferences.userRoot().node("com/anjo/spacetraders")
 

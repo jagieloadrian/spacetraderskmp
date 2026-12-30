@@ -1,7 +1,10 @@
 package com.anjo.spacetraders
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -11,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import com.anjo.spacetraders.api.CargoRequest
@@ -21,6 +25,8 @@ import com.anjo.spacetraders.api.RouteWaypoint
 import com.anjo.spacetraders.api.SurveyResult
 import com.anjo.spacetraders.api.TradeResult
 import com.anjo.spacetraders.api.Transaction
+import com.anjo.spacetraders.presentation.Dashboard
+import com.anjo.spacetraders.presentation.Summary
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import kotlinx.serialization.json.Json
@@ -159,6 +165,136 @@ class FlightAppTest : StartedAppTest() {
 
             // then
             waitForText("None of your ships is in this system.")
+        }
+    }
+
+    @Test
+    fun `should return through every opened screen when the player goes back`() =
+        startedApp {
+            openTab("Fleet")
+            click("ORION-1")
+            waitForText("Mounts")
+            openTab("Map")
+            waitForText("Orange star")
+
+            // when
+            selectPlace("Back")
+            waitForText("Mounts")
+            selectPlace("Back")
+            waitForText("Choose a ship to fly it")
+            selectPlace("Back")
+
+            // then
+            waitForText("Next server reset")
+            onNodeWithContentDescription("Back").assertDoesNotExist()
+        }
+
+    @Test
+    fun `should highlight the systems that match when the player searches the galaxy`() =
+        startedApp {
+            openTab("Map")
+            click("Show the galaxy")
+            waitUntilAtLeastOneExists(hasContentDescription("X1-ZZ9"), 5_000)
+            onNode(hasSetTextAction()).performTextInput("zz")
+
+            // then
+            waitForText("Found on the map: 1")
+            onNodeWithContentDescription("X1-ZZ9").assertIsSelected()
+            onNodeWithContentDescription("X1-UA6").assertIsNotSelected()
+            onNodeWithText("Open system X1-ZZ9").assertIsEnabled()
+            onNode(hasSetTextAction()).performTextReplacement("nowhere")
+            waitForText("No such system on the map")
+        }
+
+    @Test
+    fun `should update the summary when an action changes the game`() {
+        backend.on("GET /api/automation/bots", Samples.bots).on("POST /api/fleet", "{}")
+        startedApp {
+            waitUntilAtLeastOneExists(hasContentDescription("Working bots: 1"), 5_000)
+            onNodeWithContentDescription("Your ships: 2").assertExists()
+            openWaypoint()
+            backend.on("GET /api/fleet", pageOf(Samples.ship, Samples.flyingShip, Samples.distantShip))
+            click("Buy ship")
+            runOnUiThread { onAllNodesWithText("Buy ship")[1].performClick() }
+
+            // then
+            waitUntilAtLeastOneExists(hasContentDescription("Your ships: 3"), 5_000)
+        }
+    }
+
+    @Test
+    fun `should add up the cargo when several ships carry the same goods`() {
+        // given
+        val summary = Summary(Samples.agent, Dashboard(listOf(Samples.ship, Samples.flyingShip), Samples.bots, null))
+
+        // then
+        summary.goods.map { it.symbol to it.units } shouldBe listOf("IRON_ORE" to 120, "MOUNT_GAS_SIPHON_I" to 10)
+        summary.cargoCapacity shouldBe 160
+        summary.flying shouldBe 1
+        summary.workingBots shouldBe 1
+    }
+
+    @Test
+    fun `should show where each ship is when the player looks for it on the map`() {
+        backend.on("GET /api/fleet", pageOf(Samples.ship, Samples.distantShip))
+        startedApp {
+            openTab("Map")
+            click("Find my ship")
+            waitForText("Planet H50")
+            onNodeWithContentDescription("Planet H50").assertIsSelected()
+            click("Find my ship")
+
+            // then
+            waitForText("Send ORION-1 here")
+            onNodeWithContentDescription("Gas giant C5").assertIsSelected()
+        }
+    }
+
+    @Test
+    fun `should lead to the map when no ship is at the opened place`() {
+        backend.on("GET /api/fleet", pageOf(Samples.distantShip))
+        startedApp {
+            openWaypoint()
+            click("Send a ship here")
+
+            // then
+            waitForText("Send ORION-3 here")
+        }
+    }
+
+    @Test
+    fun `should not trade when the bot has moved the ship away`() {
+        backend.on("GET /api/fleet", pageOf(Samples.dockedShip)).on("GET /api/automation/bots", Samples.bots)
+        startedApp {
+            openWaypoint()
+            waitForText("A bot flies ORION-1")
+            backend.on("GET /api/fleet/ORION-1", Samples.dockedShip.copy(nav = Samples.distantShip.nav))
+            click("Sell 58")
+            runOnUiThread { onNodeWithText("Sell").performClick() }
+
+            // then
+            waitForText("ORION-1 has left this place")
+            sent("POST /api/fleet/ORION-1/sell-cargo") shouldHaveSize 0
+        }
+    }
+
+    @Test
+    fun `should fill the tank when the market sells fuel`() {
+        val fuel =
+            Samples.market.tradeGoods
+                .first()
+                .copy(symbol = "FUEL")
+        backend
+            .on("GET /api/fleet", pageOf(Samples.dockedShip))
+            .on("GET /api/fleet/ORION-1", Samples.dockedShip)
+            .on("GET /api/solar-system/X1-UA6/waypoints/X1-UA6-H50/market", Samples.market.copy(tradeGoods = listOf(fuel)))
+            .on("POST /api/fleet/ORION-1/refuel-ship", TradeResult(Transaction(72)))
+        startedApp {
+            openWaypoint()
+            click("Fill the tank of ORION-1")
+
+            // then
+            waitForText("Refuelled for 72 credits")
         }
     }
 }

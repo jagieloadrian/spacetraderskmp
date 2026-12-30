@@ -58,8 +58,10 @@ class GalaxyViewModel(
 data class SystemState(
     val system: StarSystem,
     val waypoints: Map<String, Waypoint> = emptyMap(),
-    val ships: List<Ship> = emptyList(),
-)
+    val fleet: List<Ship> = emptyList(),
+) {
+    val ships = fleet.filter { it.nav.systemSymbol == system.symbol }
+}
 
 class SystemViewModel(
     private val api: GameApi,
@@ -75,7 +77,7 @@ class SystemViewModel(
                 val known = (mutableState.value as? Loadable.Ready)?.value
                 val ships = api.shipsOrNone()
                 val shown = known?.system?.symbol ?: symbol ?: ships.firstOrNull()?.nav?.systemSymbol ?: firstSystem()
-                SystemState(known?.system ?: api.system(shown), known?.waypoints.orEmpty(), ships.filter { it.nav.systemSymbol == shown })
+                SystemState(known?.system ?: api.system(shown), known?.waypoints.orEmpty(), ships)
             }.join()
             loadWaypoints()
         }

@@ -24,6 +24,10 @@ import io.ktor.http.takeFrom
 import io.ktor.serialization.ContentConvertException
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
@@ -50,6 +54,10 @@ class GameApi(
     private val baseUrl: String,
     private val session: Session,
 ) {
+    private val mutableChanges = MutableStateFlow(0)
+
+    val changes: StateFlow<Int> = mutableChanges.asStateFlow()
+
     suspend fun status(): ServerStatus = call(HttpMethod.Get, "status")
 
     suspend fun myAgent(): Agent = call(HttpMethod.Get, "agents", "me")
@@ -198,17 +206,13 @@ class GameApi(
         configure: HttpRequestBuilder.() -> Unit = {},
     ) = execute(HttpMethod.Post, "fleet", ship, action, configure = configure)
 
-    private suspend inline fun <reified T> allPages(
-        vararg path: String,
-        noinline configure: HttpRequestBuilder.() -> Unit = {},
-    ): List<T> {
+    private suspend inline fun <reified T> allPages(vararg path: String): List<T> {
         val items = mutableListOf<T>()
         var page = 1
         do {
             val current =
                 call<Page<T>>(HttpMethod.Get, *path) {
                     parameter("page", page++)
-                    configure()
                 }
             items += current.data
         } while (current.data.isNotEmpty() && items.size < current.meta.total)
@@ -268,7 +272,10 @@ class GameApi(
             } catch (_: Exception) {
                 throw ApiException(tr("No connection to the server"))
             }
-        if (response.status.isSuccess()) return response
+        if (response.status.isSuccess()) {
+            if (method != HttpMethod.Get) mutableChanges.update { it + 1 }
+            return response
+        }
         if (response.status == HttpStatusCode.Unauthorized) session.signOut()
         throw response.toException()
     }

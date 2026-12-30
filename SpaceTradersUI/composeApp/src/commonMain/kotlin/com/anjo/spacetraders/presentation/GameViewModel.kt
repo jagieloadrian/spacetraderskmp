@@ -18,6 +18,8 @@ suspend fun GameApi.ensureOrbit(ship: Ship) {
     if (ship.nav.isDocked) orbit(ship.symbol)
 }
 
+suspend fun GameApi.automatedShips() = bots().filter { it.active }.map { it.shipSymbol }.toSet()
+
 suspend fun GameApi.ensureDocked(ship: Ship) {
     if (!ship.nav.isDocked) dock(ship.symbol)
 }

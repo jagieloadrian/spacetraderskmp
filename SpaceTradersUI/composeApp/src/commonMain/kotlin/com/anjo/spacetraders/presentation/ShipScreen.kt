@@ -52,7 +52,7 @@ fun ShipContent(
     onOpenMap: () -> Unit,
     clock: Clock = Clock.System,
 ) {
-    LoadableContent(state, actions::refresh) { (ship, surveys) ->
+    LoadableContent(state, actions::refresh) { (ship, surveys, automated) ->
         val arrival = ship.nav.route.arrival
         if (ship.nav.isInTransit) {
             LaunchedEffect(arrival) {
@@ -61,6 +61,11 @@ fun ShipContent(
             }
         }
         ScreenColumn {
+            if (automated) {
+                Section(tr("Flown by a bot")) {
+                    Note(tr("The bot decides where this ship flies and what it carries. Stop the bot to fly it on your own."))
+                }
+            }
             NavigationSection(ship, actions, onOpenWaypoint, onOpenMap, clock)
             CargoSection(ship, actions)
             if (!ship.nav.isInTransit) WorkSection(ship, surveys, actions, clock)

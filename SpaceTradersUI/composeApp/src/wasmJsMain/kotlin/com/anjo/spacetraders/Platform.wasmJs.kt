@@ -1,5 +1,8 @@
 package com.anjo.spacetraders
 
+import androidx.navigation.ExperimentalBrowserHistoryApi
+import androidx.navigation.NavController
+import androidx.navigation.bindToBrowserNavigation
 import com.anjo.spacetraders.auth.AuthorizationCallback
 import com.anjo.spacetraders.auth.PendingSignIn
 import com.anjo.spacetraders.auth.SignInBrowser
@@ -13,6 +16,11 @@ import kotlinx.serialization.json.Json
 private const val PENDING_KEY = "pending-sign-in"
 
 actual val sameOriginUrl: String = window.location.origin
+
+@OptIn(ExperimentalBrowserHistoryApi::class)
+actual suspend fun bindHistory(navigation: NavController) = navigation.bindToBrowserNavigation { "" }
+
+actual fun goBack(navigation: NavController) = window.history.back()
 
 actual fun systemLanguage(): String = window.navigator.language.substringBefore('-')
 

@@ -1,5 +1,6 @@
 package com.anjo.spacetraders.presentation
 
+import com.anjo.spacetraders.api.ApiException
 import com.anjo.spacetraders.api.CargoRequest
 import com.anjo.spacetraders.api.Construction
 import com.anjo.spacetraders.api.GameApi
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 data class WaypointState(
     val waypoint: Waypoint,
     val ships: List<Ship> = emptyList(),
+    val automated: Set<String> = emptySet(),
     val market: Market? = null,
     val supplyChain: Map<String, List<String>> = emptyMap(),
     val shipyard: Shipyard? = null,
@@ -64,6 +66,20 @@ class WaypointViewModel(
         tr("Sold {0} units for {1}", cargo.units, credits(price))
     }
 
+    fun refuel(ship: String) =
+        perform {
+            val cost = docked(ship) { api.refuel(ship) }.transaction.totalPrice
+            refresh()
+            tr("Refuelled for {0}", credits(cost))
+        }
+
+    fun refreshShips() {
+        val current = (mutableState.value as? Loadable.Ready)?.value ?: return
+        load(mutableState) { current.copy(ships = api.ships().filter { it.isHere() }, automated = api.automatedShips()) }
+    }
+
+    private fun Ship.isHere() = !nav.isInTransit && nav.waypointSymbol == this@WaypointViewModel.symbol
+
     fun supply(request: ShipCargoRequest) =
         perform {
             docked(request.shipSymbol) { api.supplyConstruction(symbol, request) }
@@ -75,7 +91,12 @@ class WaypointViewModel(
         ship: String,
         action: suspend () -> T,
     ): T {
-        api.ensureDocked(api.ship(ship))
+        val current = api.ship(ship)
+        if (!current.isHere()) {
+            refreshShips()
+            throw ApiException(tr("{0} has left this place", ship))
+        }
+        api.ensureDocked(current)
         return action()
     }
 
@@ -84,12 +105,8 @@ class WaypointViewModel(
         val isMarket = waypoint.hasTrait(Trait.MARKETPLACE)
         return WaypointState(
             waypoint = waypoint,
-            ships =
-                if (isMarket || waypoint.isUnderConstruction) {
-                    api.ships().filter { !it.nav.isInTransit && it.nav.waypointSymbol == symbol }
-                } else {
-                    emptyList()
-                },
+            ships = api.ships().filter { it.isHere() },
+            automated = api.automatedShips(),
             market = if (isMarket) api.market(symbol) else null,
             supplyChain = if (isMarket) api.supplyChain() else emptyMap(),
             shipyard = if (waypoint.hasTrait(Trait.SHIPYARD)) api.shipyard(symbol) else null,

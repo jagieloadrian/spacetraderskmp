@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -97,7 +98,10 @@ fun MapNode(
             .border(2.dp, ring, CircleShape)
             .hoverable(interaction)
             .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
+            .semantics {
+                contentDescription = description
+                this.selected = selected
+            },
     )
 }
 
@@ -132,9 +136,11 @@ fun DrawScope.drawStar(
     center: Offset,
     radius: Float,
     color: Color,
+    alpha: Float = 1f,
 ) {
-    drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.55f), Color.Transparent), center, radius * 3.5f), radius * 3.5f, center)
-    drawCircle(Brush.radialGradient(listOf(Color.White, color), center, radius), radius, center)
+    val glow = Brush.radialGradient(listOf(color.copy(alpha = 0.55f), Color.Transparent), center, radius * 3.5f)
+    drawCircle(glow, radius * 3.5f, center, alpha)
+    drawCircle(Brush.radialGradient(listOf(Color.White, color), center, radius), radius, center, alpha)
 }
 
 fun labelPlace(

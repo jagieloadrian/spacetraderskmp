@@ -1,5 +1,6 @@
 package com.anjo.spacetraders
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -34,6 +35,9 @@ import com.anjo.spacetraders.presentation.ShipContent
 import com.anjo.spacetraders.presentation.ShipState
 import com.anjo.spacetraders.presentation.ShipViewModel
 import com.anjo.spacetraders.presentation.SplashContent
+import com.anjo.spacetraders.presentation.Summary
+import com.anjo.spacetraders.presentation.SummaryPanel
+import com.anjo.spacetraders.presentation.SummaryStrip
 import com.anjo.spacetraders.presentation.SystemContent
 import com.anjo.spacetraders.presentation.SystemState
 import com.anjo.spacetraders.presentation.SystemViewModel
@@ -82,7 +86,7 @@ private fun system(selected: String?): @Composable () -> Unit =
     {
         val waypoints = mapOf(Samples.waypoint.symbol to Samples.waypoint)
         val state = SystemState(Samples.system, waypoints, listOf(Samples.dockedShip, Samples.flyingShip, Samples.distantShip))
-        SystemContent(Loadable.Ready(state), null, SystemViewModel(unusedApi, null), {}, {}, {}, selected, Samples.clock)
+        SystemContent(Loadable.Ready(state), null, SystemViewModel(unusedApi, null), {}, {}, {}, {}, selected, Samples.clock)
     }
 
 private val SCREENS: Map<String, @Composable () -> Unit> =
@@ -110,17 +114,24 @@ private val SCREENS: Map<String, @Composable () -> Unit> =
         "systems" to { GalaxyContent(Loadable.Ready(GalaxyState(Samples.galaxy, 8_498, listOf(Samples.ship))), {}, {}, {}) },
         "system" to system(null),
         "system-selected" to system("X1-UA6-H50"),
+        "summary" to {
+            val dashboard = Dashboard(listOf(Samples.ship, Samples.flyingShip), Samples.bots, Samples.contract)
+            Column {
+                SummaryStrip(Summary(Samples.agent, dashboard))
+                SummaryPanel(Summary(Samples.agent, dashboard), {}, {}, {}, Samples.clock)
+            }
+        },
         "waypoint" to {
             val state =
                 WaypointState(
                     Samples.waypoint,
                     listOf(Samples.dockedShip),
-                    Samples.market,
-                    mapOf("IRON" to listOf("IRON_ORE")),
-                    Samples.shipyard,
+                    market = Samples.market,
+                    supplyChain = mapOf("IRON" to listOf("IRON_ORE")),
+                    shipyard = Samples.shipyard,
                     construction = Construction(listOf(ConstructionMaterial("IRON_ORE", 1600, 40)), isComplete = false),
                 )
-            WaypointContent(Loadable.Ready(state), waypointModel, {}, {})
+            WaypointContent(Loadable.Ready(state), waypointModel, {}, {}, {}, {})
         },
         "bots" to {
             val state = BotsState(Samples.bots, listOf(Samples.ship, Samples.flyingShip), RegistrationSettings(true, "ORION"))

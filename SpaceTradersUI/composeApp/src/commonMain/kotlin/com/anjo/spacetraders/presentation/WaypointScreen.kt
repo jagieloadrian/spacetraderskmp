@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,8 +46,13 @@ import com.anjo.spacetraders.ui.nameOf
 import com.anjo.spacetraders.ui.readable
 import com.anjo.spacetraders.ui.readableInline
 import com.anjo.spacetraders.ui.tr
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 
 private val PRICE_WIDTH = 104.dp
+
+private const val FUEL = "FUEL"
+private val SHIPS_REFRESH = 10.seconds
 
 private data class Trade(
     val good: PricedGood,
@@ -67,7 +73,15 @@ fun WaypointContent(
     actions: WaypointViewModel,
     onOpenSystem: (String) -> Unit,
     onOpenWaypoint: (String) -> Unit,
+    onOpenShip: (String) -> Unit,
+    onSendShip: () -> Unit,
 ) {
+    LaunchedEffect(actions) {
+        while (true) {
+            delay(SHIPS_REFRESH)
+            actions.refreshShips()
+        }
+    }
     LoadableContent(state, actions::refresh) { current ->
         ScreenColumn {
             Section(readable(current.waypoint.type)) {
@@ -82,8 +96,20 @@ fun WaypointContent(
                     Text(tr("Open system {0}", current.waypoint.systemSymbol))
                 }
             }
+            Section(tr("Your ships here")) {
+                if (current.ships.isEmpty()) Note(tr("None of your ships is here. You need one to trade, buy ships or work."))
+                current.ships.forEach { ship ->
+                    ItemRow(
+                        ship.symbol,
+                        if (ship.symbol in current.automated) tr("Flown by a bot") else "",
+                        onClick = { onOpenShip(ship.symbol) },
+                        leading = { StatusDot(ship.nav.color) },
+                    )
+                }
+                if (current.ships.isEmpty()) Button(onClick = onSendShip) { Text(tr("Send a ship here")) }
+            }
             current.shipyard?.let { ShipyardSection(it, actions::buyShip) }
-            current.market?.let { MarketSection(it, current.ships, current.supplyChain, actions) }
+            current.market?.let { MarketSection(it, current.ships, current.automated, current.supplyChain, actions) }
             current.construction?.let { ConstructionSection(it, current.ships, actions::supply) }
             current.jumpGate?.let { gate ->
                 Section(tr("Jump gate")) {
@@ -126,13 +152,14 @@ private fun ShipyardSection(
 private fun MarketSection(
     market: Market,
     ships: List<Ship>,
+    automated: Set<String>,
     supplyChain: Map<String, List<String>>,
     actions: WaypointViewModel,
 ) {
     var selected by remember { mutableStateOf<String?>(null) }
     var choosingShip by remember { mutableStateOf(false) }
     var trade by remember { mutableStateOf<Trade?>(null) }
-    val ship = ships.firstOrNull { it.symbol == selected } ?: ships.firstOrNull()
+    val ship = ships.firstOrNull { it.symbol == selected } ?: ships.minByOrNull { it.symbol in automated }
     Section(tr("Market")) {
         if (market.tradeGoods.isEmpty()) {
             Note(tr("Prices are visible only when one of your ships is here."))
@@ -140,6 +167,15 @@ private fun MarketSection(
             Note(tr("Send a ship here to trade."))
         } else {
             Meter(tr("Cargo of {0}", ship.symbol), ship.cargo.units, ship.cargo.capacity, Accent.blue)
+            if (ship.symbol in automated) {
+                Note(tr("A bot flies {0} and can change its cargo at any moment. Stop the bot to trade on your own.", ship.symbol))
+            }
+            if (ship.fuel.capacity > 0 && market.tradeGoods.any { it.symbol == FUEL }) {
+                Meter(tr("Fuel in the tank"), ship.fuel.current, ship.fuel.capacity, Accent.orange)
+                Button(onClick = { actions.refuel(ship.symbol) }, enabled = ship.fuel.current < ship.fuel.capacity) {
+                    Text(tr("Fill the tank of {0}", ship.symbol))
+                }
+            }
             if (ships.size > 1) OutlinedButton(onClick = { choosingShip = true }) { Text(tr("Change ship")) }
         }
         market.tradeGoods.forEach { good ->
@@ -181,7 +217,9 @@ private fun MarketSection(
                 val cargo = CargoRequest(current.good.symbol, units)
                 if (current.buying) actions.buy(current.ship.symbol, cargo) else actions.sell(current.ship.symbol, cargo)
             },
-            hint = tr(", {0} each", credits(if (current.buying) current.good.purchasePrice else current.good.sellPrice)),
+            hint =
+                tr(", {0} each", credits(if (current.buying) current.good.purchasePrice else current.good.sellPrice)) +
+                    if (current.buying && current.good.symbol == FUEL) tr(". This fuel goes to the hold, not to the tank.") else "",
         ) { trade = null }
     }
 }

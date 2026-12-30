@@ -2,6 +2,32 @@ package com.anjo.spacetraders.ui
 
 val POLISH_MESSAGES =
     mapOf(
+        "Find my ship" to "Znajdź mój statek",
+        "{0} has left this place" to "{0} już stąd odleciał",
+        "Your ships here" to "Twoje statki tutaj",
+        "None of your ships is here. You need one to trade, buy ships or work." to
+            "Nie ma tu twojego statku. Bez niego nie da się tu handlować, kupować ani pracować.",
+        "Flown by a bot" to "Steruje nim bot",
+        "Send a ship here" to "Wyślij tu statek",
+        "A bot flies {0} and can change its cargo at any moment. Stop the bot to trade on your own." to
+            "Statkiem {0} steruje bot i w każdej chwili może zmienić ładunek. Zatrzymaj bota, żeby handlować samodzielnie.",
+        "Fuel in the tank" to "Paliwo w baku",
+        "Fill the tank of {0}" to "Zatankuj do pełna {0}",
+        ". This fuel goes to the hold, not to the tank." to ". To paliwo trafi do ładowni, nie do baku.",
+        "The bot decides where this ship flies and what it carries. Stop the bot to fly it on your own." to
+            "Bot decyduje, dokąd leci statek i co wiezie. Zatrzymaj bota, żeby sterować samodzielnie.",
+        "Find a system" to "Znajdź układ",
+        "Type a part of the symbol, for example UA6" to "Wpisz część symbolu, na przykład UA6",
+        "No such system on the map" to "Nie ma takiego układu na mapie",
+        "Found on the map: {0}" to "Znalezione na mapie: {0}",
+        "In flight" to "W locie",
+        "Working bots" to "Pracujące boty",
+        "Working bots: {0}" to "Pracujące boty: {0}",
+        "Contract" to "Kontrakt",
+        "None" to "Brak",
+        "Time left: {0}" to "Pozostało: {0}",
+        "Cargo of all ships" to "Ładunek wszystkich statków",
+        "The holds are empty." to "Ładownie są puste.",
         ", {0} each" to ", cena za sztukę: {0}",
         "1 day {0}" to "1 doba {0}",
         "A better mining ship with a larger hold." to "Lepszy statek górniczy z większą ładownią.",
@@ -115,7 +141,6 @@ val POLISH_MESSAGES =
         "Fly to the headquarters of your faction and negotiate a contract on the screen of the ship." to
             "Poleć do siedziby swojej frakcji i wynegocjuj kontrakt na ekranie statku.",
         "Flying to {0}, {1} left" to "Leci do {0}, zostało {1}",
-        "For example X1-UA6" to "Na przykład X1-UA6",
         "For example X1-UA6-AB1C" to "Na przykład X1-UA6-AB1C",
         "Found {0} deposits" to "Znalezione złoża: {0}",
         "From 1 to {0}{1}" to "Od 1 do {0}{1}",
@@ -235,7 +260,6 @@ val POLISH_MESSAGES =
         "Supplied {0} units" to "Dostarczono {0} szt.",
         "Supply from {0}" to "Dostarcz z {0}",
         "Survey" to "Zbadaj złoża",
-        "System symbol" to "Symbol układu",
         "The equipment can be changed only at a shipyard." to "Wyposażenie zmienisz tylko w stoczni.",
         "The faction decides where you start and who gives you contracts. It gives no bonus, so choose the one you like." to
             "Od frakcji zależy, w którym układzie zaczniesz i kto da ci kontrakty. Żadna nie daje premii, więc wybierz tę, która ci się podoba.",

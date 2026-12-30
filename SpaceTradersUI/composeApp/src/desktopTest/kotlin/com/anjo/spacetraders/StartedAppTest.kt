@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import com.anjo.spacetraders.api.AccountTokenState
+import com.anjo.spacetraders.api.Bot
 import com.anjo.spacetraders.api.Extraction
 
 @OptIn(ExperimentalTestApi::class)
@@ -33,6 +34,7 @@ abstract class StartedAppTest {
             .on("GET /api/solar-system/X1-UA6/waypoints/X1-UA6-H50", Samples.waypoint)
             .on("GET /api/solar-system/X1-UA6/waypoints/X1-UA6-H50/market", Samples.market)
             .on("GET /api/solar-system/X1-UA6/waypoints/X1-UA6-H50/shipyard", Samples.shipyard)
+            .on("GET /api/automation/bots", emptyList<Bot>())
             .on("GET /api/market/supply-chain", mapOf("IRON" to listOf("IRON_ORE")))
 
     protected fun startedApp(block: ComposeUiTest.() -> Unit) =

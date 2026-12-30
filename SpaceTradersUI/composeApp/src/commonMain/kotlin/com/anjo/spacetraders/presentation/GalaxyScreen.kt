@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.drawText
@@ -50,6 +51,8 @@ import com.anjo.spacetraders.ui.tr
 private val SYSTEM_SYMBOL = Regex("[A-Z0-9]+-[A-Z0-9]+")
 private val STAR = 6.dp
 private val MARGIN = 40.dp
+private val LABEL_DISTANCE = 20.dp
+private const val DIMMED = 0.2f
 
 @Composable
 fun GalaxyContent(
@@ -59,9 +62,11 @@ fun GalaxyContent(
     onOpen: (String) -> Unit,
 ) {
     LoadableContent(state, onRetry) { galaxy ->
+        var query by rememberSaveable { mutableStateOf("") }
+        val found = findSystems(galaxy.systems, query)
         Column {
             Column(Modifier.padding(horizontal = Spacing.medium)) {
-                SystemSearch(onOpen)
+                SystemSearch(query, { query = it }, found, onOpen)
                 if (galaxy.systems.size < galaxy.total) {
                     ActionRow {
                         Note(
@@ -75,34 +80,51 @@ fun GalaxyContent(
                     }
                 }
             }
-            GalaxyMap(galaxy.systems, galaxy.ships, onOpen, Modifier.weight(1f))
+            GalaxyMap(galaxy.systems, galaxy.ships, found, query.isNotBlank(), onOpen, Modifier.weight(1f))
         }
     }
 }
 
-@Composable
-private fun SystemSearch(onOpen: (String) -> Unit) {
-    var symbol by rememberSaveable { mutableStateOf("") }
-    var error by rememberSaveable { mutableStateOf(false) }
+fun findSystems(
+    systems: List<StarSystem>,
+    query: String,
+): Set<String> {
+    val wanted = query.trim()
+    if (wanted.isEmpty()) return emptySet()
+    return systems.map { it.symbol }.filter { it.contains(wanted, ignoreCase = true) }.toSet()
+}
 
-    fun open() {
-        val normalized = symbol.trim().uppercase()
-        error = !SYSTEM_SYMBOL.matches(normalized)
-        if (!error) onOpen(normalized)
-    }
+@Composable
+private fun SystemSearch(
+    query: String,
+    onChange: (String) -> Unit,
+    found: Set<String>,
+    onOpen: (String) -> Unit,
+) {
+    val typed = query.trim().uppercase()
+    val target = found.singleOrNull() ?: typed.takeIf(SYSTEM_SYMBOL::matches)
 
     ActionRow {
         OutlinedTextField(
-            value = symbol,
-            onValueChange = { symbol = it },
-            label = { Text(tr("System symbol")) },
-            isError = error,
-            supportingText = { Text(tr("For example X1-UA6")) },
+            value = query,
+            onValueChange = onChange,
+            label = { Text(tr("Find a system")) },
+            supportingText = {
+                Text(
+                    when {
+                        typed.isEmpty() -> tr("Type a part of the symbol, for example UA6")
+                        found.isEmpty() -> tr("No such system on the map")
+                        else -> tr("Found on the map: {0}", found.size)
+                    },
+                )
+            },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-            keyboardActions = KeyboardActions(onGo = { open() }),
+            keyboardActions = KeyboardActions(onGo = { target?.let(onOpen) }),
         )
-        OutlinedButton(onClick = ::open) { Text(tr("Open system")) }
+        OutlinedButton(onClick = { target?.let(onOpen) }, enabled = target != null) {
+            Text(if (target == null) tr("Open system") else tr("Open system {0}", target))
+        }
     }
 }
 
@@ -110,6 +132,8 @@ private fun SystemSearch(onOpen: (String) -> Unit) {
 private fun GalaxyMap(
     systems: List<StarSystem>,
     ships: List<Ship>,
+    found: Set<String>,
+    searching: Boolean,
     onOpen: (String) -> Unit,
     modifier: Modifier,
 ) {
@@ -121,8 +145,17 @@ private fun GalaxyMap(
         val margin = MARGIN.value * LocalDensity.current.density
         val positions = remember(systems, size) { galaxyPositions(systems, size, margin) }
         Canvas(Modifier.fillMaxSize()) {
-            systems.forEach { drawStar(positions.getValue(it.symbol), STAR.toPx(), starColor(it.type)) }
+            systems.forEach {
+                val alpha = if (searching && it.symbol !in found) DIMMED else 1f
+                drawStar(positions.getValue(it.symbol), STAR.toPx(), starColor(it.type), alpha)
+            }
             val taken = positions.values.mapTo(mutableListOf()) { Rect(it, STAR.toPx()) }
+            found.forEach { symbol ->
+                val layout = measurer.measure(symbol, labelStyle)
+                val place = labelPlace(positions.getValue(symbol), layout.size.toSize(), LABEL_DISTANCE.toPx(), taken) ?: return@forEach
+                taken += place
+                drawText(layout, Color.White, place.topLeft)
+            }
             systems.filter { it.symbol in fleets }.forEach { system ->
                 val layout = measurer.measure(tr("Your ships: {0}", fleets.getValue(system.symbol).size), labelStyle)
                 val place = labelPlace(positions.getValue(system.symbol), layout.size.toSize(), STAR.toPx() * 2, taken)
@@ -139,7 +172,7 @@ private fun GalaxyMap(
             MapNode(
                 positions.getValue(system.symbol),
                 system.symbol,
-                selected = false,
+                selected = system.symbol in found,
                 onPoint = {
                     if (it) {
                         pointed = system.symbol
@@ -150,7 +183,7 @@ private fun GalaxyMap(
                 onClick = { onOpen(system.symbol) },
             )
         }
-        systems.firstOrNull { it.symbol == pointed }?.let { system ->
+        systems.firstOrNull { it.symbol == (pointed ?: found.singleOrNull()) }?.let { system ->
             Callout(positions.getValue(system.symbol), size) {
                 Text(system.symbol, style = MaterialTheme.typography.titleMedium)
                 Text(readable(system.type), color = starColor(system.type))

@@ -52,7 +52,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 private val WIDE_MAP = 800.dp
-private val PANEL_WIDTH = 360.dp
+private val PANEL_WIDTH = 320.dp
 private const val PANEL_SHARE = 0.4f
 private val SERVICE_TRAITS = setOf(Trait.MARKETPLACE, Trait.SHIPYARD)
 
@@ -90,12 +90,26 @@ fun SystemContent(
     onOpenWaypoint: (String) -> Unit,
     onOpenShip: (String) -> Unit,
     onOpenGalaxy: () -> Unit,
+    onOpenSystem: (String) -> Unit,
     initiallySelected: String? = null,
     clock: Clock = Clock.System,
 ) {
     LoadableContent(state, actions::refresh) { current ->
         var selected by rememberSaveable { mutableStateOf(initiallySelected) }
         var filter by rememberSaveable { mutableStateOf(MapFilter.ALL) }
+        var lookedFor by rememberSaveable { mutableStateOf(0) }
+
+        fun findShip() {
+            val ship = current.fleet[lookedFor % current.fleet.size]
+            lookedFor++
+            if (ship.nav.systemSymbol == current.system.symbol) {
+                filter = MapFilter.ALL
+                selected = ship.nav.waypointSymbol
+            } else {
+                onOpenSystem(ship.nav.systemSymbol)
+            }
+        }
+
         val arrival = current.ships.filter { it.nav.isInTransit }.minOfOrNull { it.nav.route.arrival }
         LaunchedEffect(arrival) {
             if (arrival != null) {
@@ -121,13 +135,14 @@ fun SystemContent(
             if (place == null) {
                 SystemPanel(current, shipToSend, onOpenShip, clock)
             } else {
-                PlacePanel(place, current, shipToSend, actions, onOpenWaypoint, onOpenShip)
+                PlacePanel(place, current, shipToSend, actions, onOpenWaypoint, onOpenShip, clock)
             }
         }
         Column {
             Box(Modifier.padding(horizontal = Spacing.medium)) {
                 ActionRow {
                     MapFilter.entries.forEach { FilterChip(it == filter, { filter = it }, { Text(it.label()) }) }
+                    if (current.fleet.isNotEmpty()) FilledTonalButton(onClick = ::findShip) { Text(tr("Find my ship")) }
                     OutlinedButton(onClick = onOpenGalaxy) { Text(tr("Show the galaxy")) }
                 }
             }
@@ -182,6 +197,7 @@ private fun PlacePanel(
     actions: SystemViewModel,
     onOpenWaypoint: (String) -> Unit,
     onOpenShip: (String) -> Unit,
+    clock: Clock,
 ) {
     val details = state.waypoints[place.symbol]
     val services = placeServices(WaypointKind.of(place.type), details)
@@ -204,6 +220,14 @@ private fun PlacePanel(
         }
         here.forEach { ship ->
             ItemRow(ship.symbol, tr("Is here"), onClick = { onOpenShip(ship.symbol) }, leading = { StatusDot(Accent.green) })
+        }
+        state.ships.filter { it.nav.isInTransit && it.nav.waypointSymbol == place.symbol }.forEach { ship ->
+            ItemRow(
+                ship.symbol,
+                navigationLabel(ship.nav, clock),
+                onClick = { onOpenShip(ship.symbol) },
+                leading = { StatusDot(ship.nav.color) },
+            )
         }
         elsewhere.sortedByDescending { it.symbol == shipToSend }.forEach { ship ->
             val distance =

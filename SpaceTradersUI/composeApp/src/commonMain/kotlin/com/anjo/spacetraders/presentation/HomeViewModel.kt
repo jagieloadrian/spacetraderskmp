@@ -72,6 +72,8 @@ fun currentContract(
     .filter { !it.fulfilled && it.terms.deadline > now }
     .maxByOrNull { it.accepted }
 
+suspend fun GameApi.dashboard(clock: Clock) = Dashboard(ships(), bots(), currentContract(contracts(), clock.now()))
+
 class HomeViewModel(
     private val api: GameApi,
     private val clock: Clock = Clock.System,
@@ -111,10 +113,8 @@ class HomeViewModel(
 
     private fun loadPlayer() =
         load(mutablePlayer) {
-            fetchPlayer().also { if (it is Player.Registered) load(mutableDashboard) { fetchDashboard() } }
+            fetchPlayer().also { if (it is Player.Registered) load(mutableDashboard) { api.dashboard(clock) } }
         }
-
-    private suspend fun fetchDashboard() = Dashboard(api.ships(), api.bots(), currentContract(api.contracts(), clock.now()))
 
     private suspend fun fetchPlayer(): Player =
         try {
