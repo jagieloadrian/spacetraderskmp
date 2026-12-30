@@ -1,5 +1,16 @@
 # Project status
 
+## Completed (2026-12-30, understandable UI, branch `feature-14/roadmap`)
+
+- Polish and English, chosen in the top bar or taken from the browser. `tr("English text")` looks up `ui/Polish.kt`; a test fails when a text
+  or a game symbol has no translation. Bot messages and common errors of the game are translated by pattern, the rest stays English.
+- The Map tab shows the system as a solar system: pointing at a place tells what it offers, clicking it sends a ship there.
+  The galaxy view shows the star systems. The list of systems and the list of destinations are gone.
+- Registration shows factions as cards. The own server gives every faction its own description.
+- The home screen names the next step. Ships dock and leave the dock by themselves, the buttons for it are gone.
+- Decision: the title font has no Polish letters, so Polish titles use words without them; a test guards this.
+- To add a language: a value in `Language` with its three maps, and the plural of credits in `Format.kt`.
+
 ## Completed (2026-12-30, review of the service and the server, branch `feature-14/roadmap`)
 
 - All 13 findings of the review are fixed, each with a test: refuelling of small ships, bots that stopped silently, early server resets, contracts without payment, unsellable goods, fuel in trade routes, cooldown answers, flight mode changes and asteroid warnings.
