@@ -1,5 +1,14 @@
 # Project status
 
+## Completed (2026-12-30, navigation, search and summary, branch `feature-14/roadmap`)
+
+- Screens form a stack. The browser and mouse Back and Forward buttons move inside the game.
+- The galaxy search highlights matching systems and dims the others.
+- A side panel shows credits, ships, bots, the contract and the cargo of all ships. Narrow windows show a short strip.
+- The map has a button that finds the player's ships one after another. A place without a ship offers to send one.
+- The market can fill the tank. It warns when a bot flies the ship and refreshes ships every 10 seconds, because an old cargo limit made
+  purchases fail.
+
 ## Completed (2026-12-30, understandable UI, branch `feature-14/roadmap`)
 
 - Polish and English, chosen in the top bar or taken from the browser. `tr("English text")` looks up `ui/Polish.kt`; a test fails when a text
@@ -103,6 +112,9 @@
 - `roadmap.md` added, then revised against official docs (getting-started, OpenAPI v2.3.0, rate limits, changelog): phases 0–8.
 
 ## Decisions
+
+- In the browser the in-game Back uses the browser history, so both histories stay equal. A page reload starts again at the login screen.
+- The summary panel reloads every 15 seconds and after every action.
 
 - The sign-in without a password lives in the source set `local` and only in the image `spacetraders-local`. The server image does not contain it.
 - The local edition answers only requests addressed to `localhost` and refuses changes sent by other websites.
