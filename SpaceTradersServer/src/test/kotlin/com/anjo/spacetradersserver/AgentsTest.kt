@@ -5,6 +5,7 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.longs.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
 import kotlin.time.Duration.Companion.days
@@ -130,5 +131,19 @@ class AgentsTest {
             get("/systems?limit=21").status shouldBe 422
             get("/systems?page=0").status shouldBe 422
             get("/systems?page=2147483647").read<List<StarSystem>>() shouldHaveSize 0
+        }
+
+    @Test
+    fun `should show the current description when the universe was saved with an old one`() =
+        playing {
+            // given
+            world.play {
+                val old = game.factions.map { it.copy(description = "Old text") }
+                put(Kinds.game, GAME_ID, game.copy(factions = old))
+            }
+
+            // then
+            get("/factions").read<List<Faction>>().map { it.description }.toSet() shouldHaveSize 5
+            get("/factions/VOID").read<Faction>().description shouldContain "Nomads"
         }
 }

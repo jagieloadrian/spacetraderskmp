@@ -7,7 +7,7 @@ import java.security.SecureRandom
 import java.util.Base64
 
 private const val TOKEN_BYTES = 32
-private const val GAME_ID = "current"
+const val GAME_ID = "current"
 private const val TOKEN_PREFIX = "agent-"
 private const val FIRST_PURCHASE = "SHIP_MINING_DRONE"
 private val CALLSIGN = Regex("[A-Z0-9_-]{3,14}")

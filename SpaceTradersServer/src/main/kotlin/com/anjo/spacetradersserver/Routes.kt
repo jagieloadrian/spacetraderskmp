@@ -292,10 +292,20 @@ private fun Route.publicRoutes(
     }
     get("/agents") { respondPage(asGuest { all(Kinds.agent).values.map { it.agent }.sortedBy { it.symbol } }) }
     get("/agents/{agent}") { respondData(asGuest { json(agent(path("agent")).agent) }) }
-    get("/factions") { respondPage(asGuest { game.factions }) }
+    get("/factions") { respondPage(asGuest { game.factions.map(::withDescription) }) }
     get("/factions/{faction}") {
         respondData(
-            asGuest { json(game.factions.firstOrNull { it.symbol == path("faction") } ?: notFound("Faction ${path("faction")}")) },
+            asGuest {
+                json(
+                    game.factions
+                        .firstOrNull {
+                            it.symbol ==
+                                path(
+                                    "faction",
+                                )
+                        }?.let(::withDescription) ?: notFound("Faction ${path("faction")}"),
+                )
+            },
         )
     }
     get("/market/supply-chain") { respondData(fields("exportToImportMap" to json(Catalog.supplyChain))) }

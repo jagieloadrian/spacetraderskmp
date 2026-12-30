@@ -21,11 +21,11 @@ private val CONSUMER_GOODS = listOf("FOOD", "CLOTHING", "MEDICINE", "JEWELRY", "
 private val INDUSTRY = Catalog.supplyChain.keys - "FUEL"
 private val FACTIONS =
     listOf(
-        "COSMIC" to "Cosmic Engineers",
-        "VOID" to "Voidfarers",
-        "GALACTIC" to "Galactic Alliance",
-        "QUANTUM" to "Quantum Federation",
-        "DOMINION" to "Stellar Dominion",
+        Triple("COSMIC", "Cosmic Engineers", "Scientists and engineers who turn dead worlds into places to live."),
+        Triple("VOID", "Voidfarers", "Nomads who live on ships and know every quiet route between the stars."),
+        Triple("GALACTIC", "Galactic Alliance", "Many small nations that trade together and protect each other."),
+        Triple("QUANTUM", "Quantum Federation", "Researchers who believe that every problem has a technical solution."),
+        Triple("DOMINION", "Stellar Dominion", "A proud military empire that values order, discipline and strong fleets."),
     )
 private val FACTION_TRAITS =
     listOf("INNOVATIVE", "BOLD", "CURIOUS", "COMMERCIAL", "FREE_MARKETS", "INDUSTRIOUS", "EXPLORATORY", "WELCOMING")
@@ -58,6 +58,9 @@ class Universe(
     val gates: List<JumpGate>,
     val constructions: List<Construction>,
 )
+
+fun withDescription(faction: Faction) =
+    faction.copy(description = FACTIONS.firstOrNull { it.first == faction.symbol }?.third ?: faction.description)
 
 fun generateUniverse(
     seed: Long,
@@ -104,7 +107,7 @@ private class UniverseGenerator(
         val plans = placeSystems()
         plans.forEach { if (it.faction == null) fillRemote(it) else fillHome(it) }
         val factions =
-            FACTIONS.map { (symbol, name) ->
+            FACTIONS.map { (symbol, name, description) ->
                 val headquarters =
                     plans
                         .first { it.faction == symbol }
@@ -112,7 +115,7 @@ private class UniverseGenerator(
                         .first()
                         .symbol
                 val traits = FACTION_TRAITS.shuffled(random).take(3).map { described(it, "Faction trait") }
-                Faction(symbol, name, "$name recruits new agents in this universe.", headquarters, traits, isRecruiting = true)
+                Faction(symbol, name, description, headquarters, traits, isRecruiting = true)
             }
         val homeGates = plans.filter { it.faction != null }.map { gateOf(it) }
         val materials = listOf(ConstructionMaterial("FAB_MATS", 1600), ConstructionMaterial("ADVANCED_CIRCUITRY", 400))
