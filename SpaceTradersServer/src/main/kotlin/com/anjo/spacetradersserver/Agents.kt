@@ -8,6 +8,8 @@ import java.util.Base64
 
 private const val TOKEN_BYTES = 32
 private const val GAME_ID = "current"
+private const val TOKEN_PREFIX = "agent-"
+private const val FIRST_PURCHASE = "SHIP_MINING_DRONE"
 private val CALLSIGN = Regex("[A-Z0-9_-]{3,14}")
 
 @Serializable
@@ -50,39 +52,49 @@ fun Turn.register(
     request: RegisterRequest,
     accountToken: String?,
 ): Registered {
-    if (!sameSecret(accountToken, settings.accountToken)) {
-        gameError(4104, "The account token is not valid", HttpStatusCode.Unauthorized)
+    when {
+        accountToken == null -> unauthorized(4103, "An account token is required")
+        accountToken.startsWith(TOKEN_PREFIX) -> unauthorized(4105, "The registration needs an account token, an agent token was given")
+        !sameSecret(accountToken, settings.accountToken) -> unauthorized(4100, "The account token is not valid")
     }
     val symbol = request.symbol.uppercase()
-    if (!CALLSIGN.matches(symbol)) gameError(422, "The symbol needs 3 to 14 letters, digits, hyphens or underscores", UNPROCESSABLE)
+    if (!CALLSIGN.matches(symbol)) invalidInput("The symbol needs 3 to 14 letters, digits, hyphens or underscores")
     if (find(Kinds.agent, symbol) != null) gameError(4111, "Agent $symbol already exists", HttpStatusCode.Conflict)
     val faction =
         game.factions.firstOrNull { it.symbol == request.faction }
-            ?: gameError(422, "Faction ${request.faction} does not recruit agents", UNPROCESSABLE)
+            ?: invalidInput("Faction ${request.faction} does not recruit agents")
     val headquarters = checkNotNull(faction.headquarters)
     val token = newToken()
     save(AgentRecord(Agent(symbol, headquarters, settings.startingCredits, faction.symbol, 0), hash(token)))
-    val command = buildShip(symbol, "SHIP_COMMAND_FRIGATE", headquarters, "IN_ORBIT")
-    val port = find(Kinds.system, command.nav.systemSymbol)!!.waypoints.first { find(Kinds.shipyard, it.symbol) != null }
-    val probe = buildShip(symbol, "SHIP_PROBE", port.symbol, "DOCKED")
+    val command = buildShip(symbol, "SHIP_COMMAND_FRIGATE", headquarters, "DOCKED")
+    val yard =
+        system(command.nav.systemSymbol).waypoints.first { find(Kinds.shipyard, it.symbol)?.types.orEmpty().contains(FIRST_PURCHASE) }
+    val probe = buildShip(symbol, "SHIP_PROBE", yard.symbol, "DOCKED")
     return Registered(agent(symbol).agent, offerContract(symbol, command), faction, listOf(command, probe), token)
 }
 
 private fun Turn.newToken(): String {
     val secret = ByteArray(TOKEN_BYTES).also(SecureRandom()::nextBytes)
-    return "agent-${game.resetId}.${Base64.getUrlEncoder().withoutPadding().encodeToString(secret)}"
+    return "$TOKEN_PREFIX${game.resetId}.${Base64.getUrlEncoder().withoutPadding().encodeToString(secret)}"
 }
 
 fun Turn.authenticate(token: String?): String {
-    if (token.isNullOrBlank()) gameError(4100, "An agent token is required", HttpStatusCode.Unauthorized)
+    if (token == null) unauthorized(4103, "An agent token is required")
+    if (!token.startsWith(TOKEN_PREFIX)) unauthorized(4100, "The token could not be read")
+    if (!token.startsWith("$TOKEN_PREFIX${game.resetId}.")) unauthorized(4113, "The token belongs to an earlier server reset")
     val hash = hash(token)
     return all(Kinds.agent)
         .values
         .firstOrNull { it.tokenHash == hash }
         ?.agent
         ?.symbol
-        ?: gameError(4104, "The token is not valid in the current server reset", HttpStatusCode.Unauthorized)
+        ?: unauthorized(4104, "The token is not valid")
 }
+
+private fun unauthorized(
+    code: Int,
+    message: String,
+): Nothing = gameError(code, message, HttpStatusCode.Unauthorized)
 
 fun Turn.agent(symbol: String): AgentRecord = find(Kinds.agent, symbol) ?: notFound("Agent $symbol")
 
@@ -110,5 +122,3 @@ fun sameSecret(
 
 private fun hash(token: String): String =
     Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(token.toByteArray()))
-
-val UNPROCESSABLE = HttpStatusCode.UnprocessableEntity

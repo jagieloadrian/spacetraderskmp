@@ -17,6 +17,7 @@ data class Agent(
     val credits: Long,
     val startingFaction: String,
     val shipCount: Int,
+    val accountId: String = "local",
 )
 
 @Serializable
@@ -93,6 +94,8 @@ data class StarSystem(
     val y: Int,
     val waypoints: List<SystemWaypoint>,
     val factions: List<Symbol>,
+    val constellation: String = "",
+    val name: String = "",
 )
 
 @Serializable
@@ -162,6 +165,14 @@ data class Crew(
     val rotation: String = "STRICT",
     val morale: Int = 100,
     val wages: Int = 0,
+)
+
+@Serializable
+data class ConditionEvent(
+    val symbol: String,
+    val component: String,
+    val name: String,
+    val description: String,
 )
 
 @Serializable

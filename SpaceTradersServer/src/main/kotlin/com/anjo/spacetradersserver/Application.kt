@@ -107,7 +107,7 @@ private fun Route.adminRoutes(
         val seed =
             call.request.queryParameters["seed"]?.let {
                 it.toLongOrNull()
-                    ?: gameError(422, "The seed is not a number", UNPROCESSABLE)
+                    ?: invalidInput("The seed is not a number")
             }
         val resetId =
             world.play {

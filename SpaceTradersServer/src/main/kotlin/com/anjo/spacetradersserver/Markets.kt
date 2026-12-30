@@ -1,6 +1,5 @@
 package com.anjo.spacetradersserver
 
-import io.ktor.http.HttpStatusCode
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.exp
@@ -46,7 +45,7 @@ private fun target(
 }
 
 fun Turn.marketGoods(symbol: String): List<GoodState> {
-    val goods = find(Kinds.market, symbol)?.goods ?: gameError(4603, "Waypoint $symbol has no market", HttpStatusCode.NotFound)
+    val goods = find(Kinds.market, symbol)?.goods ?: notFound("Market at $symbol")
     val (exports, others) = goods.partition { it.type == "EXPORT" }
     val settled = others.map { settle(it, others) }
     return exports.map { settle(it, settled) } + settled

@@ -29,6 +29,7 @@ private val FACTIONS =
     )
 private val FACTION_TRAITS =
     listOf("INNOVATIVE", "BOLD", "CURIOUS", "COMMERCIAL", "FREE_MARKETS", "INDUSTRIOUS", "EXPLORATORY", "WELCOMING")
+private val CONSTELLATIONS = listOf("Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta", "Iota", "Kappa")
 private val STATION_SHIPS = listOf("SHIP_PROBE", "SHIP_LIGHT_SHUTTLE", "SHIP_LIGHT_HAULER")
 private val MINING_SHIPS = listOf("SHIP_MINING_DRONE", "SHIP_SIPHON_DRONE", "SHIP_SURVEYOR", "SHIP_ORE_HOUND")
 private val LARGE_SHIPS =
@@ -83,6 +84,8 @@ private class SystemPlan(
     val x: Int,
     val y: Int,
     val faction: String?,
+    val constellation: String,
+    val name: String,
 ) {
     val bodies = mutableListOf<Body>()
     var groups = 0
@@ -112,7 +115,7 @@ private class UniverseGenerator(
                 Faction(symbol, name, "$name recruits new agents in this universe.", headquarters, traits, isRecruiting = true)
             }
         val homeGates = plans.filter { it.faction != null }.map { gateOf(it) }
-        val materials = listOf(ConstructionMaterial("FAB_MATS", 400), ConstructionMaterial("ADVANCED_CIRCUITRY", 100))
+        val materials = listOf(ConstructionMaterial("FAB_MATS", 1600), ConstructionMaterial("ADVANCED_CIRCUITRY", 400))
         return Universe(
             factions,
             plans.map(::toSystem),
@@ -131,7 +134,15 @@ private class UniverseGenerator(
         return symbols.mapIndexed { index, symbol ->
             val angle = random.nextDouble(2 * PI)
             val reach = radius * kotlin.math.sqrt(random.nextDouble())
-            SystemPlan(symbol, (reach * cos(angle)).roundToInt(), (reach * sin(angle)).roundToInt(), FACTIONS.getOrNull(index)?.first)
+            val constellation = CONSTELLATIONS[index % CONSTELLATIONS.size]
+            SystemPlan(
+                symbol,
+                (reach * cos(angle)).roundToInt(),
+                (reach * sin(angle)).roundToInt(),
+                FACTIONS.getOrNull(index)?.first,
+                constellation,
+                "$constellation ${index / CONSTELLATIONS.size + 1}",
+            )
         }
     }
 
@@ -287,6 +298,8 @@ private class UniverseGenerator(
                 SystemWaypoint(body.symbol, body.type, body.x, body.y, body.orbitals.map { Symbol(it.symbol) }, body.parent?.symbol)
             },
             listOfNotNull(plan.faction?.let(::Symbol)),
+            plan.constellation,
+            plan.name,
         )
 
     private fun toWaypoint(

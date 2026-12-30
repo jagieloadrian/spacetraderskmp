@@ -48,7 +48,7 @@ class AgentsTest {
             register("OTHER")
 
             // then
-            get("/my/ships/TESTER-1").status shouldBe 404
+            get("/my/ships/TESTER-1").status shouldBe 403
             get("/my/ships").read<List<Ship>>().map { it.symbol } shouldContainExactly listOf("OTHER-1", "OTHER-2")
         }
 
@@ -64,7 +64,8 @@ class AgentsTest {
             clock.advance(8.days)
 
             // then
-            get("/my/agent").status shouldBe 401
+            get("/my/agent").errorCode shouldBe 4113
+            token = null
             world.play { game.resetId } shouldNotBe oldReset
             get("/agents").read<List<Agent>>() shouldHaveSize 0
             register()
@@ -77,13 +78,13 @@ class AgentsTest {
         var token: String? = null
         playing(store = store) {
             register()
-            post("/my/ships/TESTER-1/dock").status shouldBe 200
+            post("/my/ships/TESTER-1/orbit").status shouldBe 200
             token = this.token
             store.saved.values.forEach { it shouldNotContain checkNotNull(token) }
         }
         playing(store = store) {
             this.token = token
-            ship("TESTER-1").nav.status shouldBe "DOCKED"
+            ship("TESTER-1").nav.status shouldBe "IN_ORBIT"
         }
     }
 

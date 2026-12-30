@@ -11,11 +11,10 @@ private const val COOLDOWN_BASE = 60
 private const val COOLDOWN_PER_POWER = 10
 private const val REFINE_INPUT = 100
 private const val REFINE_OUTPUT = 10
+private const val ASTEROID_LIMIT = 10.0
+private const val ENGINEERED_LIMIT = 20.0
+private const val WARNING_SHARE = 0.7
 private const val REFINE_COOLDOWN = 60
-private const val STRESS_LIMIT = 100.0
-private const val UNSTABLE_STRESS = 60.0
-private const val STRESS_RECOVERY_PER_HOUR = 0.35
-private const val STRESS_PER_UNIT = 0.08
 private val SURVEY_LIFETIME = 20..60
 private val SURVEY_USES = mapOf("SMALL" to 8, "MODERATE" to 20, "LARGE" to 45)
 
@@ -23,26 +22,40 @@ data class Extracted(
     val ship: Ship,
     val extraction: Extraction,
     val modifiers: List<Trait>,
+    val events: List<ConditionEvent>,
 )
 
 private fun Ship.mounted(kind: String): List<Mount> = mounts.filter { it.symbol.startsWith("MOUNT_$kind") }
 
-private fun Ship.requireMount(kind: String): List<Mount> =
-    mounted(kind).ifEmpty { gameError(4227, "Ship $symbol has no ${readable(kind).lowercase()}") }
+private fun Ship.requireMount(
+    kind: String,
+    code: Int,
+): List<Mount> = mounted(kind).ifEmpty { gameError(code, "Ship $symbol has no ${readable(kind).lowercase()}") }
+
+private fun Ship.requireModule(
+    symbol: String,
+    code: Int,
+) {
+    if (modules.none { it.symbol == symbol }) gameError(code, "Ship ${this.symbol} has no ${readable(symbol).lowercase()}")
+}
 
 private fun effortCooldown(mounts: List<Mount>) = COOLDOWN_BASE + COOLDOWN_PER_POWER * mounts.sumOf { it.requirements.power }
 
-private fun Turn.deposits(waypoint: Waypoint): List<String> =
+private fun deposits(
+    waypoint: Waypoint,
+    code: Int = 4205,
+): List<String> =
     waypoint.traits.flatMap { Catalog.deposits[it.symbol].orEmpty() }.ifEmpty {
-        gameError(4205, "Waypoint ${waypoint.symbol} has no deposits")
+        gameError(code, "Waypoint ${waypoint.symbol} has no deposits")
     }
 
 fun Turn.survey(ship: Ship): Pair<Ship, List<Survey>> {
-    ship.requireOrbit()
+    ship.requireArrived()
+    if (ship.nav.status != "IN_ORBIT") gameError(4223, "Ship ${ship.symbol} must be in orbit to survey")
     ship.requireReady()
-    val surveyors = ship.requireMount("SURVEYOR")
+    val surveyors = ship.requireMount("SURVEYOR", 4240)
     val waypoint = waypoint(ship.nav.waypointSymbol)
-    val goods = deposits(waypoint)
+    val goods = deposits(waypoint, 4222)
     all(Kinds.survey).filterValues { it.survey.expiration <= now }.keys.forEach { remove(Kinds.survey, it) }
     val surveys =
         List(surveyors.sumOf { it.strength }) {
@@ -62,24 +75,24 @@ fun Turn.extract(
 ): Extracted {
     ship.requireOrbit()
     ship.requireReady()
-    val lasers = ship.requireMount("MINING_LASER")
+    val lasers = ship.requireMount("MINING_LASER", 4243)
+    ship.requireModule("MODULE_MINERAL_PROCESSOR_I", 4242)
     if (ship.freeSpace == 0) gameError(4228, "The cargo hold of ship ${ship.symbol} is full")
     val record = checkNotNull(find(Kinds.waypoint, ship.nav.waypointSymbol))
     val goods = if (survey == null) deposits(record.waypoint) else useSurvey(survey, record.waypoint.symbol)
     val stress = stress(record)
-    if (stress >= STRESS_LIMIT) {
+    val limit = if (record.waypoint.type == "ENGINEERED_ASTEROID") ENGINEERED_LIMIT else ASTEROID_LIMIT
+    if (stress >= limit) {
         gameError(4253, "Waypoint ${record.waypoint.symbol} is unstable and cannot be mined now", HttpStatusCode.Conflict)
     }
     val units = yieldOf(lasers, ship)
     val good = goods.random(random)
-    val endless = record.waypoint.type == "ENGINEERED_ASTEROID"
-    val modifiers = if (endless) emptyList() else modifiers(stress + units * STRESS_PER_UNIT)
-    if (!endless) {
-        val waypoint = record.waypoint.copy(modifiers = modifiers)
-        put(Kinds.waypoint, waypoint.symbol, WaypointRecord(waypoint, stress + units * STRESS_PER_UNIT, now))
-    }
-    val mined = save(ship.load(good, units).copy(cooldown = cooldown(ship, effortCooldown(lasers))))
-    return Extracted(mined, Extraction(ship.symbol, Yield(good, units)), modifiers)
+    val modifiers = modifiers((stress + 1) / limit)
+    val waypoint = record.waypoint.copy(modifiers = modifiers)
+    put(Kinds.waypoint, waypoint.symbol, WaypointRecord(waypoint, stress + 1, now))
+    val (strained, events) = strain(ship)
+    val mined = save(strained.load(good, units).copy(cooldown = cooldown(ship, effortCooldown(lasers))))
+    return Extracted(mined, Extraction(ship.symbol, Yield(good, units)), modifiers, events)
 }
 
 private fun Turn.yieldOf(
@@ -92,13 +105,13 @@ private fun Turn.yieldOf(
 
 private fun Turn.stress(record: WaypointRecord): Double {
     val since = record.stressAt ?: return 0.0
-    return record.stress * exp(-(now - since).toDouble(DurationUnit.HOURS) * settings.timeScale * STRESS_RECOVERY_PER_HOUR)
+    return record.stress * exp(-(now - since).toDouble(DurationUnit.MINUTES) * settings.timeScale)
 }
 
-private fun modifiers(stress: Double): List<Trait> =
+private fun modifiers(load: Double): List<Trait> =
     when {
-        stress >= STRESS_LIMIT -> listOf(described("CRITICAL_LIMIT", "Modifier"))
-        stress >= UNSTABLE_STRESS -> listOf(described("UNSTABLE", "Modifier"))
+        load >= 1 -> listOf(described("UNSTABLE", "Modifier"))
+        load >= WARNING_SHARE -> listOf(described("CRITICAL_LIMIT", "Modifier"))
         else -> emptyList()
     }
 
@@ -106,7 +119,7 @@ private fun Turn.useSurvey(
     survey: Survey,
     waypoint: String,
 ): List<String> {
-    if (survey.symbol != waypoint) gameError(4222, "The survey belongs to ${survey.symbol}")
+    if (survey.symbol != waypoint) gameError(4270, "The survey belongs to ${survey.symbol}")
     if (survey.expiration <= now) gameError(4221, "The survey ${survey.signature} has expired")
     val record =
         find(Kinds.survey, survey.signature) ?: gameError(4224, "The survey ${survey.signature} is exhausted", HttpStatusCode.Conflict)
@@ -124,12 +137,14 @@ private fun Turn.useSurvey(
 fun Turn.siphon(ship: Ship): Extracted {
     ship.requireOrbit()
     ship.requireReady()
-    val siphons = ship.requireMount("GAS_SIPHON")
-    if (waypoint(ship.nav.waypointSymbol).type != "GAS_GIANT") gameError(4232, "Gas can be siphoned only at a gas giant")
+    val siphons = ship.requireMount("GAS_SIPHON", 4258)
+    ship.requireModule("MODULE_GAS_PROCESSOR_I", 4257)
+    if (waypoint(ship.nav.waypointSymbol).type != "GAS_GIANT") gameError(4259, "Gas can be siphoned only at a gas giant")
     if (ship.freeSpace == 0) gameError(4228, "The cargo hold of ship ${ship.symbol} is full")
     val gas = Yield(Catalog.gases.random(random), yieldOf(siphons, ship))
-    val filled = save(ship.load(gas.symbol, gas.units).copy(cooldown = cooldown(ship, effortCooldown(siphons))))
-    return Extracted(filled, Extraction(ship.symbol, gas), emptyList())
+    val (strained, events) = strain(ship)
+    val filled = save(strained.load(gas.symbol, gas.units).copy(cooldown = cooldown(ship, effortCooldown(siphons))))
+    return Extracted(filled, Extraction(ship.symbol, gas), emptyList(), events)
 }
 
 data class Refined(
@@ -144,10 +159,10 @@ fun Turn.refine(
 ): Refined {
     ship.requireArrived()
     ship.requireReady()
+    val input = if (product == "FUEL") "HYDROCARBON" else "${product}_ORE"
+    if (!Catalog.isGood(product) || !Catalog.isGood(input)) invalidInput("$product cannot be refined")
     val refinery = if (product == "FUEL") "MODULE_FUEL_REFINERY_I" else "MODULE_ORE_REFINERY_I"
     if (ship.modules.none { it.symbol == refinery }) gameError(4239, "Ship ${ship.symbol} needs the module $refinery")
-    val input = if (product == "FUEL") "HYDROCARBON" else "${product}_ORE"
-    if (!Catalog.isGood(product) || !Catalog.isGood(input)) gameError(422, "$product cannot be refined", UNPROCESSABLE)
     val refined = ship.unload(input, REFINE_INPUT).load(product, REFINE_OUTPUT)
     return Refined(
         save(refined.copy(cooldown = cooldown(ship, REFINE_COOLDOWN))),

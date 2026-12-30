@@ -72,6 +72,7 @@ class EconomyTest {
         playing {
             register()
             val symbol = exporter("IRON")
+            post("$SHIP/orbit")
             post("$SHIP/purchase", "symbol" to "IRON", "units" to 1).errorCode shouldBe 4244
             place("TESTER-1", symbol)
             post("$SHIP/purchase", "symbol" to "IRON", "units" to 0).status shouldBe 422
@@ -100,8 +101,7 @@ class EconomyTest {
                                 "SHIP_MINING_DRONE" in it.value.types
                         }.key
                 }
-            post("/my/ships", "shipType" to "SHIP_MINING_DRONE", "waypointSymbol" to yard).errorCode shouldBe 4248
-            place("TESTER-2", yard)
+            ship("TESTER-2").nav.waypointSymbol shouldBe yard
 
             // when
             val bought = post("/my/ships", "shipType" to "SHIP_MINING_DRONE", "waypointSymbol" to yard)
@@ -196,14 +196,14 @@ class EconomyTest {
             post("$SHIP/modules/remove", "symbol" to "MODULE_CARGO_HOLD_II").errorCode shouldBe 4217
             post("$SHIP/modules/install", "symbol" to "NOTHING").status shouldBe 422
             ship("TESTER-1").mounts shouldHaveSize 5
-            credits() shouldBe start - 1000
+            credits() shouldBe start - 100
             change("TESTER-1") { it.copy(frame = it.frame.copy(condition = 0.2)) }
             val price = get("$SHIP/repair").read<ServiceTransaction>("transaction").totalPrice
             price shouldBeGreaterThan 0
             post("$SHIP/repair").read<Ship>("ship").frame.condition shouldBe 1.0
-            credits() shouldBe start - 1000 - price
+            credits() shouldBe start - 100 - price
             post("$SHIP/scrap").status shouldBe 200
-            get(SHIP).status shouldBe 404
+            get(SHIP).status shouldBe 403
             withClue("ship count") { get("/my/agent").read<Agent>().shipCount shouldBe 1 }
         }
 }

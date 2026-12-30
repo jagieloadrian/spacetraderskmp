@@ -4,11 +4,11 @@ import io.ktor.http.HttpStatusCode
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.days
 
-private const val ADVANCE_SHARE = 0.2
+private const val ADVANCE_SHARE = 0.16
 private const val BASE_REWARD = 4000
 private const val MARKUP = 1.9
 private val CONTRACT_VALUE = 9_000..45_000
-private val MINED_GOODS = listOf("IRON_ORE", "COPPER_ORE", "ALUMINUM_ORE", "QUARTZ_SAND", "SILICON_CRYSTALS")
+private val MINED_GOODS = listOf("IRON_ORE", "COPPER_ORE", "ALUMINUM_ORE")
 
 private fun Turn.isOpen(contract: Contract) =
     !contract.fulfilled && (if (contract.accepted) contract.terms.deadline else contract.deadlineToAccept) > now
@@ -33,7 +33,7 @@ private fun Turn.save(
 
 fun Turn.negotiate(ship: Ship): Contract {
     ship.requireArrived()
-    if (waypoint(ship.nav.waypointSymbol).faction == null) gameError(4235, "No faction offers contracts at ${ship.nav.waypointSymbol}")
+    if (waypoint(ship.nav.waypointSymbol).faction == null) gameError(4700, "No faction offers contracts at ${ship.nav.waypointSymbol}")
     return offerContract(ship.owner, ship)
 }
 
@@ -47,10 +47,17 @@ fun Turn.offerContract(
             .waypoints
             .mapNotNull { waypoint -> find(Kinds.market, waypoint.symbol)?.let { waypoint.symbol to it.goods } }
     val exported = goods.flatMap { (_, offers) -> offers.filter { it.type == "EXPORT" }.map { it.symbol } }
-    val wanted = if (random.nextBoolean() || exported.isEmpty()) MINED_GOODS.random(random) else exported.random(random)
+    val wanted =
+        if (contracts(owner).isEmpty() || random.nextBoolean() ||
+            exported.isEmpty()
+        ) {
+            MINED_GOODS.random(random)
+        } else {
+            exported.random(random)
+        }
     val markets = goods.filter { (_, offers) -> offers.size > 2 && offers.none { it.symbol == wanted && it.type == "EXPORT" } }
     val buyers = markets.filter { (_, offers) -> offers.any { it.symbol == wanted } }.ifEmpty { markets }
-    val destination = buyers.randomOrNull(random)?.first ?: gameError(4235, "No market in this system needs a delivery")
+    val destination = buyers.randomOrNull(random)?.first ?: gameError(4700, "No market in this system needs a delivery")
     val units = (CONTRACT_VALUE.random(random) / Catalog.price(wanted)).coerceIn(5, 120)
     val reward = BASE_REWARD + (units * Catalog.price(wanted) * MARKUP).roundToInt()
     val advance = (reward * ADVANCE_SHARE).roundToInt()

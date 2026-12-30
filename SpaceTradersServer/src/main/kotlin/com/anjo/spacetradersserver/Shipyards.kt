@@ -1,18 +1,13 @@
 package com.anjo.spacetradersserver
 
-import io.ktor.http.HttpStatusCode
 import kotlin.math.roundToInt
 
-private const val MODIFICATION_FEE = 1000
+private const val MODIFICATION_FEE = 100
 private const val SHIP_MARKUP = 1.1
 private const val SCRAP_SHARE = 0.4
+private const val INTEGRITY_LOSS = 0.02
 private const val REPAIR_SHARE = 0.2
 private const val KEPT_TRANSACTIONS = 20
-
-private fun Turn.shipyardAt(symbol: String): ShipyardRecord {
-    waypoint(symbol)
-    return find(Kinds.shipyard, symbol) ?: gameError(4246, "Waypoint $symbol has no shipyard", HttpStatusCode.NotFound)
-}
 
 private fun Turn.isPresent(
     owner: String,
@@ -25,7 +20,8 @@ fun Turn.shipyard(
     symbol: String,
     viewer: String?,
 ): Shipyard {
-    val record = shipyardAt(symbol)
+    waypoint(symbol)
+    val record = find(Kinds.shipyard, symbol) ?: notFound("Shipyard at $symbol")
     val types = record.types.map(::ShipTypeReference)
     if (viewer == null || !isPresent(viewer, symbol)) return Shipyard(symbol, types, modificationsFee = MODIFICATION_FEE)
     val ships =
@@ -60,9 +56,10 @@ fun Turn.purchaseShip(
     type: String,
     at: String,
 ): BoughtShip {
-    val record = shipyardAt(at)
-    if (type !in record.types) gameError(4247, "The shipyard at $at does not sell $type")
-    if (!isPresent(owner, at)) gameError(4248, "One of your ships must be at $at")
+    if (type !in Catalog.ships) invalidInput("Ship type $type does not exist")
+    if (!isPresent(owner, at)) gameError(4245, "One of your ships must be at $at")
+    val record = find(Kinds.shipyard, at)
+    if (record == null || type !in record.types) gameError(4605, "The shipyard at $at does not sell $type")
     val price = shipPrice(Catalog.ships.getValue(type))
     pay(owner, price, 4216)
     val ship = buildShip(owner, type, at, "DOCKED")
@@ -77,9 +74,12 @@ data class Serviced(
     val transaction: ServiceTransaction,
 )
 
-private fun Turn.requireShipyard(ship: Ship) {
+private fun Turn.requireShipyard(
+    ship: Ship,
+    code: Int,
+) {
     ship.requireDocked()
-    shipyardAt(ship.nav.waypointSymbol)
+    if (find(Kinds.shipyard, ship.nav.waypointSymbol) == null) gameError(code, "Ship ${ship.symbol} is not at a waypoint with a shipyard")
 }
 
 private fun Ship.requireBalance() {
@@ -92,54 +92,72 @@ private fun Ship.requireBalance() {
     if (cargo.units > cargo.capacity) gameError(4217, "The cargo of ship $symbol does not fit any more")
 }
 
+private enum class PartKind(
+    val noShipyard: Int,
+    val notInstalled: Int,
+    val insufficientCredits: Int,
+) {
+    MOUNT(4246, 4247, 4248),
+    MODULE(4266, 4267, 4268),
+}
+
 private fun Turn.modify(
     ship: Ship,
     part: String,
+    kind: PartKind,
     change: (Ship) -> Ship,
 ): Serviced {
-    requireShipyard(ship)
+    requireShipyard(ship, kind.noShipyard)
     val changed = change(ship).let { it.copy(cargo = it.cargo.copy(capacity = capacityOf(it.modules))) }
     changed.requireBalance()
-    val agent = pay(ship.owner, MODIFICATION_FEE)
+    val agent = pay(ship.owner, MODIFICATION_FEE, kind.insufficientCredits)
     return Serviced(save(changed), agent, ServiceTransaction(ship.nav.waypointSymbol, ship.symbol, part, MODIFICATION_FEE, now))
 }
+
+private fun notInstalled(
+    ship: Ship,
+    symbol: String,
+    kind: PartKind,
+): Nothing = gameError(kind.notInstalled, "Ship ${ship.symbol} has no $symbol")
 
 fun Turn.installMount(
     ship: Ship,
     symbol: String,
 ): Serviced {
-    val mount = Catalog.mounts[symbol] ?: gameError(422, "Mount $symbol does not exist", UNPROCESSABLE)
-    return modify(ship, symbol) { it.unload(symbol, 1).copy(mounts = it.mounts + mount) }
+    val mount = Catalog.mounts[symbol] ?: invalidInput("Mount $symbol does not exist")
+    return modify(ship, symbol, PartKind.MOUNT) { it.unload(symbol, 1).copy(mounts = it.mounts + mount) }
 }
 
 fun Turn.removeMount(
     ship: Ship,
     symbol: String,
-): Serviced {
-    val mount = ship.mounts.firstOrNull { it.symbol == symbol } ?: gameError(4227, "Ship ${ship.symbol} has no $symbol")
-    return modify(ship, symbol) { it.load(symbol, 1).copy(mounts = it.mounts - mount) }
-}
+): Serviced =
+    modify(ship, symbol, PartKind.MOUNT) {
+        val mount = it.mounts.firstOrNull { fitted -> fitted.symbol == symbol } ?: notInstalled(it, symbol, PartKind.MOUNT)
+        it.load(symbol, 1).copy(mounts = it.mounts - mount)
+    }
 
 fun Turn.installModule(
     ship: Ship,
     symbol: String,
 ): Serviced {
-    val module = Catalog.modules[symbol] ?: gameError(422, "Module $symbol does not exist", UNPROCESSABLE)
-    return modify(ship, symbol) { it.unload(symbol, 1).copy(modules = it.modules + module) }
+    val module = Catalog.modules[symbol] ?: invalidInput("Module $symbol does not exist")
+    return modify(ship, symbol, PartKind.MODULE) { it.unload(symbol, 1).copy(modules = it.modules + module) }
 }
 
 fun Turn.removeModule(
     ship: Ship,
     symbol: String,
-): Serviced {
-    val module = ship.modules.firstOrNull { it.symbol == symbol } ?: gameError(4227, "Ship ${ship.symbol} has no $symbol")
-    return modify(ship, symbol) { it.load(symbol, 1).copy(modules = it.modules - module) }
-}
+): Serviced =
+    modify(ship, symbol, PartKind.MODULE) {
+        val module = it.modules.firstOrNull { fitted -> fitted.symbol == symbol } ?: notInstalled(it, symbol, PartKind.MODULE)
+        it.load(symbol, 1).copy(modules = it.modules - module)
+    }
 
 private fun Ship.value() = componentValue(frame.symbol, reactor.symbol, engine.symbol, modules, mounts)
 
 fun Turn.scrapPrice(ship: Ship): ServiceTransaction {
-    requireShipyard(ship)
+    requireShipyard(ship, 4263)
     val integrity = listOf(ship.frame.integrity, ship.reactor.integrity, ship.engine.integrity).average()
     val price = (ship.value() * SCRAP_SHARE * integrity).roundToInt()
     return ServiceTransaction(ship.nav.waypointSymbol, ship.symbol, totalPrice = price, timestamp = now)
@@ -156,25 +174,30 @@ fun Turn.scrap(ship: Ship): Pair<Agent, ServiceTransaction> {
 }
 
 fun Turn.repairPrice(ship: Ship): ServiceTransaction {
-    requireShipyard(ship)
+    requireShipyard(ship, 4264)
     val wear =
         listOf(
-            ship.frame.integrity - ship.frame.condition,
-            ship.reactor.integrity - ship.reactor.condition,
-            ship.engine.integrity - ship.engine.condition,
+            1 - ship.frame.condition,
+            1 - ship.reactor.condition,
+            1 - ship.engine.condition,
         ).average()
     val price = (ship.value() * REPAIR_SHARE * wear).roundToInt().coerceAtLeast(0)
     return ServiceTransaction(ship.nav.waypointSymbol, ship.symbol, totalPrice = price, timestamp = now)
 }
 
+private fun afterRepair(
+    condition: Double,
+    integrity: Double,
+) = if (condition < 1) (integrity - INTEGRITY_LOSS).coerceAtLeast(0.0) else integrity
+
 fun Turn.repair(ship: Ship): Serviced {
     val transaction = repairPrice(ship)
-    val agent = pay(ship.owner, transaction.totalPrice)
+    val agent = pay(ship.owner, transaction.totalPrice, 4265)
     val repaired =
         ship.copy(
-            frame = ship.frame.copy(condition = ship.frame.integrity),
-            reactor = ship.reactor.copy(condition = ship.reactor.integrity),
-            engine = ship.engine.copy(condition = ship.engine.integrity),
+            frame = ship.frame.copy(condition = 1.0, integrity = afterRepair(ship.frame.condition, ship.frame.integrity)),
+            reactor = ship.reactor.copy(condition = 1.0, integrity = afterRepair(ship.reactor.condition, ship.reactor.integrity)),
+            engine = ship.engine.copy(condition = 1.0, integrity = afterRepair(ship.engine.condition, ship.engine.integrity)),
         )
     return Serviced(save(repaired), agent, transaction)
 }

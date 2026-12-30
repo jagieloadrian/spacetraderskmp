@@ -24,7 +24,7 @@ import kotlinx.serialization.json.encodeToJsonElement
 private const val DEFAULT_LIMIT = 10
 private const val MAX_LIMIT = 20
 private const val LEADERS = 15
-private val NO_EVENTS = JsonArray(emptyList())
+private val NOTHING = JsonArray(emptyList())
 
 @Serializable
 private data class Destination(
@@ -40,7 +40,12 @@ private data class FlightModeChange(
 private data class CargoRequest(
     val symbol: String,
     val units: Int,
-)
+) {
+    init {
+        requireUnits(units)
+        if (!Catalog.isGood(symbol)) invalidInput("The trade good $symbol does not exist")
+    }
+}
 
 @Serializable
 private data class PartRequest(
@@ -86,7 +91,7 @@ suspend inline fun <reified T> ApplicationCall.body(): T =
     try {
         gameJson.decodeFromString(receiveText().ifBlank { "{}" })
     } catch (_: SerializationException) {
-        gameError(422, "The request body does not match the specification", UNPROCESSABLE)
+        invalidInput("The request body does not match the specification")
     }
 
 private fun RoutingContext.bearer() =
@@ -126,7 +131,7 @@ private fun RoutingContext.number(
     range: IntRange,
 ): Int {
     val text = call.request.queryParameters[name] ?: return default
-    return text.toIntOrNull()?.takeIf { it in range } ?: gameError(422, "The parameter $name is not valid", UNPROCESSABLE)
+    return text.toIntOrNull()?.takeIf { it in range } ?: invalidInput("The parameter $name is not valid")
 }
 
 fun Route.gameRoutes(
@@ -138,17 +143,12 @@ fun Route.gameRoutes(
         return world.play { block(authenticate(token)) }
     }
 
-    suspend fun <R> RoutingContext.asGuest(block: Turn.(String?) -> R): R {
-        val token = bearer()
-        return world.play { block(token?.let(::authenticate)) }
-    }
-
     suspend fun RoutingContext.withShip(
         status: HttpStatusCode = HttpStatusCode.OK,
         block: Turn.(Ship) -> JsonElement,
     ) = respondData(asAgent { block(ship(it, path("ship"))) }, status)
 
-    publicRoutes(world, settings) { block -> asGuest(block) }
+    publicRoutes(world, settings)
 
     route("/my") {
         get("/agent") { respondData(asAgent { json(agent(it).agent) }) }
@@ -214,17 +214,13 @@ fun Route.gameRoutes(
             val request = body<Destination>()
             withShip { ship ->
                 navigate(ship, request.waypointSymbol).let {
-                    fields(
-                        "fuel" to json(it.fuel),
-                        "nav" to json(it.nav),
-                        "events" to NO_EVENTS,
-                    )
+                    fields("fuel" to json(it.ship.fuel), "nav" to json(it.ship.nav), "events" to json(it.events))
                 }
             }
         }
         post("/warp") {
             val request = body<Destination>()
-            withShip { ship -> warp(ship, request.waypointSymbol).let { fields("fuel" to json(it.fuel), "nav" to json(it.nav)) } }
+            withShip { ship -> warp(ship, request.waypointSymbol).let { fields("fuel" to json(it.ship.fuel), "nav" to json(it.ship.nav)) } }
         }
         post("/jump") {
             val request = body<Destination>()
@@ -244,7 +240,7 @@ fun Route.gameRoutes(
                 setFlightMode(
                     ship,
                     request.flightMode,
-                ).let { fields("nav" to json(it.nav), "fuel" to json(it.fuel), "events" to NO_EVENTS) }
+                ).let { fields("nav" to json(it.nav), "fuel" to json(it.fuel), "events" to NOTHING) }
             }
         }
         post("/refuel") {
@@ -268,13 +264,15 @@ fun Route.gameRoutes(
 
 private typealias ShipAction = suspend RoutingContext.(HttpStatusCode, Turn.(Ship) -> JsonElement) -> Unit
 
-private typealias GuestAction = suspend RoutingContext.(Turn.(String?) -> JsonElement) -> JsonElement
-
 private fun Route.publicRoutes(
     world: World,
     settings: Settings,
-    asGuest: GuestAction,
 ) {
+    suspend fun <R> RoutingContext.asGuest(block: Turn.(String?) -> R): R {
+        val token = bearer()
+        return world.play { block(token?.let(::authenticate)) }
+    }
+
     get("/") { respondJson(world.play { status(settings) }) }
     post("/register") {
         val request = body<RegisterRequest>()
@@ -292,32 +290,22 @@ private fun Route.publicRoutes(
             HttpStatusCode.Created,
         )
     }
-    get("/agents") { respondPage(world.play { all(Kinds.agent).values.map { it.agent }.sortedBy { it.symbol } }) }
-    get("/agents/{agent}") { respondData(world.play { json(agent(path("agent")).agent) }) }
-    get("/factions") { respondPage(world.play { game.factions }) }
+    get("/agents") { respondPage(asGuest { all(Kinds.agent).values.map { it.agent }.sortedBy { it.symbol } }) }
+    get("/agents/{agent}") { respondData(asGuest { json(agent(path("agent")).agent) }) }
+    get("/factions") { respondPage(asGuest { game.factions }) }
     get("/factions/{faction}") {
         respondData(
-            world.play { json(game.factions.firstOrNull { it.symbol == path("faction") } ?: notFound("Faction ${path("faction")}")) },
+            asGuest { json(game.factions.firstOrNull { it.symbol == path("faction") } ?: notFound("Faction ${path("faction")}")) },
         )
     }
     get("/market/supply-chain") { respondData(fields("exportToImportMap" to json(Catalog.supplyChain))) }
-    get("/systems") { respondPage(world.play { all(Kinds.system).values.sortedBy { it.symbol } }) }
+    get("/systems") { respondPage(asGuest { all(Kinds.system).values.sortedBy { it.symbol } }) }
     route("/systems/{system}") {
-        get { respondData(world.play { json(system(path("system"))) }) }
+        get { respondData(asGuest { json(system(path("system"))) }) }
         get("/waypoints") {
-            val type = call.request.queryParameters["type"]
-            val traits =
-                call.request.queryParameters
-                    .getAll("traits")
-                    .orEmpty()
-            respondPage(
-                world.play {
-                    waypointsOf(path("system")).filter { waypoint ->
-                        (type == null || waypoint.type == type) &&
-                            traits.all { waypoint.has(it) }
-                    }
-                },
-            )
+            val parameters = call.request.queryParameters
+            val filter = WaypointFilter(parameters["type"], parameters.getAll("traits").orEmpty())
+            respondPage(asGuest { waypointsOf(path("system")).filter(filter::matches) })
         }
     }
     route("/systems/{system}/waypoints/{waypoint}") {
@@ -356,6 +344,7 @@ private fun Turn.status(settings: Settings): JsonElement {
         "version" to json("v2.3.0"),
         "resetDate" to json(game.startedAt.toString().substringBefore('T')),
         "description" to json("A self-hosted server that follows the SpaceTraders API"),
+        "health" to fields("lastMarketUpdate" to json(now)),
         "stats" to
             fields(
                 "agents" to json(agents.size),
@@ -371,8 +360,8 @@ private fun Turn.status(settings: Settings): JsonElement {
                     JsonArray(explorers.map { fields("agentSymbol" to json(it.agent.symbol), "chartCount" to json(it.charts)) }),
             ),
         "serverResets" to fields("next" to json(game.nextReset), "frequency" to json("every ${settings.resetInterval}")),
-        "announcements" to NO_EVENTS,
-        "links" to NO_EVENTS,
+        "announcements" to NOTHING,
+        "links" to NOTHING,
     )
 }
 
@@ -394,8 +383,7 @@ private fun Route.cargoRoutes(withShip: ShipAction) {
     post("/jettison") {
         val request = body<CargoRequest>()
         withShip(HttpStatusCode.OK) { ship ->
-            ship.requireArrived()
-            fields("cargo" to json(save(ship.unload(request.symbol, request.units)).cargo))
+            fields("cargo" to json(jettison(ship, request.symbol, request.units).cargo))
         }
     }
     post("/transfer") {
@@ -411,7 +399,7 @@ private fun Route.workRoutes(withShip: ShipAction) {
             "extraction" to json(result.extraction),
             "cargo" to json(result.ship.cargo),
             "modifiers" to json(result.modifiers),
-            "events" to NO_EVENTS,
+            "events" to json(result.events),
         )
     post("/survey") {
         withShip(HttpStatusCode.Created) { ship ->
@@ -433,7 +421,7 @@ private fun Route.workRoutes(withShip: ShipAction) {
                     "cooldown" to json(it.ship.cooldown),
                     "siphon" to json(it.extraction),
                     "cargo" to json(it.ship.cargo),
-                    "events" to NO_EVENTS,
+                    "events" to json(it.events),
                 )
             }
         }

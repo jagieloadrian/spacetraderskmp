@@ -6,45 +6,39 @@ import kotlin.math.roundToInt
 
 private const val BASE_TRAVEL_SECONDS = 15
 private const val FUEL_PER_UNIT = 100
-private const val WEAR_PER_DISTANCE = 0.00004
-private const val INTEGRITY_SHARE = 0.1
 private const val JUMP_COOLDOWN_SECONDS = 60
+
+data class Flight(
+    val ship: Ship,
+    val events: List<ConditionEvent>,
+)
 
 private fun Turn.travel(
     ship: Ship,
     target: RouteWaypoint,
     distance: Double,
-): Ship {
+): Flight {
     val rule = settings.flightModes.getValue(ship.nav.flightMode)
     val length = max(1.0, distance).roundToInt()
     val fuel = if (ship.fuel.capacity == 0) 0 else max(1, (length * rule.fuelPerDistance).roundToInt())
     if (fuel > ship.fuel.current) gameError(4203, "The flight needs $fuel fuel, ship ${ship.symbol} has ${ship.fuel.current}")
     val seconds = length * rule.timeMultiplier / ship.engine.speed + BASE_TRAVEL_SECONDS
-    val route = Route(target, routeWaypoint(ship.nav.waypointSymbol), now, now + scaled(seconds))
+    val route = Route(target, routeWaypoint(ship.nav.waypointSymbol), now, now + scaled(ceil(seconds)))
     val nav = Nav(target.systemSymbol, target.symbol, route, "IN_TRANSIT", ship.nav.flightMode)
     val left = Fuel(ship.fuel.current - fuel, ship.fuel.capacity, FuelConsumed(fuel, now))
-    return save(ship.worn(length).copy(nav = nav, fuel = left))
+    val (strained, events) = strain(ship)
+    return Flight(save(strained.copy(nav = nav, fuel = left)), events)
 }
 
-private fun Ship.worn(distance: Int): Ship {
-    val wear = distance * WEAR_PER_DISTANCE
-
-    fun condition(value: Double) = max(0.0, value - wear)
-
-    fun integrity(value: Double) = max(0.0, value - wear * INTEGRITY_SHARE)
-    return copy(
-        frame = frame.copy(condition = condition(frame.condition), integrity = integrity(frame.integrity)),
-        reactor = reactor.copy(condition = condition(reactor.condition), integrity = integrity(reactor.integrity)),
-        engine = engine.copy(condition = condition(engine.condition), integrity = integrity(engine.integrity)),
-    )
-}
+private fun Turn.destination(symbol: String): RouteWaypoint =
+    if (find(Kinds.waypoint, symbol) == null) gameError(4201, "Destination $symbol is an invalid waypoint") else routeWaypoint(symbol)
 
 fun Turn.navigate(
     ship: Ship,
     destination: String,
-): Ship {
+): Flight {
     ship.requireOrbit()
-    val target = routeWaypoint(destination)
+    val target = destination(destination)
     if (target.systemSymbol != ship.nav.systemSymbol) gameError(4202, "Waypoint $destination is in another system")
     if (destination == ship.nav.waypointSymbol) gameError(4204, "Ship ${ship.symbol} is already at $destination")
     val here = routeWaypoint(ship.nav.waypointSymbol)
@@ -54,14 +48,14 @@ fun Turn.navigate(
 fun Turn.warp(
     ship: Ship,
     destination: String,
-): Ship {
+): Flight {
     ship.requireOrbit()
     val range = ship.modules.filter { "WARP_DRIVE" in it.symbol }.maxOfOrNull { it.range ?: 0 }
-    if (range == null) gameError(4240, "Ship ${ship.symbol} has no warp drive")
-    val target = routeWaypoint(destination)
-    if (target.systemSymbol == ship.nav.systemSymbol) gameError(4241, "Waypoint $destination is in the same system")
+    if (range == null) gameError(4241, "Ship ${ship.symbol} has no warp drive")
+    val target = destination(destination)
+    if (target.systemSymbol == ship.nav.systemSymbol) gameError(4235, "Waypoint $destination is in the same system")
     val length = systemDistance(ship.nav.systemSymbol, target.systemSymbol)
-    if (length > range) gameError(4242, "The warp drive reaches $range, the distance is ${length.roundToInt()}")
+    if (length > range) gameError(4201, "The warp drive reaches $range, the distance is ${length.roundToInt()}")
     return travel(ship, target, length)
 }
 
@@ -87,12 +81,10 @@ fun Turn.jump(
     ship.requireOrbit()
     ship.requireReady()
     val here = ship.nav.waypointSymbol
-    val gate = find(Kinds.gate, here) ?: gameError(4211, "Waypoint $here has no jump gate")
-    if (destination !in gate.connections) gameError(4207, "The jump gate at $here is not connected to $destination")
-    listOf(
-        here,
-        destination,
-    ).forEach { if (waypoint(it).isUnderConstruction) gameError(4254, "The jump gate at $it is under construction") }
+    val gate = find(Kinds.gate, here) ?: gameError(4254, "Waypoint $here has no jump gate")
+    if (destination !in gate.connections) gameError(4255, "The jump gate at $here is not connected to $destination")
+    if (waypoint(here).isUnderConstruction) gameError(4256, "The jump gate at $here is under construction")
+    if (waypoint(destination).isUnderConstruction) gameError(4262, "The jump gate at $destination is under construction")
     val (agent, transaction) = buy(ship, "ANTIMATTER", 1)
     val target = routeWaypoint(destination)
     val nav = Nav(target.systemSymbol, destination, Route(target, routeWaypoint(here), now, now), "IN_ORBIT", ship.nav.flightMode)
@@ -105,8 +97,26 @@ fun Turn.setFlightMode(
     mode: String?,
 ): Ship {
     if (mode == null) return ship
-    if (mode !in settings.flightModes) gameError(422, "Flight mode $mode does not exist", UNPROCESSABLE)
+    if (mode !in settings.flightModes) invalidInput("Flight mode $mode does not exist")
+    if (ship.nav.status == "IN_TRANSIT") return hurry(ship, mode)
     return save(ship.copy(nav = ship.nav.copy(flightMode = mode)))
+}
+
+private fun Turn.hurry(
+    ship: Ship,
+    mode: String,
+): Ship {
+    val current = settings.flightModes.getValue(ship.nav.flightMode)
+    val next = settings.flightModes.getValue(mode)
+    if (next.timeMultiplier > current.timeMultiplier) gameError(4269, "Ship ${ship.symbol} cannot slow down in transit")
+    val route = ship.nav.route
+    val left = (route.arrival - now) / (route.arrival - route.departureTime)
+    val length = distance(route.origin.x, route.origin.y, route.destination.x, route.destination.y)
+    val extra = (left * length * (next.fuelPerDistance - current.fuelPerDistance)).roundToInt().coerceAtLeast(0)
+    if (extra > ship.fuel.current) gameError(4203, "The change needs $extra fuel, ship ${ship.symbol} has ${ship.fuel.current}")
+    val arrival = now + (route.arrival - now) * (next.timeMultiplier / current.timeMultiplier)
+    val nav = ship.nav.copy(route = route.copy(arrival = arrival), flightMode = mode)
+    return save(ship.copy(nav = nav, fuel = Fuel(ship.fuel.current - extra, ship.fuel.capacity, FuelConsumed(extra, now))))
 }
 
 data class Refuelled(

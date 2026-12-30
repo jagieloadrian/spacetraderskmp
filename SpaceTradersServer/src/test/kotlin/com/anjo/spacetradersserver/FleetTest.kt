@@ -19,6 +19,7 @@ class FleetTest {
         playing {
             // given
             register()
+            post("$SHIP/orbit")
             val target = asteroid()
             val fuel = ship("TESTER-1").fuel.current
 
@@ -32,7 +33,6 @@ class FleetTest {
             post("$SHIP/navigate", "waypointSymbol" to nav.route.origin.symbol).errorCode shouldBe 4214
             clock.current = nav.route.arrival
             ship("TESTER-1").nav.status shouldBe "IN_ORBIT"
-            ship("TESTER-1").frame.condition shouldBeLessThan 1.0
         }
 
     @Test
@@ -42,6 +42,7 @@ class FleetTest {
                 var seconds = 0L
                 playing(Settings(seed = 7, accountToken = ACCOUNT, systems = 20, timeScale = scale)) {
                     register()
+                    post("$SHIP/orbit")
                     val route = post("$SHIP/navigate", "waypointSymbol" to asteroid()).read<Nav>("nav").route
                     seconds = (route.arrival - route.departureTime).inWholeSeconds
                 }
@@ -54,15 +55,16 @@ class FleetTest {
     fun `should refuse the flight when it is not possible`() =
         playing {
             register()
+            post("$SHIP/orbit")
             val here = ship("TESTER-1").nav.waypointSymbol
             val gate = home().first { it.type == "JUMP_GATE" }.symbol
             val foreign = world.play { all(Kinds.waypoint).keys.first { !it.startsWith(here.systemOf()) } }
 
             post("$SHIP/navigate", "waypointSymbol" to here).errorCode shouldBe 4204
             post("$SHIP/navigate", "waypointSymbol" to foreign).errorCode shouldBe 4202
-            post("$SHIP/navigate", "waypointSymbol" to "X1-NONE").status shouldBe 404
-            post("$SHIP/warp", "waypointSymbol" to foreign).errorCode shouldBe 4240
-            post("$SHIP/jump", "waypointSymbol" to gate).errorCode shouldBe 4211
+            post("$SHIP/navigate", "waypointSymbol" to "X1-NONE").errorCode shouldBe 4201
+            post("$SHIP/warp", "waypointSymbol" to foreign).errorCode shouldBe 4241
+            post("$SHIP/jump", "waypointSymbol" to gate).errorCode shouldBe 4254
             change("TESTER-1") { it.copy(fuel = Fuel(1, 400)) }
             post("$SHIP/navigate", "waypointSymbol" to gate).errorCode shouldBe 4203
             call("PATCH", "$SHIP/nav", "flightMode" to "DRIFT").status shouldBe 200
@@ -79,7 +81,7 @@ class FleetTest {
             val gate = home().first { it.type == "JUMP_GATE" }.symbol
             val target = world.play { checkNotNull(find(Kinds.gate, gate)).connections.first() }
             place("TESTER-1", gate, "IN_ORBIT")
-            post("$SHIP/jump", "waypointSymbol" to target).errorCode shouldBe 4254
+            post("$SHIP/jump", "waypointSymbol" to target).errorCode shouldBe 4256
         }
 
     @Test
@@ -131,22 +133,48 @@ class FleetTest {
             get("$SHIP/cooldown").status shouldBe 204
         }
 
+    private suspend fun TestGame.extractAgain(): Reply {
+        change("TESTER-1") { it.copy(cooldown = Cooldown(it.symbol), cargo = Cargo(40)) }
+        return post("$SHIP/extract")
+    }
+
     @Test
-    fun `should wear an asteroid out when it is mined too much`() =
+    fun `should warn and then close an asteroid when it is mined too fast`() =
         playing {
             register()
-            val asteroid = home().first { it.type == "ASTEROID" }.symbol
-            place("TESTER-1", asteroid, "IN_ORBIT")
-            var tries = 0
-            while (tries < 1000) {
-                val reply = post("$SHIP/extract")
-                if (reply.status == 409) break
-                change("TESTER-1") { it.copy(cooldown = Cooldown(it.symbol), cargo = Cargo(40)) }
-                tries++
+            place("TESTER-1", home().first { it.type == "ASTEROID" }.symbol, "IN_ORBIT")
+            val modifiers = List(10) { extractAgain().read<List<Trait>>("modifiers").map { it.symbol } }
+            modifiers.first() shouldBe emptyList()
+            modifiers[7] shouldBe listOf("CRITICAL_LIMIT")
+            modifiers.last() shouldBe listOf("UNSTABLE")
+            extractAgain().errorCode shouldBe 4253
+            clock.advance(5.minutes)
+            extractAgain().status shouldBe 201
+        }
+
+    @Test
+    fun `should report the damage when an event hits the ship`() =
+        playing {
+            register()
+            place("TESTER-1", asteroid(), "IN_ORBIT")
+            var events = emptyList<ConditionEvent>()
+            while (events.isEmpty()) {
+                clock.advance(1.minutes)
+                events = extractAgain().read("events")
             }
-            world.play { waypoint(asteroid).modifiers.map { it.symbol } } shouldContain "CRITICAL_LIMIT"
-            clock.advance(12.hours)
-            post("$SHIP/extract").status shouldBe 201
+            val ship = ship("TESTER-1")
+            minOf(ship.frame.condition, ship.reactor.condition, ship.engine.condition) shouldBeLessThan 1.0
+        }
+
+    @Test
+    fun `should arrive earlier when the ship speeds up in transit`() =
+        playing {
+            register()
+            post("$SHIP/orbit")
+            val before = post("$SHIP/navigate", "waypointSymbol" to asteroid()).read<Nav>("nav").route.arrival
+            val faster = call("PATCH", "$SHIP/nav", "flightMode" to "BURN")
+            (faster.read<Nav>("nav").route.arrival < before) shouldBe true
+            call("PATCH", "$SHIP/nav", "flightMode" to "DRIFT").errorCode shouldBe 4269
         }
 
     @Test
@@ -156,11 +184,11 @@ class FleetTest {
             val planet = home().first { it.type == "PLANET" }.symbol
             place("TESTER-1", planet, "IN_ORBIT")
             post("$SHIP/extract").errorCode shouldBe 4205
-            post("$SHIP/siphon").errorCode shouldBe 4232
+            post("$SHIP/siphon").errorCode shouldBe 4259
             post("$SHIP/chart").errorCode shouldBe 4230
             post("$SHIP/refine", "produce" to "IRON").errorCode shouldBe 4239
             post("/my/ships/TESTER-2/orbit").status shouldBe 200
-            post("/my/ships/TESTER-2/extract").errorCode shouldBe 4227
+            post("/my/ships/TESTER-2/extract").errorCode shouldBe 4243
             post("/my/ships/TESTER-2/scan/ships").errorCode shouldBe 4215
             place("TESTER-1", asteroid(), "IN_ORBIT")
             give("TESTER-1", "IRON", 40)

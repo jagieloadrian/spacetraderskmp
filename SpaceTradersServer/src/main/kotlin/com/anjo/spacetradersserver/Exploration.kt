@@ -1,6 +1,5 @@
 package com.anjo.spacetradersserver
 
-import io.ktor.http.HttpStatusCode
 import kotlin.math.roundToInt
 
 private const val CHART_REWARD = 1500
@@ -65,7 +64,7 @@ fun Turn.nearbyShips(ship: Ship): List<ScannedShip> =
 
 fun Turn.construction(symbol: String): Construction {
     waypoint(symbol)
-    return find(Kinds.construction, symbol) ?: gameError(4800, "Waypoint $symbol has no construction site", HttpStatusCode.NotFound)
+    return find(Kinds.construction, symbol) ?: Construction(symbol, emptyList(), isComplete = true)
 }
 
 fun Turn.supplyConstruction(
@@ -78,8 +77,9 @@ fun Turn.supplyConstruction(
     val construction = construction(symbol)
     val ship = ship(owner, shipSymbol)
     ship.requireDocked()
+    if (ship.unitsOf(good) == 0) gameError(4218, "Ship $shipSymbol carries no $good")
     if (ship.nav.waypointSymbol != symbol) gameError(4802, "Ship $shipSymbol is not at $symbol")
-    val material = construction.materials.firstOrNull { it.tradeSymbol == good } ?: gameError(4801, "$good is not needed at $symbol")
+    val material = construction.materials.firstOrNull { it.tradeSymbol == good } ?: gameError(4800, "$good is not needed at $symbol")
     val missing = material.required - material.fulfilled
     if (units > missing) gameError(4801, "Only $missing more $good are needed at $symbol")
     val unloaded = save(ship.unload(good, units))

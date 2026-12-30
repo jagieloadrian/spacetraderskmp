@@ -24,7 +24,7 @@ fun Turn.buildShip(
     at: String,
     status: String,
 ): Ship {
-    val model = Catalog.ships[type] ?: gameError(422, "Ship type $type does not exist", UNPROCESSABLE)
+    val model = Catalog.ships[type] ?: invalidInput("Ship type $type does not exist")
     val record = agent(owner)
     val number = record.shipsBuilt + 1
     val symbol = "$owner-${number.toString(16).uppercase()}"
@@ -42,7 +42,7 @@ fun Turn.buildShip(
             model.modules,
             model.mounts,
             Cargo(capacityOf(model.modules)),
-            Fuel(model.frame.fuelCapacity, model.frame.fuelCapacity),
+            Fuel(model.frame.fuelCapacity, model.frame.fuelCapacity, FuelConsumed(0, now)),
         )
     save(record.copy(shipsBuilt = number, agent = record.agent.copy(shipCount = record.agent.shipCount + 1)))
     return save(ship)
@@ -61,7 +61,9 @@ fun Turn.ship(
     owner: String,
     symbol: String,
 ): Ship {
-    val ship = find(Kinds.ship, symbol)?.takeIf { it.owner == owner } ?: notFound("Ship $symbol")
+    val ship =
+        find(Kinds.ship, symbol)?.takeIf { it.owner == owner }
+            ?: gameError(403, "Agent $owner does not own or cannot access ship $symbol", HttpStatusCode.Forbidden)
     return reconcile(ship)
 }
 
@@ -156,7 +158,7 @@ fun Ship.unload(
 }
 
 fun requireUnits(units: Int) {
-    if (units <= 0) gameError(422, "The number of units must be positive", UNPROCESSABLE)
+    if (units <= 0) invalidInput("The number of units must be positive")
 }
 
 fun Turn.transfer(
@@ -165,13 +167,22 @@ fun Turn.transfer(
     good: String,
     units: Int,
 ): Ship {
-    val target = ship(ship.owner, targetSymbol)
+    if (targetSymbol == ship.symbol) gameError(4233, "A ship cannot transfer cargo to itself")
+    val target = fleet(ship.owner).firstOrNull { it.symbol == targetSymbol } ?: gameError(4231, "Ship $targetSymbol was not found")
     ship.requireArrived()
     target.requireArrived()
-    if (target.symbol == ship.symbol) gameError(422, "A ship cannot transfer cargo to itself", UNPROCESSABLE)
-    if (target.nav.waypointSymbol != ship.nav.waypointSymbol || target.nav.status != ship.nav.status) {
-        gameError(4234, "Both ships must be docked or in orbit at the same waypoint")
-    }
+    if (target.nav.waypointSymbol != ship.nav.waypointSymbol) gameError(4234, "Both ships must be at the same waypoint")
+    if (target.nav.status != ship.nav.status) gameError(4271, "Both ships must be docked or both in orbit")
     save(target.load(good, units))
     return save(ship.unload(good, units))
+}
+
+fun Turn.jettison(
+    ship: Ship,
+    good: String,
+    units: Int,
+): Ship {
+    ship.requireArrived()
+    requireUnits(units)
+    return if (ship.unitsOf(good) == 0) ship else save(ship.unload(good, units))
 }
