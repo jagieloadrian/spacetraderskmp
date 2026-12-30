@@ -1,5 +1,14 @@
 # Project status
 
+## Completed (2026-12-31, player flow, branch `feature-14/roadmap`)
+
+- The player flow is drawn in `docs/ux-flow.svg`; `docs/ux-flow.md` lists the review findings and the deliberate deviations.
+- A "Next step" card on the home screen and in the side panel leads through a contract in five steps and does the current one in place.
+  When no market sells the goods, it leads to the asteroids.
+- The side panel shows the earnings since the game was opened, ships by urgency and the goods with a place that buys them.
+- The Bots tab is gone: bots are started and stopped on the ship cards and on the ship screen, the registration switch is on the home screen.
+- `GET /api/market/places/{systemId}` tells what every market of a system sells and buys, from data cached for 6 hours.
+
 ## Completed (2026-12-30, navigation, search and summary, branch `feature-14/roadmap`)
 
 - Screens form a stack. The browser and mouse Back and Forward buttons move inside the game.
@@ -114,7 +123,8 @@
 ## Decisions
 
 - In the browser the in-game Back uses the browser history, so both histories stay equal. A page reload starts again at the login screen.
-- The summary panel reloads every 15 seconds and after every action.
+- The side panel reloads every 15 seconds, after every action and when a ship arrives.
+- `nextStep` is a pure function of ships, bots, contract and markets. It looks for sellers only in the system of the ship.
 
 - The sign-in without a password lives in the source set `local` and only in the image `spacetraders-local`. The server image does not contain it.
 - The local edition answers only requests addressed to `localhost` and refuses changes sent by other websites.

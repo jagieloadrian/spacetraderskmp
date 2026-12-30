@@ -213,7 +213,7 @@ start. A new GHCR package is private: make `spacetraders-local` and `spacetrader
 
 ## Bots
 
-The service can play for a ship. The "Bots" screen or `/api/automation/bots` starts one bot per ship:
+The service can play for a ship. The "Start bot" button of a ship or `/api/automation/bots` starts one bot per ship:
 
 | Task | Behaviour | Ship |
 |------|-----------|------|
