@@ -48,14 +48,7 @@ import com.anjo.spacetradersservice.generated.models.SystemScanShipResponseData
 import com.anjo.spacetradersservice.generated.models.TransferCargoRequest
 import com.anjo.spacetradersservice.generated.models.WarpShipResponseData
 import com.anjo.spacetradersservice.generated.models.WaypointScanShipResponseData
-import com.anjo.spacetradersservice.utils.Constants.EXTRACT_MOUNTS
-import com.anjo.spacetradersservice.utils.Constants.GAS_SIPHON_MODULES
-import com.anjo.spacetradersservice.utils.Constants.GAS_SIPHON_MOUNTS
 import com.anjo.spacetradersservice.utils.Constants.MAX_PAGE_SIZE
-import com.anjo.spacetradersservice.utils.Constants.REFINERY_MODULES
-import com.anjo.spacetradersservice.utils.Constants.SENSOR_MOUNTS
-import com.anjo.spacetradersservice.utils.Constants.SURVEYOR_MOUNTS
-import com.anjo.spacetradersservice.utils.Constants.WARP_MODULES
 import com.anjo.spacetradersservice.utils.prepareToken
 import kotlinx.coroutines.reactor.awaitSingle
 import org.springframework.stereotype.Service
@@ -63,7 +56,6 @@ import org.springframework.stereotype.Service
 @Service
 class FleetService(
     private val fleetApi: FleetApi,
-    private val shipActionValidatorService: ShipActionValidatorService,
 ) {
     suspend fun getMyShips(
         page: Int,
@@ -105,22 +97,11 @@ class FleetService(
         shipId: String,
         token: String,
         shipRefineRequest: ShipRefineRequest,
-    ): ShipRefineResponseData {
-        val prepareToken = prepareToken(token)
-        val requiredMounts = shipActionValidatorService.hasRequiredModule(shipId, prepareToken, REFINERY_MODULES)
-        return when (requiredMounts) {
-            true -> {
-                fleetApi
-                    .shipRefine(shipId, prepareToken, shipRefineRequest)
-                    .awaitSingle()
-                    .data
-            }
-
-            false -> {
-                throw NonValidActionException("This ship does not have required modules")
-            }
-        }
-    }
+    ): ShipRefineResponseData =
+        fleetApi
+            .shipRefine(shipId, prepareToken(token), shipRefineRequest)
+            .awaitSingle()
+            .data
 
     suspend fun createChart(
         shipId: String,
@@ -155,92 +136,39 @@ class FleetService(
         shipId: String,
         token: String,
     ): SurveyShipResponseData =
-        when (shipActionValidatorService.hasRequiredMounts(shipId, prepareToken(token), SURVEYOR_MOUNTS)) {
-            true -> {
-                fleetApi
-                    .createSurvey(shipId, prepareToken(token))
-                    .awaitSingle()
-                    .data
-            }
-
-            false -> {
-                throw NonValidActionException("This ship does not have required mounts")
-            }
-        }
+        fleetApi
+            .createSurvey(shipId, prepareToken(token))
+            .awaitSingle()
+            .data
 
     suspend fun extractResource(
         shipId: String,
         token: String,
-    ): ExtractShipResponseData {
-        val ship = getMyShip(shipId, token)
-        return when (
-            shipActionValidatorService.isShipInOrbit(ship) &&
-                shipActionValidatorService.hasRequiredMounts(ship, EXTRACT_MOUNTS)
-        ) {
-            true -> {
-                fleetApi
-                    .extractResources(shipId, prepareToken(token), ExtractResourcesRequest(null))
-                    .awaitSingle()
-                    .data
-            }
-
-            false -> {
-                throw NonValidActionException("This ship does not have required mounts")
-            }
-        }
-    }
+    ): ExtractShipResponseData =
+        fleetApi
+            .extractResources(shipId, prepareToken(token), ExtractResourcesRequest(null))
+            .awaitSingle()
+            .data
 
     suspend fun extractGasResources(
         shipId: String,
         token: String,
-    ): SiphonShipResponseData {
-        val ship = getMyShip(shipId, token)
-        return when (
-            shipActionValidatorService.isShipInOrbit(ship) &&
-                shipActionValidatorService.hasRequiredModule(ship, GAS_SIPHON_MODULES) &&
-                shipActionValidatorService.hasRequiredMounts(ship, GAS_SIPHON_MOUNTS)
-        ) {
-            false -> {
-                throw NonValidActionException("This ship does not have required mounts/modules")
-            }
-
-            true -> {
-                fleetApi
-                    .siphonResources(shipId, prepareToken(token))
-                    .awaitSingle()
-                    .data
-            }
-        }
-    }
+    ): SiphonShipResponseData =
+        fleetApi
+            .siphonResources(shipId, prepareToken(token))
+            .awaitSingle()
+            .data
 
     suspend fun extractResourceFromWaypoint(
         shipId: String,
         token: String,
         request: ExtractResourcesRequest,
     ): SurveyExtractShipResponseData {
-        // todo sprawdzić jak można to potem rozróżnić
-//        val depositType = request.survey
-//                ?.deposits
-//                ?.takeIf { it.isNotEmpty() }
-//                ?.distinctBy { it.symbol }
-//                ?.takeIf { it.size == 1 }
-//                ?.map { it.symbol }
-//                ?.first() ?: throw NonValidActionException("There's more than one accepted type resource")
-        val ship = getMyShip(shipId, token)
-        return when (shipActionValidatorService.hasRequiredMounts(ship, EXTRACT_MOUNTS)) {
-            true -> {
-                request.survey?.let {
-                    fleetApi
-                        .extractResourcesWithSurvey(shipId, prepareToken(token), it)
-                        .awaitSingle()
-                        .data
-                } ?: throw NonValidActionException("This endpoint required properly request body")
-            }
-
-            false -> {
-                throw NonValidActionException("This ship does not have required mounts")
-            }
-        }
+        val survey = request.survey ?: throw NonValidActionException("This endpoint required properly request body")
+        return fleetApi
+            .extractResourcesWithSurvey(shipId, prepareToken(token), survey)
+            .awaitSingle()
+            .data
     }
 
     suspend fun throwAwayResources(
@@ -259,18 +187,10 @@ class FleetService(
         token: String,
         jumpShipRequest: JumpShipRequest,
     ): JumpShipResponseData =
-        when (shipActionValidatorService.isShipInOrbit(shipId, prepareToken(token))) {
-            true -> {
-                fleetApi
-                    .jumpShip(shipId, prepareToken(token), jumpShipRequest)
-                    .awaitSingle()
-                    .data
-            }
-
-            false -> {
-                throw NonValidActionException("This ship isn't in orbit state")
-            }
-        }
+        fleetApi
+            .jumpShip(shipId, prepareToken(token), jumpShipRequest)
+            .awaitSingle()
+            .data
 
     suspend fun navigateShip(
         shipId: String,
@@ -306,87 +226,47 @@ class FleetService(
         token: String,
         request: NavigateShipRequest,
     ): WarpShipResponseData =
-        when (shipActionValidatorService.hasRequiredModule(shipId, prepareToken(token), WARP_MODULES)) {
-            true -> {
-                fleetApi
-                    .warpShip(shipId, prepareToken(token), request)
-                    .awaitSingle()
-                    .data
-            }
-
-            false -> {
-                throw NonValidActionException("This ship does not have required modules")
-            }
-        }
+        fleetApi
+            .warpShip(shipId, prepareToken(token), request)
+            .awaitSingle()
+            .data
 
     suspend fun sellCargo(
         shipId: String,
         token: String,
         request: SellCargoRequest,
     ): SellShipResponseData =
-        when (shipActionValidatorService.isShipInMarketplaceWaypoint(shipId, prepareToken(token))) {
-            true -> {
-                fleetApi
-                    .sellCargo(shipId, prepareToken(token), request)
-                    .awaitSingle()
-                    .data
-            }
-
-            false -> {
-                throw NonValidActionException("This ship is not in marketplace waypoint")
-            }
-        }
+        fleetApi
+            .sellCargo(shipId, prepareToken(token), request)
+            .awaitSingle()
+            .data
 
     suspend fun scanSystems(
         shipId: String,
         token: String,
     ): SystemScanShipResponseData =
-        when (shipActionValidatorService.hasRequiredMounts(shipId, prepareToken(token), SENSOR_MOUNTS)) {
-            true -> {
-                fleetApi
-                    .createShipSystemScan(shipId, prepareToken(token))
-                    .awaitSingle()
-                    .data
-            }
-
-            false -> {
-                throw NonValidActionException("This ship does not have required mounts")
-            }
-        }
+        fleetApi
+            .createShipSystemScan(shipId, prepareToken(token))
+            .awaitSingle()
+            .data
 
     suspend fun scanSystemsWaypoints(
         shipId: String,
         token: String,
     ): WaypointScanShipResponseData =
-        when (shipActionValidatorService.hasRequiredMounts(shipId, prepareToken(token), SENSOR_MOUNTS)) {
-            true -> {
-                fleetApi
-                    .createShipWaypointScan(shipId, prepareToken(token))
-                    .awaitSingle()
-                    .data
-            }
-
-            false -> {
-                throw NonValidActionException("This ship does not have required mounts")
-            }
-        }
+        fleetApi
+            .createShipWaypointScan(shipId, prepareToken(token))
+            .awaitSingle()
+            .data
 
     suspend fun scanShips(
         shipId: String,
         token: String,
     ): ScanShipResponseData =
-        when (shipActionValidatorService.hasRequiredMounts(shipId, prepareToken(token), SENSOR_MOUNTS)) {
-            true -> {
-                fleetApi
-                    .createShipShipScan(shipId, prepareToken(token))
-                    .awaitSingle()
-                    .data
-            }
-
-            false -> {
-                throw NonValidActionException("This ship does not have required mounts")
-            }
-        }
+        fleetApi
+            .createShipShipScan(shipId, prepareToken(token))
+            .awaitSingle()
+            .data
 
     suspend fun refuelShip(
         shipId: String,
@@ -471,29 +351,21 @@ class FleetService(
         shipId: String,
         token: String,
         request: InstallShipModuleRequest,
-    ): InstallModuleResponseData {
-        if (!shipActionValidatorService.hasModuleInCargo(getMyShip(shipId, token), request.symbol)) {
-            throw NonValidActionException("This ship does not have this module in cargo")
-        }
-        return fleetApi
+    ): InstallModuleResponseData =
+        fleetApi
             .installShipModule(shipId, prepareToken(token), request)
             .awaitSingle()
             .data
-    }
 
     suspend fun removeModule(
         shipId: String,
         token: String,
         request: RemoveShipModuleRequest,
-    ): InstallModuleResponseData {
-        if (!shipActionValidatorService.hasInstalledModule(getMyShip(shipId, token), request.symbol)) {
-            throw NonValidActionException("This ship does not have this module installed")
-        }
-        return fleetApi
+    ): InstallModuleResponseData =
+        fleetApi
             .removeShipModule(shipId, prepareToken(token), request)
             .awaitSingle()
             .data
-    }
 
     suspend fun getPossibleValueFromScrapShip(
         shipId: String,

@@ -44,7 +44,6 @@ dependencies {
     implementation(libs.jackson2.datatype.jsr310)
     implementation(libs.kotlin.reflect)
     implementation(libs.kotlinx.coroutines.reactor)
-    implementation(libs.reactor.kotlin.extensions)
     runtimeOnly(libs.flyway.postgresql)
     runtimeOnly(libs.micrometer.registry.prometheus)
     runtimeOnly(libs.postgresql)

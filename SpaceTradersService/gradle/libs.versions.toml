@@ -27,7 +27,6 @@ micrometer-registry-prometheus = { module = "io.micrometer:micrometer-registry-p
 mockk = { module = "io.mockk:mockk-jvm", version.ref = "mockk" }
 mockserver-client = { module = "org.mock-server:mockserver-client-java", version.ref = "mockserver" }
 postgresql = { module = "org.postgresql:postgresql" }
-reactor-kotlin-extensions = { module = "io.projectreactor.kotlin:reactor-kotlin-extensions" }
 rest-assured = { module = "io.rest-assured:rest-assured", version.ref = "rest-assured" }
 rest-assured-gpath = { module = "io.rest-assured:json-path-gpath", version.ref = "rest-assured" }
 spring-boot-starter-actuator = { module = "org.springframework.boot:spring-boot-starter-actuator" }
