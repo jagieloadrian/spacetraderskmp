@@ -74,7 +74,7 @@ class BotRunnerTest {
     @Test
     fun `should finish when the ship does not exist`() =
         runTest {
-            coEvery { operations.ship("SHIP-1", TOKEN) } throws refused(404, "/my/ships/SHIP-1")
+            coEvery { operations.ship("SHIP-1", TOKEN) } throws refused(403, "/my/ships/SHIP-1")
             step().finished shouldBe true
         }
 

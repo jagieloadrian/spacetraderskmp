@@ -76,7 +76,7 @@ class BotRunner(
                 BotStep("The game rejected the agent token", RETRY_WAIT)
             }
 
-            response.statusCode == HttpStatus.NOT_FOUND && response.isShipRequest() -> {
+            response.statusCode == HttpStatus.FORBIDDEN && response.isShipRequest() -> {
                 BotStep("The ship does not exist", finished = true)
             }
 
