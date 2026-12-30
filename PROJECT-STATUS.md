@@ -4,7 +4,9 @@
 
 - All 13 findings of the review are fixed, each with a test: refuelling of small ships, bots that stopped silently, early server resets, contracts without payment, unsellable goods, fuel in trade routes, cooldown answers, flight mode changes and asteroid warnings.
 - Decision: the service no longer checks modules, mounts and location before an action. The game does, and each check cost calls from the rate limit.
-- Next: work on the UI.
+- UI restyled after the splash screen (2026-12-30): black background, rainbow stripe, Quicksilver for titles and big numbers.
+  Two columns in wide windows, meters for fuel, cargo, contracts and flights, a home screen with ships, bots and the contract,
+  a system map with waypoint types and own ships, market prices as buttons. Checked in Chrome against the own server.
 
 ## Completed (2026-12-30, comparison with the official server, branch `feature-14/roadmap`)
 
@@ -30,7 +32,7 @@
 
 - Roadmap phase 8 finished: ktlint in both builds, Kover coverage and report artifacts in CI, metrics of the game API for Prometheus, JSON logs.
 - Coverage of lines: service 92 %, UI 90 % (desktop target).
-- UI tests of the key screens exist since phases 4 to 6: 43 tests, among them every screen in light, dark and with doubled text.
+- UI tests of the key screens exist since phases 4 to 6: 52 tests, among them every screen in a narrow and a wide window and with doubled text.
 - The status endpoint printed the whole game response to the standard output, which broke the JSON logs. Removed.
 
 ## Completed (2026-12-29, branch `feature-12/deployment`)
@@ -110,6 +112,8 @@
 - No `@Preview` functions: `ScreenshotTest` renders every screen in light, dark and with doubled text.
 - No `shared` module: the UI declares only the fields it shows, the service uses generated models.
 - Access tokens stay in memory. After a page reload the user signs in again through the session of the identity provider.
+- The UI has only a dark theme, because the retro look is built on black. Colours mark states and types, not decoration.
+- The system map uses a square-root scale, otherwise the inner planets cover each other.
 - The UI has no DI framework, one object graph is created in `createServices()`.
 - The service uses the Kotlin version managed by Spring Boot; the UI uses the latest one.
 - The generator has no Jackson 3 support for WebClient, so its own `Serializer` stays on Jackson 2 and is not used. The service reads game responses with Jackson 3.
