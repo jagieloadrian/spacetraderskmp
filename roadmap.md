@@ -145,4 +145,5 @@
 - [x] Wszechświat z ziarna, reset, przyspieszanie czasu, komendy administratora.
 - [x] Test każdej operacji względem oficjalnej specyfikacji.
 - [x] `docker compose up` uruchamia całą grę lokalnie, bez konta na spacetraders.io.
-- [ ] Kalibracja liczb (ceny, czasy, cooldowny) względem prawdziwego API; wymaga prawdziwego `AccountToken`.
+- [x] Kalibracja liczb (ceny, czasy, cooldowny) względem prawdziwego API, wyniki w `docs/official-comparison.md`.
+- [ ] Wersja 2.4.0 (walka, reputacja, magazyny), gdy trafi na oficjalny serwer.

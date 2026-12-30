@@ -1,5 +1,11 @@
 # Project status
 
+## Completed (2026-12-30, comparison with the official server, branch `feature-14/roadmap`)
+
+- The own server was compared with the live API and the documentation, see `docs/official-comparison.md`. Error codes, start state, asteroid limits, ship events, prices, trade volumes and yields were corrected.
+- Found on the way: the official game answers 403 for a ship that is gone, the bots waited for 404 and never stopped. Fixed.
+- The measurements used the agent `AGENT_TEST`: fuel was bought and mined ore sold, no contract was accepted.
+
 ## Completed (2026-12-30, own game server, branch `feature-14/roadmap`)
 
 - `SpaceTradersServer`: all 59 operations of the 2.3.0 specification, each answer checked against the specification in a test. 31 tests, line coverage 98 %.
@@ -123,7 +129,7 @@
 
 ## Next steps
 
-- Calibrate the numbers of the own server against the official API. It needs a real `AccountToken` and a small tool.
+- Version 2.4.0 is announced on the staging site. Compare again when the official server runs it.
 - The quick start works for others after the first release tag, when the GHCR packages `spacetraders-local` and `spacetraders-server` are public.
 - Set the repository variables and the Pages source before the first push to `main` that should publish the web UI.
 - A HelmRelease for the homelab cluster does not exist.

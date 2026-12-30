@@ -65,9 +65,9 @@ contracts, fleet, extraction, markets, shipyards and a map of a system.
 compares the answer with the official specification. The universe is built from a seed; the state is kept in PostgreSQL,
 in the schema `game_server`.
 
-The rules follow the public documentation, but the numbers do not come from the official game: prices, flight times,
-cooldowns, yields and rewards are estimates. A strategy tuned here can give other results there. The server also has no
-rate limit, no crew morale and no random ship events.
+Error codes, flight times, cooldowns and the prices of the starting system were measured on the official server. Other
+numbers are estimates, so a strategy tuned here can give other results there.
+[The comparison](docs/official-comparison.md) lists both.
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
