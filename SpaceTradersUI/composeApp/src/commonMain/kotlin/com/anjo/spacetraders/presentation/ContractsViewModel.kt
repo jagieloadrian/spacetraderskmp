@@ -23,6 +23,16 @@ fun List<Ship>.readyToDeliver(delivery: Delivery): Ship? =
             it.cargo.unitsOf(delivery.tradeSymbol) > 0
     }
 
+suspend fun GameApi.deliverFrom(
+    ship: Ship,
+    contract: Contract,
+    delivery: Delivery,
+): Contract {
+    ensureDocked(ship)
+    val units = minOf(delivery.unitsLeft, ship.cargo.unitsOf(delivery.tradeSymbol))
+    return deliver(contract.id, ShipCargoRequest(ship.symbol, delivery.tradeSymbol, units))
+}
+
 class ContractsViewModel(
     private val api: GameApi,
 ) : GameViewModel() {
@@ -52,8 +62,7 @@ class ContractsViewModel(
         ship: Ship,
     ) = perform {
         val units = minOf(delivery.unitsLeft, ship.cargo.unitsOf(delivery.tradeSymbol))
-        api.ensureDocked(ship)
-        val updated = api.deliver(contract.id, ShipCargoRequest(ship.symbol, delivery.tradeSymbol, units))
+        val updated = api.deliverFrom(ship, contract, delivery)
         refresh()
         if (updated.fulfilled) tr("Contract fulfilled") else tr("Delivered {0} units", units)
     }

@@ -24,7 +24,7 @@ fun SpaceTradersTheme(content: @Composable () -> Unit) {
             base.copy(
                 displaySmall = base.displaySmall.copy(fontFamily = brand),
                 headlineMedium = base.headlineMedium.copy(fontFamily = brand),
-                titleMedium = base.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
             ),
         content = content,
     )

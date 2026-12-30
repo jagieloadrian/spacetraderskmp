@@ -1,5 +1,6 @@
 package com.anjo.spacetraders.presentation
 
+import com.anjo.spacetraders.api.Bot
 import com.anjo.spacetraders.api.CargoRequest
 import com.anjo.spacetraders.api.GameApi
 import com.anjo.spacetraders.api.Ship
@@ -7,6 +8,7 @@ import com.anjo.spacetraders.api.Survey
 import com.anjo.spacetraders.api.SystemWaypoint
 import com.anjo.spacetraders.ui.Loadable
 import com.anjo.spacetraders.ui.credits
+import com.anjo.spacetraders.ui.readable
 import com.anjo.spacetraders.ui.readableInline
 import com.anjo.spacetraders.ui.tr
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,7 +19,7 @@ import kotlin.time.Clock
 data class ShipState(
     val ship: Ship,
     val surveys: List<Survey> = emptyList(),
-    val automated: Boolean = false,
+    val bot: Bot? = null,
 )
 
 class ShipViewModel(
@@ -95,6 +97,10 @@ class ShipViewModel(
 
     fun remove(part: String) = change(tr("Removed {0}", readableInline(part))) { docked { api.remove(symbol, part) } }
 
+    fun startBot(task: String) = change(tr("{0} bot started on {1}", readable(task), symbol)) { api.startBot(symbol, task) }
+
+    fun stopBot() = change(tr("Bot stopped on {0}", symbol)) { api.stopBot(symbol) }
+
     fun negotiateContract() =
         change(tr("New contract offered. Open the contracts to accept it.")) { docked { api.negotiateContract(symbol) } }
 
@@ -120,7 +126,7 @@ class ShipViewModel(
     private suspend fun fetch(): ShipState {
         val ship = api.ship(symbol)
         surveys = surveys.filter { it.expiration > clock.now() && it.symbol == ship.nav.waypointSymbol }
-        return ShipState(ship, surveys, symbol in api.automatedShips())
+        return ShipState(ship, surveys, api.bots().firstOrNull { it.shipSymbol == symbol })
     }
 
     companion object {

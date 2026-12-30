@@ -178,6 +178,15 @@ data class ShipCargo(
 }
 
 @Serializable
+data class TradingPlace(
+    val waypointSymbol: String,
+    val x: Int,
+    val y: Int,
+    val sells: Set<String>,
+    val buys: Set<String>,
+)
+
+@Serializable
 data class CargoItem(
     val symbol: String,
     val name: String,

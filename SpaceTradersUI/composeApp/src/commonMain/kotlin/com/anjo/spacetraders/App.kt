@@ -4,10 +4,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -52,7 +52,7 @@ fun App(services: AppServices = remember { createServices() }) {
     SpaceTradersTheme {
         Surface(Modifier.fillMaxSize()) {
             val navigation = rememberNavController()
-            val signedIn by services.session.signedIn.collectAsState()
+            val signedIn by services.session.signedIn.collectAsStateWithLifecycle()
             val login = viewModel { LoginViewModel(services.session) }
 
             LaunchedEffect(Unit) { login.resume() }
@@ -65,7 +65,7 @@ fun App(services: AppServices = remember { createServices() }) {
                     )
                 }
                 composable<LoginRoute> {
-                    val state by login.state.collectAsState()
+                    val state by login.state.collectAsStateWithLifecycle()
                     LaunchedEffect(signedIn) {
                         if (signedIn) navigation.navigate(MainRoute) { popUpTo(LoginRoute) { inclusive = true } }
                     }

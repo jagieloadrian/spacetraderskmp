@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -23,7 +24,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.anjo.spacetraders.api.RouteWaypoint
 import com.anjo.spacetraders.api.Ship
 import com.anjo.spacetraders.api.SystemWaypoint
 import com.anjo.spacetraders.api.Trait
@@ -45,8 +45,6 @@ import com.anjo.spacetraders.ui.readable
 import com.anjo.spacetraders.ui.shortSymbol
 import com.anjo.spacetraders.ui.tr
 import kotlinx.coroutines.delay
-import kotlin.math.hypot
-import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -56,7 +54,7 @@ private val PANEL_WIDTH = 320.dp
 private const val PANEL_SHARE = 0.4f
 private val SERVICE_TRAITS = setOf(Trait.MARKETPLACE, Trait.SHIPYARD)
 
-private enum class MapFilter {
+enum class MapFilter {
     ALL,
     MARKETS,
     SHIPYARDS,
@@ -92,11 +90,12 @@ fun SystemContent(
     onOpenGalaxy: () -> Unit,
     onOpenSystem: (String) -> Unit,
     initiallySelected: String? = null,
+    initialFilter: MapFilter = MapFilter.ALL,
     clock: Clock = Clock.System,
 ) {
     LoadableContent(state, actions::refresh) { current ->
         var selected by rememberSaveable { mutableStateOf(initiallySelected) }
-        var filter by rememberSaveable { mutableStateOf(MapFilter.ALL) }
+        var filter by rememberSaveable { mutableStateOf(initialFilter) }
         var lookedFor by rememberSaveable { mutableStateOf(0) }
 
         fun findShip() {
@@ -229,15 +228,14 @@ private fun PlacePanel(
                 leading = { StatusDot(ship.nav.color) },
             )
         }
-        elsewhere.sortedByDescending { it.symbol == shipToSend }.forEach { ship ->
-            val distance =
-                ship.nav.route.destination
-                    .distanceTo(place)
+        elsewhere.sortedByDescending { it.symbol == shipToSend }.forEachIndexed { index, ship ->
+            val distance = ship.distanceTo(place.x, place.y)
             val fuel = fuelNeeded(ship, distance)
             Column {
-                Button(onClick = { actions.send(ship, place.symbol) }, enabled = fuel <= ship.fuel.current) {
-                    Text(tr("Send {0} here", ship.symbol))
-                }
+                val label: @Composable RowScope.() -> Unit = { Text(tr("Send {0} here", ship.symbol)) }
+                val send = { actions.send(ship, place.symbol) }
+                val canFly = fuel <= ship.fuel.current
+                if (index == 0) Button(send, enabled = canFly, content = label) else OutlinedButton(send, enabled = canFly, content = label)
                 when {
                     ship.fuel.capacity == 0 -> Note(tr("Distance {0}, needs no fuel", distance))
                     fuel <= ship.fuel.current -> Note(tr("Distance {0}, uses {1} of {2} fuel", distance, fuel, ship.fuel.current))
@@ -246,16 +244,4 @@ private fun PlacePanel(
             }
         }
     }
-}
-
-private fun RouteWaypoint.distanceTo(place: SystemWaypoint) = hypot((x - place.x).toFloat(), (y - place.y).toFloat()).roundToInt()
-
-fun fuelNeeded(
-    ship: Ship,
-    distance: Int,
-) = when {
-    ship.fuel.capacity == 0 -> 0
-    ship.nav.flightMode == "DRIFT" -> 1
-    ship.nav.flightMode == "BURN" -> maxOf(distance * 2, 1)
-    else -> maxOf(distance, 1)
 }

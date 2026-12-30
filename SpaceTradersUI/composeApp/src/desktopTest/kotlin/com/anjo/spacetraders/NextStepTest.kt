@@ -1,0 +1,186 @@
+package com.anjo.spacetraders
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import com.anjo.spacetraders.api.Bot
+import com.anjo.spacetraders.api.CargoItem
+import com.anjo.spacetraders.api.Contract
+import com.anjo.spacetraders.api.Ship
+import com.anjo.spacetraders.api.ShipCargo
+import com.anjo.spacetraders.api.TradingPlace
+import com.anjo.spacetraders.presentation.Command
+import com.anjo.spacetraders.presentation.Dashboard
+import com.anjo.spacetraders.presentation.NextStep
+import com.anjo.spacetraders.presentation.nextStep
+import com.anjo.spacetraders.presentation.number
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+import kotlin.test.Test
+
+@OptIn(ExperimentalTestApi::class)
+class NextStepTest : StartedAppTest() {
+    private val empty = Samples.emptyShip
+    private val loaded = empty.copy(cargo = ShipCargo(80, 48, listOf(CargoItem("IRON_ORE", "Iron Ore", 48))))
+    private val seller = Samples.places.last()
+
+    private fun step(
+        vararg ships: Ship,
+        contract: Contract? = Samples.contract,
+        bots: List<Bot> = emptyList(),
+        places: List<TradingPlace>? = Samples.places,
+    ) = nextStep(Dashboard(ships.toList(), bots, contract), "X1-UA6-A1", places)
+
+    private fun Ship.at(waypoint: String) = copy(nav = nav.copy(waypointSymbol = waypoint))
+
+    @Test
+    fun `should lead through the contract when a ship is free`() {
+        // given
+        val done = Samples.delivery.copy(unitsFulfilled = Samples.delivery.unitsRequired)
+        val delivered = Samples.contract.copy(terms = Samples.contract.terms.copy(deliver = listOf(done)))
+
+        // then
+        step(empty, contract = Samples.offeredContract) shouldBe NextStep.Accept(Samples.offeredContract)
+        step(empty, places = null) shouldBe NextStep.Search(Samples.delivery)
+        step(empty, places = emptyList()) shouldBe NextStep.NoSeller(Samples.delivery, empty)
+        step(empty) shouldBe NextStep.FlyToSeller(Samples.delivery, empty, seller)
+        step(empty.at(seller.waypointSymbol)) shouldBe NextStep.Buy(Samples.delivery, empty.at(seller.waypointSymbol))
+        step(loaded.at("X1-UA6-A2")).shouldBeInstanceOf<NextStep.FlyToCustomer>().number shouldBe 3
+        step(loaded) shouldBe NextStep.Deliver(Samples.contract, Samples.delivery, loaded)
+        step(loaded, contract = delivered) shouldBe NextStep.Collect(delivered)
+        step(empty, Samples.flyingShip) shouldBe NextStep.Wait(Samples.flyingShip)
+        step(empty, Samples.flyingShip.copy(cargo = empty.cargo)) shouldBe NextStep.FlyToSeller(Samples.delivery, empty, seller)
+        step(Samples.flyingShip) shouldBe NextStep.Wait(Samples.flyingShip)
+    }
+
+    @Test
+    fun `should extract the goods when nobody sells them and the ship is at an asteroid`() {
+        // given
+        val asteroid =
+            empty.nav.route.destination
+                .copy(type = "ASTEROID")
+        val miner = empty.copy(nav = empty.nav.copy(route = empty.nav.route.copy(destination = asteroid)))
+
+        // then
+        step(miner, places = emptyList()) shouldBe NextStep.Extract(Samples.delivery, miner)
+        step(miner.copy(mounts = emptyList()), places = emptyList()).shouldBeInstanceOf<NextStep.NoSeller>()
+    }
+
+    @Test
+    fun `should show the asteroids when nobody sells the goods`() {
+        backend.on("GET /api/fleet", pageOf(empty)).on("GET /api/market/places/X1-UA6", emptyList<TradingPlace>())
+        startedApp {
+            click("Show asteroids")
+
+            // then
+            waitForText("Choose an asteroid and send a ship with a laser there.")
+        }
+    }
+
+    @Test
+    fun `should not send a full ship to a seller when it carries other goods`() {
+        // given
+        val full = empty.copy(cargo = ShipCargo(10, 10, listOf(CargoItem("IRON", "Iron", 10))))
+
+        // then
+        step(full) shouldBe NextStep.EmptyHold(full)
+    }
+
+    @Test
+    fun `should respect the bots when they fly the ships`() {
+        // given
+        val mining = Samples.bots.first()
+        val contracts = mining.copy(task = "CONTRACTS")
+
+        // then
+        step(empty, bots = listOf(contracts)) shouldBe NextStep.WatchBot(contracts)
+        step(empty, bots = listOf(mining)) shouldBe NextStep.HandOver(empty)
+        step(empty, bots = listOf(mining), contract = null) shouldBe NextStep.BuyShip
+        step(empty, bots = listOf(mining.copy(active = false)), contract = null)
+            .shouldBeInstanceOf<NextStep.FlyToHeadquarters>()
+    }
+
+    @Test
+    fun `should ask for a contract when there is none`() {
+        // given
+        val home = empty.at("X1-UA6-A1")
+        val probe = empty.copy(cargo = ShipCargo(0, 0, emptyList()))
+
+        // then
+        step(home, contract = null) shouldBe NextStep.AskForContract(home)
+        step(probe, contract = null) shouldBe NextStep.StartBot(probe)
+    }
+
+    @Test
+    fun `should list ships by urgency and tell where to sell when the state is known`() {
+        // given
+        val stopped = Samples.bots.first().copy(shipSymbol = "ORION-3", active = false)
+        val dashboard = Dashboard(listOf(Samples.flyingShip, Samples.ship, Samples.distantShip), listOf(stopped), Samples.contract)
+
+        // when
+        val command = Command(Samples.agent, dashboard, Samples.places)
+
+        // then
+        command.fleet.map { it.ship.symbol } shouldBe listOf("ORION-3", "ORION-1", "ORION-2")
+        command.goods.map { it.item.symbol to it.item.units } shouldBe listOf("IRON_ORE" to 180, "MOUNT_GAS_SIPHON_I" to 15)
+        command.goods.map { it.isOrdered } shouldBe listOf(true, false)
+        command.goods
+            .last()
+            .buyer
+            ?.waypointSymbol shouldBe "X1-UA6-A2"
+    }
+
+    @Test
+    fun `should send the ship to the seller from the home screen when goods are missing`() {
+        backend
+            .on("GET /api/fleet", pageOf(empty))
+            .on("POST /api/fleet/ORION-1/orbit", "{}")
+            .on("POST /api/fleet/ORION-1/navigate", "{}")
+        startedApp {
+            waitForText("Step 2 of 5: Get the goods")
+            waitForText("Buy iron ore at X1-UA6-A2.")
+            click("Send ORION-1")
+
+            // then
+            waitForText("ORION-1 is flying to X1-UA6-A2")
+            sent("POST /api/fleet/ORION-1/navigate") shouldBe listOf("""{"waypointSymbol":"X1-UA6-A2"}""")
+        }
+    }
+
+    @Test
+    fun `should accept the contract from the home screen when it is offered`() {
+        backend
+            .on("GET /api/contracts", pageOf(Samples.offeredContract))
+            .on("POST /api/contracts/contract-2/accept", Samples.contract)
+        startedApp {
+            click("Accept contract")
+
+            // then
+            waitForText("Contract accepted")
+            sent("POST /api/contracts/contract-2/accept") shouldHaveSize 1
+        }
+    }
+
+    @Test
+    fun `should start the contract bot when the player hands the contract over`() {
+        backend.on("GET /api/fleet", pageOf(empty)).on("PUT /api/automation/bots/ORION-1", "{}")
+        startedApp {
+            click("Let a bot do it")
+
+            // then
+            waitForText("Contracts bot started on ORION-1")
+            sent("PUT /api/automation/bots/ORION-1") shouldBe listOf("""{"task":"CONTRACTS"}""")
+        }
+    }
+
+    @Test
+    fun `should not send the ship when the fuel is too low`() {
+        backend.on("GET /api/fleet", pageOf(empty.copy(fuel = empty.fuel.copy(current = 5))))
+        startedApp {
+            waitForText("Not enough fuel: needs 62, has 5")
+            click("Open the ship")
+
+            // then
+            waitForText("Flight mode")
+        }
+    }
+}

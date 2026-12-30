@@ -11,10 +11,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.anjo.spacetraders.api.Bot
 import com.anjo.spacetraders.api.CargoItem
 import com.anjo.spacetraders.api.Ship
-import com.anjo.spacetraders.api.ShipPart
 import com.anjo.spacetraders.api.Survey
 import com.anjo.spacetraders.ui.Accent
 import com.anjo.spacetraders.ui.ActionRow
@@ -27,6 +28,7 @@ import com.anjo.spacetraders.ui.Meter
 import com.anjo.spacetraders.ui.Note
 import com.anjo.spacetraders.ui.ScreenColumn
 import com.anjo.spacetraders.ui.Section
+import com.anjo.spacetraders.ui.StatusTag
 import com.anjo.spacetraders.ui.SymbolDialog
 import com.anjo.spacetraders.ui.UnitsDialog
 import com.anjo.spacetraders.ui.WaypointKind
@@ -35,6 +37,7 @@ import com.anjo.spacetraders.ui.nameOf
 import com.anjo.spacetraders.ui.readable
 import com.anjo.spacetraders.ui.rememberRemaining
 import com.anjo.spacetraders.ui.tr
+import com.anjo.spacetraders.ui.trGame
 import kotlinx.coroutines.delay
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -52,7 +55,7 @@ fun ShipContent(
     onOpenMap: () -> Unit,
     clock: Clock = Clock.System,
 ) {
-    LoadableContent(state, actions::refresh) { (ship, surveys, automated) ->
+    LoadableContent(state, actions::refresh) { (ship, surveys, bot) ->
         val arrival = ship.nav.route.arrival
         if (ship.nav.isInTransit) {
             LaunchedEffect(arrival) {
@@ -61,16 +64,11 @@ fun ShipContent(
             }
         }
         ScreenColumn {
-            if (automated) {
-                Section(tr("Flown by a bot")) {
-                    Note(tr("The bot decides where this ship flies and what it carries. Stop the bot to fly it on your own."))
-                }
-            }
             NavigationSection(ship, actions, onOpenWaypoint, onOpenMap, clock)
             CargoSection(ship, actions)
+            BotSection(ship.symbol, bot, actions)
             if (!ship.nav.isInTransit) WorkSection(ship, surveys, actions, clock)
-            PartsSection(tr("Mounts"), ship.mounts, !ship.nav.isInTransit, actions::remove)
-            PartsSection(tr("Modules"), ship.modules, !ship.nav.isInTransit, actions::remove)
+            EquipmentSection(ship, actions::remove)
         }
     }
 }
@@ -108,9 +106,9 @@ private fun NavigationSection(
                 if (ship.modules.any { it.symbol.startsWith("MODULE_WARP_DRIVE") }) {
                     OutlinedButton(onClick = { warping = true }) { Text(tr("Warp to another system")) }
                 }
-                OutlinedButton(onClick = actions::negotiateContract) { Text(tr("Negotiate a contract")) }
+                OutlinedButton(onClick = actions::negotiateContract) { Text(tr("Ask for a contract")) }
             }
-            TextButton(onClick = { onOpenWaypoint(ship.nav.waypointSymbol) }) { Text(tr("Open waypoint")) }
+            TextButton(onClick = { onOpenWaypoint(ship.nav.waypointSymbol) }) { Text(tr("Open this place")) }
         }
     }
     if (warping) {
@@ -152,7 +150,7 @@ private fun WorkSection(
     clock: Clock,
 ) {
     val canSurvey = ship.mounts.any { it.symbol.startsWith("MOUNT_SURVEYOR") }
-    val canExtract = ship.mounts.any { it.symbol.startsWith("MOUNT_MINING_LASER") }
+    val canExtract = ship.canExtract
     val canSiphon = ship.mounts.any { it.symbol.startsWith("MOUNT_GAS_SIPHON") }
     val canRefine = ship.modules.any { "REFINERY" in it.symbol }
     if (!canSurvey && !canExtract && !canSiphon && !canRefine) return
@@ -204,20 +202,46 @@ private fun WorkSection(
 }
 
 @Composable
-private fun PartsSection(
-    title: String,
-    parts: List<ShipPart>,
-    canRemove: Boolean,
+private fun BotSection(
+    ship: String,
+    bot: Bot?,
+    actions: ShipViewModel,
+) {
+    var choosing by remember { mutableStateOf(false) }
+    Section(tr("Bot")) {
+        if (bot?.active == true) {
+            StatusTag(tr("{0} bot", readable(bot.task)), Accent.green)
+            Note(trGame(bot.status))
+            Note(tr("The bot decides where this ship flies and what it carries. Stop the bot to fly it on your own."))
+            OutlinedButton(onClick = actions::stopBot) { Text(tr("Stop bot")) }
+        } else {
+            if (bot != null) StatusTag(tr("Bot stopped. {0}", trGame(bot.status)), Accent.red)
+            Note(tr("You fly this ship. A bot can earn credits with it, also when this window is closed."))
+            OutlinedButton(onClick = { choosing = true }) { Text(tr("Start bot")) }
+        }
+    }
+    if (choosing) BotDialog(ship, actions::startBot) { choosing = false }
+}
+
+@Composable
+private fun EquipmentSection(
+    ship: Ship,
     onRemove: (String) -> Unit,
 ) {
-    Section(title) {
-        if (parts.isEmpty()) Note(tr("Nothing is installed."))
-        parts.forEach { part ->
-            ItemRow(nameOf(part.symbol, part.name), "") {
-                if (canRemove) TextButton(onClick = { onRemove(part.symbol) }) { Text(tr("Remove")) }
-            }
+    var open by rememberSaveable { mutableStateOf(false) }
+    val parts = ship.mounts + ship.modules
+    Section(tr("Equipment")) {
+        TextButton(onClick = { open = !open }) {
+            Text(if (open) tr("Hide equipment") else tr("Show equipment: {0}", parts.size))
         }
-        if (parts.isNotEmpty()) Note(tr("The equipment can be changed only at a shipyard."))
+        if (open) {
+            parts.forEach { part ->
+                ItemRow(nameOf(part.symbol, part.name), "") {
+                    if (!ship.nav.isInTransit) TextButton(onClick = { onRemove(part.symbol) }) { Text(tr("Remove")) }
+                }
+            }
+            Note(tr("The equipment can be changed only at a shipyard."))
+        }
     }
 }
 

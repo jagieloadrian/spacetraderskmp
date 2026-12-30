@@ -25,8 +25,6 @@ import com.anjo.spacetraders.api.RouteWaypoint
 import com.anjo.spacetraders.api.SurveyResult
 import com.anjo.spacetraders.api.TradeResult
 import com.anjo.spacetraders.api.Transaction
-import com.anjo.spacetraders.presentation.Dashboard
-import com.anjo.spacetraders.presentation.Summary
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import kotlinx.serialization.json.Json
@@ -173,13 +171,13 @@ class FlightAppTest : StartedAppTest() {
         startedApp {
             openTab("Fleet")
             click("ORION-1")
-            waitForText("Mounts")
+            waitForText("Flight mode")
             openTab("Map")
             waitForText("Orange star")
 
             // when
             selectPlace("Back")
-            waitForText("Mounts")
+            waitForText("Flight mode")
             selectPlace("Back")
             waitForText("Choose a ship to fly it")
             selectPlace("Back")
@@ -220,18 +218,6 @@ class FlightAppTest : StartedAppTest() {
             // then
             waitUntilAtLeastOneExists(hasContentDescription("Your ships: 3"), 5_000)
         }
-    }
-
-    @Test
-    fun `should add up the cargo when several ships carry the same goods`() {
-        // given
-        val summary = Summary(Samples.agent, Dashboard(listOf(Samples.ship, Samples.flyingShip), Samples.bots, null))
-
-        // then
-        summary.goods.map { it.symbol to it.units } shouldBe listOf("IRON_ORE" to 120, "MOUNT_GAS_SIPHON_I" to 10)
-        summary.cargoCapacity shouldBe 160
-        summary.flying shouldBe 1
-        summary.workingBots shouldBe 1
     }
 
     @Test

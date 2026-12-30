@@ -1,6 +1,8 @@
 package com.anjo.spacetraders
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -13,17 +15,22 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.anjo.spacetraders.api.Construction
 import com.anjo.spacetraders.api.ConstructionMaterial
 import com.anjo.spacetraders.api.RegistrationSettings
 import com.anjo.spacetraders.api.Ship
-import com.anjo.spacetraders.presentation.BotsContent
-import com.anjo.spacetraders.presentation.BotsState
-import com.anjo.spacetraders.presentation.BotsViewModel
+import com.anjo.spacetraders.presentation.Command
+import com.anjo.spacetraders.presentation.CommandNavigation
+import com.anjo.spacetraders.presentation.CommandPanel
+import com.anjo.spacetraders.presentation.CommandStrip
+import com.anjo.spacetraders.presentation.CommandViewModel
 import com.anjo.spacetraders.presentation.ContractsContent
 import com.anjo.spacetraders.presentation.ContractsState
 import com.anjo.spacetraders.presentation.Dashboard
 import com.anjo.spacetraders.presentation.FleetContent
+import com.anjo.spacetraders.presentation.FleetState
+import com.anjo.spacetraders.presentation.FleetViewModel
 import com.anjo.spacetraders.presentation.GalaxyContent
 import com.anjo.spacetraders.presentation.GalaxyState
 import com.anjo.spacetraders.presentation.HomeContent
@@ -35,9 +42,6 @@ import com.anjo.spacetraders.presentation.ShipContent
 import com.anjo.spacetraders.presentation.ShipState
 import com.anjo.spacetraders.presentation.ShipViewModel
 import com.anjo.spacetraders.presentation.SplashContent
-import com.anjo.spacetraders.presentation.Summary
-import com.anjo.spacetraders.presentation.SummaryPanel
-import com.anjo.spacetraders.presentation.SummaryStrip
 import com.anjo.spacetraders.presentation.SystemContent
 import com.anjo.spacetraders.presentation.SystemState
 import com.anjo.spacetraders.presentation.SystemViewModel
@@ -61,23 +65,46 @@ private val homeModel = HomeViewModel(unusedApi)
 private val shipModel = ShipViewModel(unusedApi, "ORION-1", Samples.clock)
 private val waypointModel = WaypointViewModel(unusedApi, "X1-UA6-H50")
 
+private val commandModel = CommandViewModel(unusedApi, Samples.clock)
+private val fleet =
+    listOf(
+        Samples.emptyShip,
+        Samples.flyingShip.copy(cargo = Samples.emptyShip.cargo),
+        Samples.distantShip.copy(cargo = Samples.emptyShip.cargo),
+    )
+private val command = Command(Samples.agent, Dashboard(fleet, Samples.bots.drop(1), Samples.contract), Samples.places, 3_200)
+
+private object NoNavigation : CommandNavigation {
+    override fun openShip(symbol: String) = Unit
+
+    override fun openPlace(symbol: String) = Unit
+
+    override fun openShipyards() = Unit
+
+    override fun openAsteroids() = Unit
+
+    override fun openFleet() = Unit
+
+    override fun openHome() = Unit
+}
+
 private fun home(player: Player): @Composable () -> Unit =
     {
-        val dashboard = Dashboard(listOf(Samples.ship, Samples.flyingShip), Samples.bots, Samples.contract)
         HomeContent(
             Loadable.Ready(Samples.status),
             Loadable.Ready(player),
-            Loadable.Ready(dashboard),
+            Loadable.Ready(RegistrationSettings(true, "ORION")),
+            command,
             {},
             homeModel,
-            {},
-            {},
-            {},
-            {},
-            {},
+            commandModel,
+            NoNavigation,
             Samples.clock,
         )
     }
+
+private val fleetScreen: @Composable () -> Unit =
+    { FleetContent(Loadable.Ready(FleetState(fleet, Samples.bots)), FleetViewModel(unusedApi), {}, Samples.clock) }
 
 private fun ship(ship: Ship): @Composable () -> Unit =
     { ShipContent(Loadable.Ready(ShipState(ship, listOf(Samples.survey))), shipModel, {}, {}, Samples.clock) }
@@ -86,7 +113,7 @@ private fun system(selected: String?): @Composable () -> Unit =
     {
         val waypoints = mapOf(Samples.waypoint.symbol to Samples.waypoint)
         val state = SystemState(Samples.system, waypoints, listOf(Samples.dockedShip, Samples.flyingShip, Samples.distantShip))
-        SystemContent(Loadable.Ready(state), null, SystemViewModel(unusedApi, null), {}, {}, {}, {}, selected, Samples.clock)
+        SystemContent(Loadable.Ready(state), null, SystemViewModel(unusedApi, null), {}, {}, {}, {}, selected, clock = Samples.clock)
     }
 
 private val SCREENS: Map<String, @Composable () -> Unit> =
@@ -104,21 +131,30 @@ private val SCREENS: Map<String, @Composable () -> Unit> =
                 {},
                 {},
                 { _, _, _ -> },
+                Samples.places,
                 Samples.clock,
             )
         },
-        "fleet" to { FleetContent(Loadable.Ready(listOf(Samples.ship, Samples.flyingShip)), {}, {}, Samples.clock) },
+        "fleet" to fleetScreen,
         "ship" to ship(Samples.ship),
         "ship-docked" to ship(Samples.dockedShip),
         "ship-flying" to ship(Samples.flyingShip),
         "systems" to { GalaxyContent(Loadable.Ready(GalaxyState(Samples.galaxy, 8_498, listOf(Samples.ship))), {}, {}, {}) },
         "system" to system(null),
         "system-selected" to system("X1-UA6-H50"),
-        "summary" to {
-            val dashboard = Dashboard(listOf(Samples.ship, Samples.flyingShip), Samples.bots, Samples.contract)
-            Column {
-                SummaryStrip(Summary(Samples.agent, dashboard))
-                SummaryPanel(Summary(Samples.agent, dashboard), {}, {}, {}, Samples.clock)
+        "command" to {
+            BoxWithConstraints {
+                if (maxWidth < 600.dp) {
+                    Column {
+                        CommandStrip(command) {}
+                        CommandPanel(command, commandModel, NoNavigation, Samples.clock)
+                    }
+                } else {
+                    Row {
+                        CommandPanel(command, commandModel, NoNavigation, Samples.clock)
+                        fleetScreen()
+                    }
+                }
             }
         },
         "waypoint" to {
@@ -131,11 +167,7 @@ private val SCREENS: Map<String, @Composable () -> Unit> =
                     shipyard = Samples.shipyard,
                     construction = Construction(listOf(ConstructionMaterial("IRON_ORE", 1600, 40)), isComplete = false),
                 )
-            WaypointContent(Loadable.Ready(state), waypointModel, {}, {}, {}, {})
-        },
-        "bots" to {
-            val state = BotsState(Samples.bots, listOf(Samples.ship, Samples.flyingShip), RegistrationSettings(true, "ORION"))
-            BotsContent(Loadable.Ready(state), BotsViewModel(unusedApi))
+            WaypointContent(Loadable.Ready(state), waypointModel, {}, {}, {}, {}, setOf("IRON_ORE"))
         },
         "failed" to { LoadableContent<Unit>(Loadable.Failed("No connection to the server"), {}) {} },
     )

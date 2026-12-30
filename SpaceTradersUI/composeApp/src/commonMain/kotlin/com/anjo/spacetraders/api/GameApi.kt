@@ -182,6 +182,8 @@ class GameApi(
 
     suspend fun supplyChain(): Map<String, List<String>> = call(HttpMethod.Get, "market", "supply-chain")
 
+    suspend fun tradingPlaces(system: String): List<TradingPlace> = call(HttpMethod.Get, "market", "places", system)
+
     suspend fun bots(): List<Bot> = call(HttpMethod.Get, "automation", "bots")
 
     suspend fun startBot(

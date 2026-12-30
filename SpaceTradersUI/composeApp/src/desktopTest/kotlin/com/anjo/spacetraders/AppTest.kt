@@ -10,9 +10,6 @@ import androidx.compose.ui.test.performTextReplacement
 import com.anjo.spacetraders.api.AccountTokenState
 import com.anjo.spacetraders.api.Extraction
 import com.anjo.spacetraders.api.RegistrationSettings
-import com.anjo.spacetraders.presentation.Dashboard
-import com.anjo.spacetraders.presentation.NextStep
-import com.anjo.spacetraders.presentation.nextStep
 import com.anjo.spacetraders.ui.Language
 import com.anjo.spacetraders.ui.chooseLanguage
 import io.kotest.matchers.collections.shouldHaveSize
@@ -135,15 +132,14 @@ class AppTest : StartedAppTest() {
     }
 
     @Test
-    fun `should control a bot and the registration when the bots are open`() {
+    fun `should start and stop bots on the ships of the fleet`() {
         backend
-            .on("GET /api/automation/bots", listOf(Samples.bots.first()))
-            .on("GET /api/automation/registration", RegistrationSettings(enabled = false))
-            .on("PUT /api/automation/registration", "{}")
+            .on("GET /api/automation/bots", Samples.bots)
             .on("PUT /api/automation/bots/ORION-2", "{}")
             .on("DELETE /api/automation/bots/ORION-1", "")
+            .on("DELETE /api/automation/bots/ORION-9", "")
         startedApp {
-            openTab("Bots")
+            openTab("Fleet")
             waitForText("Extracted 5 IRON_ORE")
             click("Start bot")
             click("Trading")
@@ -151,46 +147,38 @@ class AppTest : StartedAppTest() {
             click("Stop bot")
             waitUntil { sent("DELETE /api/automation/bots/ORION-1").isNotEmpty() }
             waitForIdle()
-            runOnUiThread { onNode(isToggleable()).performClick() }
+            click("Remove bot")
 
             // then
-            waitUntil { sent("PUT /api/automation/registration").isNotEmpty() }
+            waitUntil { sent("DELETE /api/automation/bots/ORION-9").isNotEmpty() }
             sent("PUT /api/automation/bots/ORION-2") shouldBe listOf("""{"task":"TRADING"}""")
         }
     }
 
     @Test
-    fun `should show the fleet, bots and the current contract when the agent plays`() {
-        val current = Samples.contract.copy(terms = Samples.contract.terms.copy(deadline = Clock.System.now() + 20.minutes))
+    fun `should switch the registration after a reset when the player toggles it`() {
         backend
-            .on("GET /api/contracts", pageOf(Samples.offeredContract, current))
-            .on("GET /api/automation/bots", listOf(Samples.bots.first()))
+            .on("GET /api/automation/registration", RegistrationSettings(enabled = false))
+            .on("PUT /api/automation/registration", "{}")
         startedApp {
-            waitForText("Mining bot")
-            waitForText("12 of 60")
-            click("Open contracts")
-            waitForText("Accept contract")
-            openTab("Home")
-            click("ORION-1")
+            waitForText("Register the agent again")
+            runOnUiThread { onNode(isToggleable()).performClick() }
 
             // then
-            waitForText("Mounts")
+            waitUntil { sent("PUT /api/automation/registration").isNotEmpty() }
         }
     }
 
     @Test
-    fun `should name the next step when the state of the game changes`() {
-        // given
-        val done = Samples.delivery.copy(unitsFulfilled = Samples.delivery.unitsRequired)
-        val delivered = Samples.contract.copy(terms = Samples.contract.terms.copy(deliver = listOf(done)))
-        val idle = Dashboard(listOf(Samples.ship), emptyList(), Samples.contract)
+    fun `should show the fleet and open a ship when the agent plays`() {
+        backend.on("GET /api/automation/bots", listOf(Samples.bots.first()))
+        startedApp {
+            waitForText("Mining bot. Extracted 5 IRON_ORE")
+            click("ORION-1")
 
-        // then
-        nextStep(idle.copy(contract = Samples.offeredContract)) shouldBe NextStep.ACCEPT_CONTRACT
-        nextStep(idle.copy(contract = delivered)) shouldBe NextStep.COLLECT_PAYMENT
-        nextStep(idle) shouldBe NextStep.START_BOT
-        nextStep(idle.copy(bots = Samples.bots.map { it.copy(active = false) })) shouldBe NextStep.START_BOT
-        nextStep(idle.copy(bots = Samples.bots)) shouldBe NextStep.BUY_SHIP
+            // then
+            waitForText("Flight mode")
+        }
     }
 
     @Test

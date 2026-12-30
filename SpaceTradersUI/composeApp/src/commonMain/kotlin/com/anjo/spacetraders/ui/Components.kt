@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -68,6 +67,7 @@ import kotlinx.coroutines.flow.Flow
 import org.jetbrains.compose.resources.painterResource
 import spacetradersui.composeapp.generated.resources.Res
 import spacetradersui.composeapp.generated.resources.ic_back
+import spacetradersui.composeapp.generated.resources.ic_next
 import spacetradersui.composeapp.generated.resources.ic_refresh
 
 private val CONTENT_WIDTH = 1240.dp
@@ -172,35 +172,17 @@ fun <T> ScreenList(
     header: (@Composable () -> Unit)? = null,
     content: @Composable (T) -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        if (header != null && maxWidth >= WIDE_CONTENT) {
-            Row(Modifier.widthIn(max = CONTENT_WIDTH)) {
-                Box(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(Spacing.medium)) { header() }
-                Tiles(items, key, null, Modifier.weight(1f), content)
-            }
-        } else {
-            Tiles(items, key, header, Modifier.widthIn(max = CONTENT_WIDTH), content)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        LazyVerticalStaggeredGrid(
+            StaggeredGridCells.Adaptive(TILE_WIDTH),
+            Modifier.widthIn(max = CONTENT_WIDTH).fillMaxSize(),
+            contentPadding = PaddingValues(Spacing.medium),
+            verticalItemSpacing = Spacing.medium,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.medium),
+        ) {
+            header?.let { item(span = StaggeredGridItemSpan.FullLine) { it() } }
+            items(items, key) { content(it) }
         }
-    }
-}
-
-@Composable
-private fun <T> Tiles(
-    items: List<T>,
-    key: (T) -> Any,
-    header: (@Composable () -> Unit)?,
-    modifier: Modifier,
-    content: @Composable (T) -> Unit,
-) {
-    LazyVerticalStaggeredGrid(
-        StaggeredGridCells.Adaptive(TILE_WIDTH),
-        modifier.fillMaxSize(),
-        contentPadding = PaddingValues(Spacing.medium),
-        verticalItemSpacing = Spacing.small,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.medium),
-    ) {
-        header?.let { item(span = StaggeredGridItemSpan.FullLine) { it() } }
-        items(items, key) { content(it) }
     }
 }
 
@@ -208,11 +190,12 @@ private fun <T> Tiles(
 fun Section(
     title: String,
     modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.surfaceContainer,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
         modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        colors = CardDefaults.cardColors(containerColor = color),
     ) {
         Column(Modifier.padding(Spacing.medium), verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
@@ -309,6 +292,7 @@ fun ItemRow(
                 if (supporting.isNotBlank()) Note(supporting)
             }
             if (!stacked) trailing()
+            if (onClick != null) Icon(painterResource(Res.drawable.ic_next), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (stacked) ActionRow(trailing)
     }
@@ -317,7 +301,10 @@ fun ItemRow(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ActionRow(content: @Composable () -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.small)) { content() }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.small),
+        verticalArrangement = Arrangement.spacedBy(Spacing.small),
+    ) { content() }
 }
 
 @Composable

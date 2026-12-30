@@ -31,6 +31,7 @@ import com.anjo.spacetraders.api.StarSystem
 import com.anjo.spacetraders.api.Survey
 import com.anjo.spacetraders.api.SystemWaypoint
 import com.anjo.spacetraders.api.TradeGood
+import com.anjo.spacetraders.api.TradingPlace
 import com.anjo.spacetraders.api.Trait
 import com.anjo.spacetraders.api.Waypoint
 import kotlinx.serialization.json.Json
@@ -147,6 +148,14 @@ object Samples {
             listOf(ShipTypeEntry("SHIP_MINING_DRONE")),
             listOf(ShipOffer("SHIP_MINING_DRONE", "Mining Drone", "A small unmanned vessel for mining.", 41_200)),
         )
+
+    val places =
+        listOf(
+            TradingPlace("X1-UA6-H50", 40, 0, sells = setOf("IRON"), buys = setOf("IRON_ORE")),
+            TradingPlace("X1-UA6-D8", -90, -70, sells = setOf("IRON_ORE"), buys = emptySet()),
+            TradingPlace("X1-UA6-A2", -20, 14, sells = setOf("IRON_ORE"), buys = setOf("MOUNT_GAS_SIPHON_I")),
+        )
+    val emptyShip = dockedShip.copy(cargo = ShipCargo(80, 0, emptyList()))
 
     val bots =
         listOf(

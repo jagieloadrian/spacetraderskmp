@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -20,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.anjo.spacetraders.api.Agent
 import com.anjo.spacetraders.api.Contract
 import com.anjo.spacetraders.api.Faction
+import com.anjo.spacetraders.api.RegistrationSettings
 import com.anjo.spacetraders.api.ServerStatus
 import com.anjo.spacetraders.ui.Accent
 import com.anjo.spacetraders.ui.Choice
@@ -63,7 +67,6 @@ import com.anjo.spacetraders.ui.tr
 import com.anjo.spacetraders.ui.trGame
 import kotlin.time.Clock
 
-private const val DASHBOARD_SHIPS = 8
 private val EMBLEM = 44.dp
 private val EMBLEM_COLORS = listOf(Accent.blue, Accent.magenta, Accent.green, Accent.orange, Accent.red, Accent.yellow)
 private const val ACCOUNT_PAGE = "https://my.spacetraders.io"
@@ -72,37 +75,23 @@ private const val ACCOUNT_PAGE = "https://my.spacetraders.io"
 fun HomeContent(
     status: Loadable<ServerStatus>,
     player: Loadable<Player>,
-    dashboard: Loadable<Dashboard>,
+    registration: Loadable<RegistrationSettings>,
+    command: Command?,
     onRetry: () -> Unit,
     actions: HomeViewModel,
-    onOpenWaypoint: (String) -> Unit,
-    onOpenShip: (String) -> Unit,
-    onOpenContracts: () -> Unit,
-    onOpenBots: () -> Unit,
-    onOpenMap: () -> Unit,
+    commandActions: CommandViewModel,
+    navigation: CommandNavigation,
     clock: Clock = Clock.System,
 ) {
     LoadableContent(player, onRetry) { current ->
         ScreenColumn {
             when (current) {
                 is Player.Registered -> {
-                    if (dashboard is Loadable.Ready) {
-                        GuideSection(nextStep(dashboard.value), onOpenContracts, onOpenBots, onOpenMap)
-                    }
-                    AgentSection(current.agent, onOpenWaypoint)
-                    when (dashboard) {
-                        is Loadable.Ready -> {
-                            FleetSection(dashboard.value, onOpenShip, clock)
-                            dashboard.value.contract?.let { ContractSection(it, onOpenContracts, clock) }
-                        }
-
-                        is Loadable.Failed -> {
-                            Note(tr("Fleet and contracts are not available: {0}", dashboard.message))
-                        }
-
-                        is Loadable.Loading -> {
-                            Note(tr("Loading the fleet"))
-                        }
+                    if (command == null) Note(tr("Loading the fleet")) else NextStepSection(command, commandActions, navigation, clock)
+                    AgentSection(command?.agent ?: current.agent, command?.earned ?: 0, navigation::openPlace)
+                    if (command != null) {
+                        FleetSection(command, navigation, clock)
+                        GoodsSection(command, navigation)
                     }
                 }
 
@@ -115,7 +104,7 @@ fun HomeContent(
                 }
             }
             when (status) {
-                is Loadable.Ready -> ServerSection(status.value, clock)
+                is Loadable.Ready -> ServerSection(status.value, registration, actions::setAutomaticRegistration, clock)
                 is Loadable.Failed -> Note(tr("Server status is not available: {0}", status.message))
                 is Loadable.Loading -> Note(tr("Loading the server status"))
             }
@@ -124,93 +113,17 @@ fun HomeContent(
 }
 
 @Composable
-private fun GuideSection(
-    step: NextStep,
-    onOpenContracts: () -> Unit,
-    onOpenBots: () -> Unit,
-    onOpenMap: () -> Unit,
-) {
-    Section(tr("What to do now")) {
-        when (step) {
-            NextStep.ACCEPT_CONTRACT -> {
-                Text(tr("Accept the contract. You get a part of the payment at once and the rest after the delivery."))
-                Button(onClick = onOpenContracts) { Text(tr("Show the contract")) }
-            }
-
-            NextStep.COLLECT_PAYMENT -> {
-                Text(tr("Everything is delivered. Collect the payment for the contract."))
-                Button(onClick = onOpenContracts) { Text(tr("Show the contract")) }
-            }
-
-            NextStep.START_BOT -> {
-                Text(tr("One of your ships is idle. Give it a bot and it earns credits by itself, or fly it on your own from the map."))
-                Button(onClick = onOpenBots) { Text(tr("Choose a bot")) }
-                OutlinedButton(onClick = onOpenMap) { Text(tr("Open the map")) }
-            }
-
-            NextStep.BUY_SHIP -> {
-                Text(tr("All ships are working. Buy another one to earn faster: choose a shipyard on the map."))
-                Button(onClick = onOpenMap) { Text(tr("Open the map")) }
-            }
-        }
-    }
-}
-
-@Composable
 private fun AgentSection(
     agent: Agent,
+    earned: Long,
     onOpenWaypoint: (String) -> Unit,
 ) {
     Section(tr("Agent {0}", agent.symbol)) {
         RainbowText(credits(agent.credits), MaterialTheme.typography.displaySmall)
-        Fact(tr("Ships"), agent.shipCount.toString())
+        EarnedNote(earned)
         Fact(tr("Faction"), readable(agent.startingFaction))
         Fact(tr("Headquarters"), agent.headquarters)
         OutlinedButton(onClick = { onOpenWaypoint(agent.headquarters) }) { Text(tr("Open headquarters")) }
-    }
-}
-
-@Composable
-private fun FleetSection(
-    dashboard: Dashboard,
-    onOpenShip: (String) -> Unit,
-    clock: Clock,
-) {
-    val hidden = dashboard.ships.size - DASHBOARD_SHIPS
-    Section(tr("Your ships")) {
-        dashboard.ships.take(DASHBOARD_SHIPS).forEach { ship ->
-            val bot = dashboard.bots.firstOrNull { it.shipSymbol == ship.symbol }
-            ItemRow(
-                ship.symbol,
-                navigationLabel(ship.nav, clock),
-                onClick = { onOpenShip(ship.symbol) },
-                leading = { StatusDot(ship.nav.color) },
-            ) {
-                when {
-                    bot == null -> Note(tr("No bot"))
-                    bot.active -> StatusTag(tr("{0} bot", readable(bot.task)), Accent.green)
-                    else -> StatusTag(tr("Bot stopped"), Accent.red)
-                }
-            }
-        }
-        if (hidden > 0) Note(tr("The fleet screen shows {0} more.", hidden))
-    }
-}
-
-@Composable
-private fun ContractSection(
-    contract: Contract,
-    onOpen: () -> Unit,
-    clock: Clock,
-) {
-    Section(if (contract.accepted) tr("Current contract") else tr("Offered contract")) {
-        contract.terms.deliver.forEach {
-            Meter(readable(it.tradeSymbol), it.unitsFulfilled, it.unitsRequired, Accent.green)
-            Note(tr("Deliver to {0}", it.destinationSymbol))
-        }
-        Fact(tr("Paid on fulfilment"), credits(contract.terms.payment.onFulfilled))
-        Fact(tr("Time left"), formatRemaining(rememberRemaining(contract.terms.deadline, clock)))
-        OutlinedButton(onClick = onOpen) { Text(tr("Open contracts")) }
     }
 }
 
@@ -321,6 +234,8 @@ private fun FactionCard(
 @Composable
 private fun ServerSection(
     server: ServerStatus,
+    registration: Loadable<RegistrationSettings>,
+    onRegisterAgain: (Boolean) -> Unit,
     clock: Clock,
 ) {
     Section(tr("Next server reset")) {
@@ -330,5 +245,19 @@ private fun ServerSection(
         )
         Text(tr("A reset removes all agents, ships and credits."), style = MaterialTheme.typography.bodyLarge)
         Note(tr("Game version {0}, last reset {1}", server.version, server.resetDate))
+        if (registration is Loadable.Ready) {
+            val enabled = registration.value.enabled
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .toggleable(enabled, role = Role.Switch, onValueChange = onRegisterAgain),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(tr("Register the agent again"), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Switch(enabled, onCheckedChange = null)
+            }
+            Note(tr("The new agent keeps the callsign and faction. Bots of the first ships continue their tasks."))
+        }
     }
 }

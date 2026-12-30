@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import com.anjo.spacetraders.api.Contract
 import com.anjo.spacetraders.api.Delivery
 import com.anjo.spacetraders.api.Ship
+import com.anjo.spacetraders.api.TradingPlace
 import com.anjo.spacetraders.ui.Accent
 import com.anjo.spacetraders.ui.Fact
 import com.anjo.spacetraders.ui.ItemRow
@@ -32,17 +33,18 @@ fun ContractsContent(
     onAccept: (Contract) -> Unit,
     onFulfill: (Contract) -> Unit,
     onDeliver: (Contract, Delivery, Ship) -> Unit,
+    places: List<TradingPlace> = emptyList(),
     clock: Clock = Clock.System,
 ) {
     LoadableContent(state, onRetry) { (contracts, ships) ->
         if (contracts.isEmpty()) {
             MessageState(
                 tr("No contracts"),
-                tr("Fly to the headquarters of your faction and negotiate a contract on the screen of the ship."),
+                tr("Fly to the headquarters of your faction and ask for a contract on the screen of the ship."),
             )
         } else {
             ScreenList(contracts, { it.id }) { contract ->
-                ContractSection(contract, ships, clock, { onAccept(contract) }, { onFulfill(contract) }) { delivery, ship ->
+                ContractSection(contract, ships, places, clock, { onAccept(contract) }, { onFulfill(contract) }) { delivery, ship ->
                     onDeliver(contract, delivery, ship)
                 }
             }
@@ -54,6 +56,7 @@ fun ContractsContent(
 private fun ContractSection(
     contract: Contract,
     ships: List<Ship>,
+    places: List<TradingPlace>,
     clock: Clock,
     onAccept: () -> Unit,
     onFulfill: () -> Unit,
@@ -76,7 +79,8 @@ private fun ContractSection(
                 }
             }
             if (active && ship == null && delivery.unitsLeft > 0) {
-                Note(tr("To deliver, fly here with this cargo: {0}.", delivery.destinationSymbol))
+                val sellers = places.filter { delivery.tradeSymbol in it.sells }.joinToString { it.waypointSymbol }
+                if (sellers.isNotEmpty()) Note(tr("Sold at {0}", sellers))
             }
         }
         if (active && contract.terms.deliver.none { it.unitsLeft > 0 }) Button(onClick = onFulfill) { Text(tr("Collect payment")) }

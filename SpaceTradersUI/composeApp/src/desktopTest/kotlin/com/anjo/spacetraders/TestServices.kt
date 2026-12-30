@@ -13,6 +13,7 @@ import io.ktor.client.engine.mock.toByteArray
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import java.util.concurrent.CopyOnWriteArrayList
 
 const val STATUS_JSON =
     """{"status":"Online","version":"v2.3.0","resetDate":"2026-12-27","serverResets":{"next":"2027-01-03T13:00:00.000Z","frequency":"weekly"}}"""
@@ -26,7 +27,7 @@ data class RecordedRequest(
 )
 
 class FakeBackend {
-    val requests = mutableListOf<RecordedRequest>()
+    val requests = CopyOnWriteArrayList<RecordedRequest>()
     private val responses = mutableMapOf<String, Pair<HttpStatusCode, String>>()
 
     fun on(

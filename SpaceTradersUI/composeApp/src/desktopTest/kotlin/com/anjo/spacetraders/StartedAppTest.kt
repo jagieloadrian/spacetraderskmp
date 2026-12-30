@@ -35,6 +35,7 @@ abstract class StartedAppTest {
             .on("GET /api/solar-system/X1-UA6/waypoints/X1-UA6-H50/market", Samples.market)
             .on("GET /api/solar-system/X1-UA6/waypoints/X1-UA6-H50/shipyard", Samples.shipyard)
             .on("GET /api/automation/bots", emptyList<Bot>())
+            .on("GET /api/market/places/X1-UA6", Samples.places)
             .on("GET /api/market/supply-chain", mapOf("IRON" to listOf("IRON_ORE")))
 
     protected fun startedApp(block: ComposeUiTest.() -> Unit) =
@@ -58,7 +59,7 @@ abstract class StartedAppTest {
     protected fun ComposeUiTest.openShip() {
         openTab("Fleet")
         click("ORION-1")
-        waitForText("Mounts")
+        waitForText("Flight mode")
     }
 
     protected fun ComposeUiTest.openWaypoint() {

@@ -75,6 +75,7 @@ fun WaypointContent(
     onOpenWaypoint: (String) -> Unit,
     onOpenShip: (String) -> Unit,
     onSendShip: () -> Unit,
+    ordered: Set<String> = emptySet(),
 ) {
     LaunchedEffect(actions) {
         while (true) {
@@ -109,7 +110,7 @@ fun WaypointContent(
                 if (current.ships.isEmpty()) Button(onClick = onSendShip) { Text(tr("Send a ship here")) }
             }
             current.shipyard?.let { ShipyardSection(it, actions::buyShip) }
-            current.market?.let { MarketSection(it, current.ships, current.automated, current.supplyChain, actions) }
+            current.market?.let { MarketSection(it, current.ships, current.automated, current.supplyChain, ordered, actions) }
             current.construction?.let { ConstructionSection(it, current.ships, actions::supply) }
             current.jumpGate?.let { gate ->
                 Section(tr("Jump gate")) {
@@ -134,7 +135,7 @@ private fun ShipyardSection(
         }
         shipyard.ships.forEach { offer ->
             ItemRow(nameOf(offer.type, offer.name), "${credits(offer.purchasePrice)}. ${shipPurpose(offer.type) ?: offer.description}") {
-                Button(onClick = { buying = offer }) { Text(tr("Buy ship")) }
+                FilledTonalButton(onClick = { buying = offer }) { Text(tr("Buy ship")) }
             }
         }
     }
@@ -154,6 +155,7 @@ private fun MarketSection(
     ships: List<Ship>,
     automated: Set<String>,
     supplyChain: Map<String, List<String>>,
+    ordered: Set<String>,
     actions: WaypointViewModel,
 ) {
     var selected by remember { mutableStateOf<String?>(null) }
@@ -172,16 +174,20 @@ private fun MarketSection(
             }
             if (ship.fuel.capacity > 0 && market.tradeGoods.any { it.symbol == FUEL }) {
                 Meter(tr("Fuel in the tank"), ship.fuel.current, ship.fuel.capacity, Accent.orange)
-                Button(onClick = { actions.refuel(ship.symbol) }, enabled = ship.fuel.current < ship.fuel.capacity) {
+                FilledTonalButton(onClick = { actions.refuel(ship.symbol) }, enabled = ship.fuel.current < ship.fuel.capacity) {
                     Text(tr("Fill the tank of {0}", ship.symbol))
                 }
             }
             if (ships.size > 1) OutlinedButton(onClick = { choosingShip = true }) { Text(tr("Change ship")) }
         }
-        market.tradeGoods.forEach { good ->
+        if (ship != null && market.tradeGoods.isNotEmpty() && ship.cargo.units >= ship.cargo.capacity) {
+            Note(tr("The hold of {0} is full, so it can only sell.", ship.symbol))
+        }
+        market.tradeGoods.sortedByDescending { it.symbol in ordered }.forEach { good ->
+            val terms = tr("{0}, supply {1}", readable(good.type), readableInline(good.supply))
             ItemRow(
                 readable(good.symbol),
-                tr("{0}, supply {1}", readable(good.type), readableInline(good.supply)),
+                if (good.symbol in ordered) tr("Needed for the contract. {0}", terms) else terms,
                 leading = { StatusDot(supplyColor(good.supply)) },
             ) {
                 PriceButton(tr("Buy"), good.purchasePrice, ship?.let { Trade(good, it, buying = true) }) { trade = it }

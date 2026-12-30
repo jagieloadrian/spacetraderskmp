@@ -60,7 +60,7 @@ class LanguageTest {
 
     @Test
     fun `should use only letters of the title font when a title is Polish`() {
-        listOf("Home", "Contracts", "Fleet", "Map", "Bots", "Galaxy", "1 day {0}", "{0} days {1}").forEach {
+        listOf("Home", "Contracts", "Fleet", "Map", "Shipyards", "Mining", "Galaxy", "1 day {0}", "{0} days {1}").forEach {
             POLISH_MESSAGES.getValue(it) shouldMatch Regex("[A-Za-z0-9\u00f3 {}]+")
         }
     }

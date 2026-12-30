@@ -13,11 +13,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -30,8 +31,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.anjo.spacetraders.api.GameApi
 import com.anjo.spacetraders.api.systemOf
-import com.anjo.spacetraders.presentation.BotsContent
-import com.anjo.spacetraders.presentation.BotsViewModel
+import com.anjo.spacetraders.presentation.CommandNavigation
+import com.anjo.spacetraders.presentation.CommandPanel
+import com.anjo.spacetraders.presentation.CommandStrip
+import com.anjo.spacetraders.presentation.CommandViewModel
 import com.anjo.spacetraders.presentation.ContractsContent
 import com.anjo.spacetraders.presentation.ContractsViewModel
 import com.anjo.spacetraders.presentation.FleetContent
@@ -42,11 +45,9 @@ import com.anjo.spacetraders.presentation.GameViewModel
 import com.anjo.spacetraders.presentation.HomeContent
 import com.anjo.spacetraders.presentation.HomeViewModel
 import com.anjo.spacetraders.presentation.JumpDialog
+import com.anjo.spacetraders.presentation.MapFilter
 import com.anjo.spacetraders.presentation.ShipContent
 import com.anjo.spacetraders.presentation.ShipViewModel
-import com.anjo.spacetraders.presentation.SummaryPanel
-import com.anjo.spacetraders.presentation.SummaryStrip
-import com.anjo.spacetraders.presentation.SummaryViewModel
 import com.anjo.spacetraders.presentation.SystemContent
 import com.anjo.spacetraders.presentation.SystemViewModel
 import com.anjo.spacetraders.presentation.WaypointContent
@@ -54,11 +55,11 @@ import com.anjo.spacetraders.presentation.WaypointViewModel
 import com.anjo.spacetraders.presentation.systemOfShip
 import com.anjo.spacetraders.ui.GameScreen
 import com.anjo.spacetraders.ui.tr
+import kotlinx.coroutines.flow.merge
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import spacetradersui.composeapp.generated.resources.Res
-import spacetradersui.composeapp.generated.resources.ic_bots
 import spacetradersui.composeapp.generated.resources.ic_contracts
 import spacetradersui.composeapp.generated.resources.ic_fleet
 import spacetradersui.composeapp.generated.resources.ic_home
@@ -85,10 +86,12 @@ data class ShipRoute(
 data object MapRoute
 
 @Serializable
-data object GalaxyRoute
+data class FinderRoute(
+    val mining: Boolean,
+)
 
 @Serializable
-data object BotsRoute
+data object GalaxyRoute
 
 @Serializable
 data class SystemRoute(
@@ -102,7 +105,12 @@ data class WaypointRoute(
     val symbol: String,
 )
 
-private val LocalBack = staticCompositionLocalOf<(() -> Unit)?> { null }
+private class Shell(
+    val command: CommandViewModel,
+    val onBack: (() -> Unit)?,
+)
+
+private val LocalShell = staticCompositionLocalOf<Shell> { error("No shell") }
 
 private enum class Tab(
     val label: () -> String,
@@ -113,7 +121,6 @@ private enum class Tab(
     CONTRACTS({ tr("Contracts") }, Res.drawable.ic_contracts, ContractsRoute),
     FLEET({ tr("Fleet") }, Res.drawable.ic_fleet, FleetRoute),
     MAP({ tr("Map") }, Res.drawable.ic_systems, MapRoute),
-    BOTS({ tr("Bots") }, Res.drawable.ic_bots, BotsRoute),
 }
 
 @Composable
@@ -122,18 +129,20 @@ fun MainNavigation(api: GameApi) {
     val entry by navigation.currentBackStackEntryAsState()
     val current = Tab.entries.firstOrNull { tab -> entry?.destination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true }
 
-    val summaryModel = viewModel { SummaryViewModel(api) }
-    val summary by summaryModel.summary.collectAsState()
+    val commandModel = viewModel { CommandViewModel(api) }
+    val command by commandModel.command.collectAsStateWithLifecycle()
 
     fun open(tab: Tab) = navigation.navigate(tab.route) { launchSingleTop = true }
+
+    val links = remember(navigation) { links(navigation) }
 
     LaunchedEffect(navigation) { bindHistory(navigation) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val showsPanel = maxWidth >= PANEL_MIN_WIDTH
         if (maxWidth < COMPACT_WIDTH) {
             Column {
-                Screens(navigation, api, Modifier.weight(1f))
-                summary?.let { SummaryStrip(it) }
+                Screens(navigation, api, commandModel, links, Modifier.weight(1f))
+                command?.let { CommandStrip(it, links::openHome) }
                 NavigationBar {
                     Tab.entries.forEach { tab ->
                         NavigationBarItem(tab == current, { open(tab) }, { TabIcon(tab) }, label = { Text(tab.label()) })
@@ -148,16 +157,31 @@ fun MainNavigation(api: GameApi) {
                     }
                 }
                 if (showsPanel) {
-                    summary?.let { SummaryPanel(it, { open(Tab.FLEET) }, { open(Tab.BOTS) }, { open(Tab.CONTRACTS) }) }
+                    if (current != Tab.HOME) command?.let { CommandPanel(it, commandModel, links) }
                 }
                 Column(Modifier.weight(1f)) {
-                    Screens(navigation, api, Modifier.weight(1f))
-                    if (!showsPanel) summary?.let { SummaryStrip(it) }
+                    Screens(navigation, api, commandModel, links, Modifier.weight(1f))
+                    if (!showsPanel) command?.let { CommandStrip(it, links::openHome) }
                 }
             }
         }
     }
 }
+
+private fun links(navigation: NavHostController) =
+    object : CommandNavigation {
+        override fun openShip(symbol: String) = navigation.navigate(ShipRoute(symbol)) { launchSingleTop = true }
+
+        override fun openPlace(symbol: String) = navigation.navigate(WaypointRoute(symbol)) { launchSingleTop = true }
+
+        override fun openShipyards() = navigation.navigate(FinderRoute(mining = false)) { launchSingleTop = true }
+
+        override fun openAsteroids() = navigation.navigate(FinderRoute(mining = true)) { launchSingleTop = true }
+
+        override fun openFleet() = navigation.navigate(FleetRoute) { launchSingleTop = true }
+
+        override fun openHome() = navigation.navigate(HomeRoute) { launchSingleTop = true }
+    }
 
 @Composable
 private fun TabIcon(tab: Tab) {
@@ -168,6 +192,8 @@ private fun TabIcon(tab: Tab) {
 private fun Screens(
     navigation: NavHostController,
     api: GameApi,
+    commandModel: CommandViewModel,
+    links: CommandNavigation,
     modifier: Modifier,
 ) {
     fun openWaypoint(symbol: String) = navigation.navigate(WaypointRoute(symbol))
@@ -175,64 +201,51 @@ private fun Screens(
     val entry by navigation.currentBackStackEntryAsState()
     val back = { goBack(navigation) }.takeIf { entry != null && navigation.previousBackStackEntry != null }
 
-    CompositionLocalProvider(LocalBack provides back) {
+    val command by commandModel.command.collectAsStateWithLifecycle()
+
+    CompositionLocalProvider(LocalShell provides Shell(commandModel, back)) {
         NavHost(navigation, startDestination = HomeRoute, modifier = modifier) {
             composable<HomeRoute> {
                 val model = viewModel { HomeViewModel(api) }
-                val status by model.status.collectAsState()
-                val player by model.player.collectAsState()
-                val dashboard by model.dashboard.collectAsState()
+                val status by model.status.collectAsStateWithLifecycle()
+                val player by model.player.collectAsStateWithLifecycle()
+                val registration by model.registration.collectAsStateWithLifecycle()
                 ModelScreen(tr("Home"), model, model::refresh) {
-                    HomeContent(
-                        status,
-                        player,
-                        dashboard,
-                        model::refresh,
-                        model,
-                        ::openWaypoint,
-                        onOpenShip = { navigation.navigate(ShipRoute(it)) },
-                        onOpenContracts = { navigation.navigate(ContractsRoute) },
-                        onOpenBots = { navigation.navigate(BotsRoute) },
-                        onOpenMap = { navigation.navigate(MapRoute) },
-                    )
+                    HomeContent(status, player, registration, command, {
+                        model.refresh()
+                        commandModel.reload()
+                    }, model, commandModel, links)
                 }
             }
             composable<ContractsRoute> {
                 val model = viewModel { ContractsViewModel(api) }
-                val state by model.state.collectAsState()
+                val state by model.state.collectAsStateWithLifecycle()
                 ModelScreen(
                     tr("Contracts"),
                     model,
                     model::refresh,
                     hint = tr("A contract pays for delivering goods to a place before its deadline."),
                 ) {
-                    ContractsContent(state, model::refresh, model::accept, model::fulfill, model::deliver)
+                    ContractsContent(state, model::refresh, model::accept, model::fulfill, model::deliver, command?.places.orEmpty())
                 }
             }
             composable<FleetRoute> {
                 val model = viewModel { FleetViewModel(api) }
-                val ships by model.ships.collectAsState()
-                ModelScreen(tr("Fleet"), model, model::refresh, hint = tr("Choose a ship to fly it, refuel it or manage its cargo.")) {
-                    FleetContent(ships, model::refresh, { navigation.navigate(ShipRoute(it)) })
-                }
-            }
-            composable<BotsRoute> {
-                val model = viewModel { BotsViewModel(api) }
-                val state by model.state.collectAsState()
+                val state by model.state.collectAsStateWithLifecycle()
                 ModelScreen(
-                    tr("Bots"),
+                    tr("Fleet"),
                     model,
                     model::refresh,
-                    hint = tr("A bot flies a ship for you and earns credits, also when this window is closed."),
+                    hint = tr("Choose a ship to fly it, or give it a bot that earns credits also when this window is closed."),
                 ) {
-                    BotsContent(state, model)
+                    FleetContent(state, model, { navigation.navigate(ShipRoute(it)) })
                 }
             }
             composable<ShipRoute> { entry ->
                 val symbol = entry.toRoute<ShipRoute>().symbol
                 val model = viewModel { ShipViewModel(api, symbol) }
-                val state by model.state.collectAsState()
-                val jumps by model.jumps.collectAsState()
+                val state by model.state.collectAsStateWithLifecycle()
+                val jumps by model.jumps.collectAsStateWithLifecycle()
                 ModelScreen(symbol, model, model::refresh) {
                     ShipContent(
                         state,
@@ -243,7 +256,7 @@ private fun Screens(
                     if (jumps.isNotEmpty()) JumpDialog(jumps, model::jump, model::closeJumps)
                 }
             }
-            systemScreens(navigation, api, ::openWaypoint)
+            systemScreens(navigation, api, commandModel, ::openWaypoint)
         }
     }
 }
@@ -251,6 +264,7 @@ private fun Screens(
 private fun NavGraphBuilder.systemScreens(
     navigation: NavHostController,
     api: GameApi,
+    commandModel: CommandViewModel,
     onOpenWaypoint: (String) -> Unit,
 ) {
     fun openSystem(symbol: String) = navigation.navigate(SystemRoute(symbol))
@@ -261,14 +275,28 @@ private fun NavGraphBuilder.systemScreens(
 
     composable<MapRoute> {
         val model = viewModel { SystemViewModel(api, null) }
-        val state by model.state.collectAsState()
+        val state by model.state.collectAsStateWithLifecycle()
         ModelScreen(tr("Map"), model, model::refresh) {
             SystemContent(state, null, model, onOpenWaypoint, ::openShip, ::openGalaxy, ::openSystem)
         }
     }
+    composable<FinderRoute> { entry ->
+        val mining = entry.toRoute<FinderRoute>().mining
+        val filter = if (mining) MapFilter.MINING else MapFilter.SHIPYARDS
+        val model = viewModel { SystemViewModel(api, null) }
+        val state by model.state.collectAsStateWithLifecycle()
+        val hint =
+            when {
+                mining -> tr("Choose an asteroid and send a ship with a laser there. Then extract ore on the screen of the ship.")
+                else -> tr("Choose a shipyard and send a ship there to see prices and buy.")
+            }
+        ModelScreen(if (mining) tr("Mining") else tr("Shipyards"), model, model::refresh, hint = hint) {
+            SystemContent(state, null, model, onOpenWaypoint, ::openShip, ::openGalaxy, ::openSystem, initialFilter = filter)
+        }
+    }
     composable<GalaxyRoute> {
         val model = viewModel { GalaxyViewModel(api) }
-        val state by model.state.collectAsState()
+        val state by model.state.collectAsStateWithLifecycle()
         ModelScreen(
             tr("Galaxy"),
             model,
@@ -281,7 +309,7 @@ private fun NavGraphBuilder.systemScreens(
     composable<SystemRoute> { entry ->
         val route = entry.toRoute<SystemRoute>()
         val model = viewModel { SystemViewModel(api, route.symbol) }
-        val state by model.state.collectAsState()
+        val state by model.state.collectAsStateWithLifecycle()
         ModelScreen(route.symbol, model, model::refresh) {
             SystemContent(state, route.ship, model, onOpenWaypoint, ::openShip, ::openGalaxy, ::openSystem, route.place)
         }
@@ -289,7 +317,8 @@ private fun NavGraphBuilder.systemScreens(
     composable<WaypointRoute> { entry ->
         val symbol = entry.toRoute<WaypointRoute>().symbol
         val model = viewModel { WaypointViewModel(api, symbol) }
-        val state by model.state.collectAsState()
+        val state by model.state.collectAsStateWithLifecycle()
+        val command by commandModel.command.collectAsStateWithLifecycle()
         ModelScreen(symbol, model, model::refresh) {
             WaypointContent(
                 state,
@@ -298,6 +327,7 @@ private fun NavGraphBuilder.systemScreens(
                 onOpenWaypoint,
                 ::openShip,
                 onSendShip = { navigation.navigate(SystemRoute(systemOf(symbol), place = symbol)) },
+                ordered = command?.ordered.orEmpty(),
             )
         }
     }
@@ -311,8 +341,15 @@ private fun ModelScreen(
     hint: String? = null,
     content: @Composable () -> Unit,
 ) {
-    val onBack = LocalBack.current
-    val busy by model.busy.collectAsState()
-    LaunchedEffect(model) { onRefresh() }
-    GameScreen(title, busy, model.messages, onRefresh, onBack, hint, content)
+    val shell = LocalShell.current
+    val busy by model.busy.collectAsStateWithLifecycle()
+    val commandBusy by shell.command.busy.collectAsStateWithLifecycle()
+    val commandActions by shell.command.actions.collectAsStateWithLifecycle()
+    val messages = remember(model, shell.command) { merge(model.messages, shell.command.messages) }
+    LaunchedEffect(model, commandActions) { onRefresh() }
+    val reload = {
+        onRefresh()
+        shell.command.reload()
+    }
+    GameScreen(title, busy || commandBusy, messages, reload, shell.onBack, hint, content)
 }
