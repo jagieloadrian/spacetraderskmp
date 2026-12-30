@@ -2,11 +2,13 @@ package com.anjo.spacetraders.ui
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import com.anjo.spacetraders.Samples
 import com.anjo.spacetraders.api.SystemWaypoint
 import com.anjo.spacetraders.api.systemOf
 import io.kotest.matchers.floats.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import kotlin.test.Test
+import kotlin.time.Duration.Companion.minutes
 
 class FormatTest {
     @Test
@@ -47,5 +49,16 @@ class FormatTest {
 
         // then
         (projection.position(moon) - projection.position(planet)).getDistance() shouldBeGreaterThan 10f
+    }
+
+    @Test
+    fun `should show the flown part of the route when the departure is known`() {
+        // given
+        val route = Samples.flyingShip.nav.route
+
+        // then
+        route.copy(departureTime = Samples.now - 21.minutes).progress(Samples.now) shouldBe 0.75f
+        route.copy(departureTime = null).progress(Samples.now) shouldBe null
+        route.copy(departureTime = route.arrival).progress(Samples.now) shouldBe null
     }
 }

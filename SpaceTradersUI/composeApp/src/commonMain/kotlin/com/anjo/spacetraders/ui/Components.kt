@@ -322,6 +322,7 @@ fun UnitsDialog(
     max: Int,
     confirmLabel: String,
     onConfirm: (Int) -> Unit,
+    hint: String = "",
     onDismiss: () -> Unit,
 ) {
     var text by remember { mutableStateOf(max.toString()) }
@@ -335,7 +336,7 @@ fun UnitsDialog(
                 onValueChange = { text = it },
                 label = { Text("Units") },
                 isError = error != null,
-                supportingText = { Text(error ?: "From 1 to $max") },
+                supportingText = { Text(error ?: "From 1 to $max$hint") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )

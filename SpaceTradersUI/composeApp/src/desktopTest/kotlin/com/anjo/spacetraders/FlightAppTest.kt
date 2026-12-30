@@ -1,8 +1,11 @@
 package com.anjo.spacetraders
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import com.anjo.spacetraders.api.CargoRequest
@@ -89,13 +92,14 @@ class FlightAppTest : StartedAppTest() {
         startedApp {
             openWaypoint()
             waitForText("Iron is made from iron ore.")
-            click("Sell")
-            waitForText("From 1 to 40")
+            onNode(hasText("Sell 190")).assertIsNotEnabled()
+            click("Sell 58")
+            waitForText("From 1 to 40, 58 credits each")
             onNode(hasSetTextAction()).performTextReplacement("41")
-            runOnUiThread { onAllNodesWithText("Sell")[1].performClick() }
+            runOnUiThread { onNodeWithText("Sell").performClick() }
             waitForText("Enter a number from 1 to 40")
             onNode(hasSetTextAction()).performTextReplacement("40")
-            runOnUiThread { onAllNodesWithText("Sell")[1].performClick() }
+            runOnUiThread { onNodeWithText("Sell").performClick() }
 
             // then
             waitForText("Sold 40 units for")

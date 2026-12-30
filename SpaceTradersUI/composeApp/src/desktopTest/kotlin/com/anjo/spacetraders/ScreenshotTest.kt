@@ -95,6 +95,7 @@ private val SCREENS: Map<String, @Composable () -> Unit> =
         "fleet" to { FleetContent(Loadable.Ready(listOf(Samples.ship, Samples.flyingShip)), {}, {}, Samples.clock) },
         "ship" to ship(Samples.ship),
         "ship-docked" to ship(Samples.dockedShip),
+        "ship-flying" to ship(Samples.flyingShip),
         "systems" to { SystemsContent(Loadable.Ready(Samples.systems), {}, {}, {}) },
         "system" to
             { SystemContent(Loadable.Ready(SystemState(Samples.system, ships = listOf(Samples.ship, Samples.flyingShip))), {}, {}, {}) },

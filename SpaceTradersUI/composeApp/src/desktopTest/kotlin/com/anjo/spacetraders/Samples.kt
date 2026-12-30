@@ -141,7 +141,11 @@ object Samples {
         ShipNav(
             "X1-UA6",
             "X1-UA6-H50",
-            ShipRoute(RouteWaypoint("X1-UA6-H50", "PLANET", 40, 0), if (status == ShipNav.IN_TRANSIT) now + 7.minutes else now),
+            ShipRoute(
+                RouteWaypoint("X1-UA6-H50", "PLANET", 40, 0),
+                if (status == ShipNav.IN_TRANSIT) now + 7.minutes else now,
+                now - 21.minutes,
+            ),
             status,
             "CRUISE",
         )

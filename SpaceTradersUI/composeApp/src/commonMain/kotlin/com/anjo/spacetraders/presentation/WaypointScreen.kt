@@ -1,15 +1,20 @@
 package com.anjo.spacetraders.presentation
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.anjo.spacetraders.api.CargoRequest
 import com.anjo.spacetraders.api.Construction
 import com.anjo.spacetraders.api.Market
@@ -31,11 +36,15 @@ import com.anjo.spacetraders.ui.Meter
 import com.anjo.spacetraders.ui.Note
 import com.anjo.spacetraders.ui.ScreenColumn
 import com.anjo.spacetraders.ui.Section
+import com.anjo.spacetraders.ui.Spacing
+import com.anjo.spacetraders.ui.StatusDot
 import com.anjo.spacetraders.ui.UnitsDialog
 import com.anjo.spacetraders.ui.credits
 import com.anjo.spacetraders.ui.formatNumber
 import com.anjo.spacetraders.ui.readable
 import com.anjo.spacetraders.ui.readableInline
+
+private val PRICE_WIDTH = 104.dp
 
 private data class Trade(
     val good: PricedGood,
@@ -128,22 +137,17 @@ private fun MarketSection(
         } else if (ship == null) {
             Note("Dock a ship here to trade.")
         } else {
-            Fact("Trading ship", "${ship.symbol}, cargo ${ship.cargo.units} of ${ship.cargo.capacity}")
+            Meter("Cargo of ${ship.symbol}", ship.cargo.units, ship.cargo.capacity, Accent.blue)
             if (ships.size > 1) OutlinedButton(onClick = { choosingShip = true }) { Text("Change ship") }
         }
         market.tradeGoods.forEach { good ->
             ItemRow(
                 readable(good.symbol),
-                "Buy ${formatNumber(good.purchasePrice)}, sell ${formatNumber(good.sellPrice)}. " +
-                    "${readable(good.type)}, supply ${readableInline(good.supply)}",
+                "${readable(good.type)}, supply ${readableInline(good.supply)}",
+                leading = { StatusDot(supplyColor(good.supply)) },
             ) {
-                if (ship != null) {
-                    listOf(Trade(good, ship, buying = true), Trade(good, ship, buying = false))
-                        .filter { it.units > 0 }
-                        .forEach { option ->
-                            TextButton(onClick = { trade = option }) { Text(if (option.buying) "Buy" else "Sell") }
-                        }
-                }
+                PriceButton("Buy", good.purchasePrice, ship?.let { Trade(good, it, buying = true) }) { trade = it }
+                PriceButton("Sell", good.sellPrice, ship?.let { Trade(good, it, buying = false) }) { trade = it }
             }
         }
         if (market.tradeGoods.isEmpty()) {
@@ -175,9 +179,34 @@ private fun MarketSection(
                 val cargo = CargoRequest(current.good.symbol, units)
                 if (current.buying) actions.buy(current.ship.symbol, cargo) else actions.sell(current.ship.symbol, cargo)
             },
+            hint = ", ${credits(if (current.buying) current.good.purchasePrice else current.good.sellPrice)} each",
         ) { trade = null }
     }
 }
+
+@Composable
+private fun PriceButton(
+    label: String,
+    price: Long,
+    trade: Trade?,
+    onTrade: (Trade) -> Unit,
+) {
+    OutlinedButton(
+        onClick = { trade?.let(onTrade) },
+        modifier = Modifier.widthIn(min = PRICE_WIDTH),
+        enabled = trade != null && trade.units > 0,
+        colors = ButtonDefaults.outlinedButtonColors(disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+        contentPadding = PaddingValues(horizontal = Spacing.small),
+    ) { Text("$label ${formatNumber(price)}") }
+}
+
+private fun supplyColor(supply: String) =
+    when (supply) {
+        "SCARCE" -> Accent.red
+        "LIMITED" -> Accent.orange
+        "MODERATE" -> Accent.yellow
+        else -> Accent.green
+    }
 
 @Composable
 private fun GoodsNames(

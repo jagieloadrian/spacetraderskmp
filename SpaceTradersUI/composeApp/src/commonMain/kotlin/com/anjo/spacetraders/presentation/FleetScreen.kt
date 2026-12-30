@@ -18,6 +18,7 @@ import com.anjo.spacetraders.ui.LoadableContent
 import com.anjo.spacetraders.ui.MessageState
 import com.anjo.spacetraders.ui.Meter
 import com.anjo.spacetraders.ui.Note
+import com.anjo.spacetraders.ui.ProgressBar
 import com.anjo.spacetraders.ui.ScreenList
 import com.anjo.spacetraders.ui.Spacing
 import com.anjo.spacetraders.ui.StatusTag
@@ -67,7 +68,7 @@ val ShipNav.color
     get() =
         when {
             isDocked -> Accent.green
-            isInTransit -> Accent.orange
+            isInTransit -> Accent.magenta
             else -> Accent.blue
         }
 
@@ -76,7 +77,13 @@ fun NavigationTag(
     nav: ShipNav,
     clock: Clock,
 ) {
-    StatusTag(navigationLabel(nav, clock), nav.color)
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.tiny)) {
+        StatusTag(navigationLabel(nav, clock), nav.color)
+        if (nav.isInTransit) {
+            val now = nav.route.arrival - rememberRemaining(nav.route.arrival, clock)
+            nav.route.progress(now)?.let { ProgressBar(it, nav.color) }
+        }
+    }
 }
 
 @Composable
