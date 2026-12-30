@@ -5,6 +5,7 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.doubles.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -175,6 +176,65 @@ class FleetTest {
             val faster = call("PATCH", "$SHIP/nav", "flightMode" to "BURN")
             (faster.read<Nav>("nav").route.arrival < before) shouldBe true
             call("PATCH", "$SHIP/nav", "flightMode" to "DRIFT").errorCode shouldBe 4269
+        }
+
+    @Test
+    fun `should charge fuel for the distance left when the ship speeds up twice`() =
+        playing {
+            register()
+            post("$SHIP/orbit")
+            call("PATCH", "$SHIP/nav", "flightMode" to "DRIFT")
+            val start = ship("TESTER-1").nav.waypointSymbol
+            val target = home().first { it.type == "JUMP_GATE" }
+            world.play {
+                val origin = waypoint(start)
+                put(Kinds.waypoint, target.symbol, WaypointRecord(target.copy(x = origin.x + 100, y = origin.y)))
+            }
+            post("$SHIP/navigate", "waypointSymbol" to target.symbol)
+            clock.advance(362.seconds)
+            call("PATCH", "$SHIP/nav", "flightMode" to "CRUISE").read<Fuel>("fuel").current shouldBe 349
+            call("PATCH", "$SHIP/nav", "flightMode" to "BURN").read<Fuel>("fuel").current shouldBe 299
+        }
+
+    @Test
+    fun `should speed up without fuel when the ship has no tank`() =
+        playing {
+            register()
+            post("/my/ships/TESTER-2/orbit")
+            post("/my/ships/TESTER-2/navigate", "waypointSymbol" to asteroid())
+            call("PATCH", "/my/ships/TESTER-2/nav", "flightMode" to "BURN").status shouldBe 200
+        }
+
+    @Test
+    fun `should charge for the distance between the systems when a warp is sped up`() =
+        playing {
+            register()
+            val length =
+                world.play {
+                    val ship = ship("TESTER", "TESTER-1")
+                    val here = routeWaypoint(ship.nav.waypointSymbol)
+                    val home = system(here.systemSymbol)
+                    val other = all(Kinds.system).values.first { it.symbol != home.symbol }
+                    val there = routeWaypoint(other.waypoints.first().symbol)
+                    val length = distance(home.x, home.y, other.x, other.y).roundToInt()
+                    val nav = Nav(other.symbol, there.symbol, Route(there, here, now, now + (15 + length).seconds), "IN_TRANSIT", "CRUISE")
+                    save(ship.copy(nav = nav, fuel = Fuel(9000, 9000), engine = ship.engine.copy(speed = 25)))
+                    length
+                }
+            call("PATCH", "$SHIP/nav", "flightMode" to "BURN").read<Fuel>("fuel").current shouldBe 9000 - length
+        }
+
+    @Test
+    fun `should clear the warning when the asteroid recovers`() =
+        playing {
+            register()
+            val asteroid = home().first { it.type == "ASTEROID" }.symbol
+            place("TESTER-1", asteroid, "IN_ORBIT")
+            repeat(10) { extractAgain() }
+            val path = "/systems/${asteroid.systemOf()}/waypoints/$asteroid"
+            get(path).read<Waypoint>().modifiers.map { it.symbol } shouldBe listOf("UNSTABLE")
+            clock.advance(10.minutes)
+            get(path).read<Waypoint>().modifiers shouldBe emptyList()
         }
 
     @Test

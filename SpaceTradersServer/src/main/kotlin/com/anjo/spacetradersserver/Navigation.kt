@@ -3,6 +3,7 @@ package com.anjo.spacetradersserver
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.time.DurationUnit
 
 private const val BASE_TRAVEL_SECONDS = 15
 private const val FUEL_PER_UNIT = 100
@@ -16,14 +17,14 @@ data class Flight(
 private fun Turn.travel(
     ship: Ship,
     target: RouteWaypoint,
-    distance: Double,
 ): Flight {
     val rule = settings.flightModes.getValue(ship.nav.flightMode)
-    val length = max(1.0, distance).roundToInt()
+    val origin = routeWaypoint(ship.nav.waypointSymbol)
+    val length = length(origin, target)
     val fuel = if (ship.fuel.capacity == 0) 0 else max(1, (length * rule.fuelPerDistance).roundToInt())
     if (fuel > ship.fuel.current) gameError(4203, "The flight needs $fuel fuel, ship ${ship.symbol} has ${ship.fuel.current}")
     val seconds = length * rule.timeMultiplier / ship.engine.speed + BASE_TRAVEL_SECONDS
-    val route = Route(target, routeWaypoint(ship.nav.waypointSymbol), now, now + scaled(seconds.roundToInt().toDouble()))
+    val route = Route(target, origin, now, now + scaled(seconds.roundToInt().toDouble()))
     val nav = Nav(target.systemSymbol, target.symbol, route, "IN_TRANSIT", ship.nav.flightMode)
     val left = Fuel(ship.fuel.current - fuel, ship.fuel.capacity, FuelConsumed(fuel, now))
     val (strained, events) = strain(ship)
@@ -41,8 +42,7 @@ fun Turn.navigate(
     val target = destination(destination)
     if (target.systemSymbol != ship.nav.systemSymbol) gameError(4202, "Waypoint $destination is in another system")
     if (destination == ship.nav.waypointSymbol) gameError(4204, "Ship ${ship.symbol} is already at $destination")
-    val here = routeWaypoint(ship.nav.waypointSymbol)
-    return travel(ship, target, distance(here.x, here.y, target.x, target.y))
+    return travel(ship, target)
 }
 
 fun Turn.warp(
@@ -56,7 +56,7 @@ fun Turn.warp(
     if (target.systemSymbol == ship.nav.systemSymbol) gameError(4235, "Waypoint $destination is in the same system")
     val length = systemDistance(ship.nav.systemSymbol, target.systemSymbol)
     if (length > range) gameError(4201, "The warp drive reaches $range, the distance is ${length.roundToInt()}")
-    return travel(ship, target, length)
+    return travel(ship, target)
 }
 
 private fun Turn.systemDistance(
@@ -110,13 +110,30 @@ private fun Turn.hurry(
     val next = settings.flightModes.getValue(mode)
     if (next.timeMultiplier > current.timeMultiplier) gameError(4269, "Ship ${ship.symbol} cannot slow down in transit")
     val route = ship.nav.route
-    val left = (route.arrival - now) / (route.arrival - route.departureTime)
-    val length = distance(route.origin.x, route.origin.y, route.destination.x, route.destination.y)
-    val extra = (left * length * (next.fuelPerDistance - current.fuelPerDistance)).roundToInt().coerceAtLeast(0)
-    if (extra > ship.fuel.current) gameError(4203, "The change needs $extra fuel, ship ${ship.symbol} has ${ship.fuel.current}")
-    val arrival = now + (route.arrival - now) * (next.timeMultiplier / current.timeMultiplier)
+    val secondsLeft = (route.arrival - now).toDouble(DurationUnit.SECONDS) * settings.timeScale
+    val distanceLeft = minOf(length(route.origin, route.destination).toDouble(), secondsLeft * ship.engine.speed / current.timeMultiplier)
+    val extra = (distanceLeft * (next.fuelPerDistance - current.fuelPerDistance)).roundToInt().coerceAtLeast(0)
+    val fuel = if (ship.fuel.capacity == 0) 0 else extra
+    if (fuel > ship.fuel.current) gameError(4203, "The change needs $fuel fuel, ship ${ship.symbol} has ${ship.fuel.current}")
+    val saved = distanceLeft * (current.timeMultiplier - next.timeMultiplier) / ship.engine.speed
+    val arrival = minOf(route.arrival, now + scaled(secondsLeft - saved))
     val nav = ship.nav.copy(route = route.copy(arrival = arrival), flightMode = mode)
-    return save(ship.copy(nav = nav, fuel = Fuel(ship.fuel.current - extra, ship.fuel.capacity, FuelConsumed(extra, now))))
+    return save(ship.copy(nav = nav, fuel = Fuel(ship.fuel.current - fuel, ship.fuel.capacity, FuelConsumed(fuel, now))))
+}
+
+private fun Turn.length(
+    from: RouteWaypoint,
+    to: RouteWaypoint,
+): Int {
+    val distance =
+        if (from.systemSymbol ==
+            to.systemSymbol
+        ) {
+            distance(from.x, from.y, to.x, to.y)
+        } else {
+            systemDistance(from.systemSymbol, to.systemSymbol)
+        }
+    return max(1.0, distance).roundToInt()
 }
 
 data class Refuelled(

@@ -83,15 +83,14 @@ fun Turn.extract(
     val record = checkNotNull(find(Kinds.waypoint, ship.nav.waypointSymbol))
     val goods = if (survey == null) deposits(record.waypoint) else useSurvey(survey, record.waypoint.symbol)
     val stress = stress(record)
-    val limit = if (record.waypoint.type == "ENGINEERED_ASTEROID") ENGINEERED_LIMIT else ASTEROID_LIMIT
+    val limit = record.waypoint.miningLimit()
     if (stress >= limit) {
         gameError(4253, "Waypoint ${record.waypoint.symbol} is unstable and cannot be mined now", HttpStatusCode.Conflict)
     }
     val units = yieldOf(lasers, ship, LASER_YIELD)
     val good = goods.random(random)
     val modifiers = modifiers((stress + 1) / limit)
-    val waypoint = record.waypoint.copy(modifiers = modifiers)
-    put(Kinds.waypoint, waypoint.symbol, WaypointRecord(waypoint, stress + 1, now))
+    put(Kinds.waypoint, record.waypoint.symbol, record.copy(stress = stress + 1, stressAt = now))
     val (strained, events) = strain(ship)
     val mined = save(strained.load(good, units).copy(cooldown = cooldown(ship, effortCooldown(lasers))))
     return Extracted(mined, Extraction(ship.symbol, Yield(good, units)), modifiers, events)
@@ -110,6 +109,11 @@ private fun Turn.stress(record: WaypointRecord): Double {
     val since = record.stressAt ?: return 0.0
     return record.stress * exp(-(now - since).toDouble(DurationUnit.MINUTES) * settings.timeScale)
 }
+
+private fun Waypoint.miningLimit() = if (type == "ENGINEERED_ASTEROID") ENGINEERED_LIMIT else ASTEROID_LIMIT
+
+fun Turn.withModifiers(record: WaypointRecord): Waypoint =
+    record.waypoint.copy(modifiers = modifiers(stress(record) / record.waypoint.miningLimit()))
 
 private fun modifiers(load: Double): List<Trait> =
     when {

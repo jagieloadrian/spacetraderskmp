@@ -76,7 +76,7 @@ fun Turn.reconcile(ship: Ship): Ship {
 
 fun Turn.save(ship: Ship): Ship = ship.also { put(Kinds.ship, it.symbol, it) }
 
-fun Turn.waypoint(symbol: String): Waypoint = find(Kinds.waypoint, symbol)?.waypoint ?: notFound("Waypoint $symbol")
+fun Turn.waypoint(symbol: String): Waypoint = find(Kinds.waypoint, symbol)?.let(::withModifiers) ?: notFound("Waypoint $symbol")
 
 fun Turn.system(symbol: String): StarSystem = find(Kinds.system, symbol) ?: notFound("System $symbol")
 
