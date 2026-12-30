@@ -86,15 +86,20 @@ object Samples {
             "ORANGE_STAR",
             10,
             -20,
-            (0 until 24).map {
-                val distance = 40 + it * 25
-                SystemWaypoint(
-                    if (it == 0) "X1-UA6-H50" else "X1-UA6-B$it",
-                    if (it % 4 == 0) "PLANET" else "ASTEROID",
-                    (distance * cos(it * 1.7)).toInt(),
-                    (distance * sin(it * 1.7)).toInt(),
-                )
-            },
+            listOf(
+                SystemWaypoint("X1-UA6-A1", "PLANET", -20, 14),
+                SystemWaypoint("X1-UA6-A2", "ORBITAL_STATION", -20, 14, orbits = "X1-UA6-A1"),
+                SystemWaypoint("X1-UA6-A3", "MOON", -20, 14, orbits = "X1-UA6-A1"),
+                SystemWaypoint("X1-UA6-H50", "PLANET", 40, 0),
+                SystemWaypoint("X1-UA6-C5", "GAS_GIANT", 10, -58),
+                SystemWaypoint("X1-UA6-D8", "ASTEROID_BASE", -90, -70),
+                SystemWaypoint("X1-UA6-F9", "FUEL_STATION", 60, 120),
+                SystemWaypoint("X1-UA6-I10", "JUMP_GATE", -210, 150),
+            ) +
+                (1..16).map {
+                    val distance = 80 + it * 15
+                    SystemWaypoint("X1-UA6-B$it", "ASTEROID", (distance * cos(it * 1.7)).toInt(), (distance * sin(it * 1.7)).toInt())
+                },
         )
     val systems = Page(listOf(system, system.copy(symbol = "X1-ZZ9")), Meta(total = 8_498, page = 1, limit = 20))
     val waypoint =

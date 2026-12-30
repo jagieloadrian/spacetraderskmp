@@ -158,8 +158,18 @@ private fun Screens(
             val model = viewModel { HomeViewModel(api) }
             val status by model.status.collectAsState()
             val player by model.player.collectAsState()
+            val dashboard by model.dashboard.collectAsState()
             ModelScreen("Home", model, model::refresh) {
-                HomeContent(status, player, model::refresh, model, ::openWaypoint)
+                HomeContent(
+                    status,
+                    player,
+                    dashboard,
+                    model::refresh,
+                    model,
+                    ::openWaypoint,
+                    onOpenShip = { navigation.navigate(ShipRoute(it)) },
+                    onOpenContracts = { navigation.navigate(ContractsRoute) },
+                )
             }
         }
         composable<ContractsRoute> {

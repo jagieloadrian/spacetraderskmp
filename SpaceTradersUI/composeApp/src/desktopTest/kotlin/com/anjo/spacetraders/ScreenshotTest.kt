@@ -21,6 +21,7 @@ import com.anjo.spacetraders.presentation.BotsState
 import com.anjo.spacetraders.presentation.BotsViewModel
 import com.anjo.spacetraders.presentation.ContractsContent
 import com.anjo.spacetraders.presentation.ContractsState
+import com.anjo.spacetraders.presentation.Dashboard
 import com.anjo.spacetraders.presentation.FleetContent
 import com.anjo.spacetraders.presentation.HomeContent
 import com.anjo.spacetraders.presentation.HomeViewModel
@@ -55,7 +56,20 @@ private val shipModel = ShipViewModel(unusedApi, "ORION-1", Samples.clock)
 private val waypointModel = WaypointViewModel(unusedApi, "X1-UA6-H50")
 
 private fun home(player: Player): @Composable () -> Unit =
-    { HomeContent(Loadable.Ready(Samples.status), Loadable.Ready(player), {}, homeModel, {}, Samples.clock) }
+    {
+        val dashboard = Dashboard(listOf(Samples.ship, Samples.flyingShip), Samples.bots, Samples.contract)
+        HomeContent(
+            Loadable.Ready(Samples.status),
+            Loadable.Ready(player),
+            Loadable.Ready(dashboard),
+            {},
+            homeModel,
+            {},
+            {},
+            {},
+            Samples.clock,
+        )
+    }
 
 private fun ship(ship: Ship): @Composable () -> Unit =
     { ShipContent(Loadable.Ready(ShipState(ship, listOf(Samples.survey))), shipModel, {}, Samples.clock) }
@@ -82,7 +96,8 @@ private val SCREENS: Map<String, @Composable () -> Unit> =
         "ship" to ship(Samples.ship),
         "ship-docked" to ship(Samples.dockedShip),
         "systems" to { SystemsContent(Loadable.Ready(Samples.systems), {}, {}, {}) },
-        "system" to { SystemContent(Loadable.Ready(SystemState(Samples.system)), {}, {}, {}) },
+        "system" to
+            { SystemContent(Loadable.Ready(SystemState(Samples.system, ships = listOf(Samples.ship, Samples.flyingShip))), {}, {}, {}) },
         "waypoint" to {
             val state =
                 WaypointState(

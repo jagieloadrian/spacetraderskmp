@@ -20,8 +20,10 @@ import com.anjo.spacetraders.ui.LoadableContent
 import com.anjo.spacetraders.ui.Note
 import com.anjo.spacetraders.ui.ScreenList
 import com.anjo.spacetraders.ui.Section
+import com.anjo.spacetraders.ui.StatusDot
 import com.anjo.spacetraders.ui.formatNumber
 import com.anjo.spacetraders.ui.readable
+import com.anjo.spacetraders.ui.starColor
 
 private val SYSTEM_SYMBOL = Regex("[A-Z0-9]+-[A-Z0-9]+")
 
@@ -38,6 +40,7 @@ fun SystemsContent(
                 system.symbol,
                 "${readable(system.type)} at ${system.x}, ${system.y}, ${system.waypoints.size} waypoints",
                 onClick = { onOpen(system.symbol) },
+                leading = { StatusDot(starColor(system.type)) },
             )
         }
     }

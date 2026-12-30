@@ -1,7 +1,9 @@
 package com.anjo.spacetraders.presentation
 
+import com.anjo.spacetraders.api.ApiException
 import com.anjo.spacetraders.api.GameApi
 import com.anjo.spacetraders.api.Page
+import com.anjo.spacetraders.api.Ship
 import com.anjo.spacetraders.api.StarSystem
 import com.anjo.spacetraders.api.SystemWaypoint
 import com.anjo.spacetraders.ui.Loadable
@@ -32,6 +34,7 @@ data class SystemState(
     val system: StarSystem,
     val trait: String? = null,
     val visible: List<SystemWaypoint> = system.waypoints,
+    val ships: List<Ship> = emptyList(),
 )
 
 class SystemViewModel(
@@ -42,7 +45,14 @@ class SystemViewModel(
 
     val state: StateFlow<Loadable<SystemState>> = mutableState.asStateFlow()
 
-    fun refresh() = load(mutableState) { SystemState(api.system(symbol)) }
+    fun refresh() = load(mutableState) { SystemState(api.system(symbol), ships = ownShips()) }
+
+    private suspend fun ownShips() =
+        try {
+            api.ships().filter { it.nav.systemSymbol == symbol }
+        } catch (_: ApiException) {
+            emptyList()
+        }
 
     fun showTrait(trait: String?) =
         perform {

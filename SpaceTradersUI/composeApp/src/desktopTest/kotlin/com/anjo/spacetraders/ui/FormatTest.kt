@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import com.anjo.spacetraders.api.SystemWaypoint
 import com.anjo.spacetraders.api.systemOf
+import io.kotest.matchers.floats.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import kotlin.test.Test
 
@@ -27,13 +28,24 @@ class FormatTest {
     fun `should find the closest waypoint when the map is tapped`() {
         // given
         val near = SystemWaypoint("A", "PLANET", 100, 0)
-        val far = SystemWaypoint("B", "PLANET", 0, 100)
+        val far = SystemWaypoint("B", "PLANET", 0, 400)
         val projection = MapProjection(listOf(near, far), Size(200f, 200f))
 
         // then
-        projection.position(near) shouldBe Offset(195f, 100f)
-        projection.position(far) shouldBe Offset(100f, 5f)
-        projection.nearest(listOf(near, far), Offset(190f, 104f), within = 24f) shouldBe near
+        projection.position(near) shouldBe Offset(146f, 100f)
+        projection.position(far) shouldBe Offset(100f, 8f)
+        projection.nearest(listOf(near, far), Offset(141f, 104f), within = 24f) shouldBe near
         projection.nearest(listOf(near, far), Offset(50f, 150f), within = 24f) shouldBe null
+    }
+
+    @Test
+    fun `should draw a moon beside its planet when both have the same position`() {
+        // given
+        val planet = SystemWaypoint("A", "PLANET", 100, 0)
+        val moon = SystemWaypoint("B", "MOON", 100, 0, orbits = "A")
+        val projection = MapProjection(listOf(planet, moon), Size(200f, 200f))
+
+        // then
+        (projection.position(moon) - projection.position(planet)).getDistance() shouldBeGreaterThan 10f
     }
 }

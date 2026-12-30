@@ -63,22 +63,24 @@ private fun ShipCard(
     }
 }
 
+val ShipNav.color
+    get() =
+        when {
+            isDocked -> Accent.green
+            isInTransit -> Accent.orange
+            else -> Accent.blue
+        }
+
 @Composable
 fun NavigationTag(
     nav: ShipNav,
     clock: Clock,
 ) {
-    val color =
-        when {
-            nav.isDocked -> Accent.green
-            nav.isInTransit -> Accent.orange
-            else -> Accent.blue
-        }
-    StatusTag(navigationLabel(nav, clock), color)
+    StatusTag(navigationLabel(nav, clock), nav.color)
 }
 
 @Composable
-private fun navigationLabel(
+fun navigationLabel(
     nav: ShipNav,
     clock: Clock,
 ): String {

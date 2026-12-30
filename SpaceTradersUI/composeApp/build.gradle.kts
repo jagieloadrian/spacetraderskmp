@@ -94,6 +94,10 @@ kover {
     }
 }
 
+tasks.withType<Test>().configureEach {
+    maxParallelForks = 2
+}
+
 buildkonfig {
     packageName = "com.anjo.spacetraders"
 

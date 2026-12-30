@@ -19,39 +19,71 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import com.anjo.spacetraders.api.Agent
+import com.anjo.spacetraders.api.Contract
 import com.anjo.spacetraders.api.ServerStatus
+import com.anjo.spacetraders.ui.Accent
 import com.anjo.spacetraders.ui.Choice
 import com.anjo.spacetraders.ui.ChoiceDialog
 import com.anjo.spacetraders.ui.Fact
+import com.anjo.spacetraders.ui.ItemRow
 import com.anjo.spacetraders.ui.Loadable
 import com.anjo.spacetraders.ui.LoadableContent
+import com.anjo.spacetraders.ui.Meter
 import com.anjo.spacetraders.ui.Note
 import com.anjo.spacetraders.ui.RainbowText
 import com.anjo.spacetraders.ui.ScreenColumn
 import com.anjo.spacetraders.ui.Section
+import com.anjo.spacetraders.ui.StatusDot
+import com.anjo.spacetraders.ui.StatusTag
 import com.anjo.spacetraders.ui.credits
 import com.anjo.spacetraders.ui.formatRemaining
 import com.anjo.spacetraders.ui.readable
 import com.anjo.spacetraders.ui.rememberRemaining
 import kotlin.time.Clock
 
+private const val DASHBOARD_SHIPS = 8
 private const val ACCOUNT_PAGE = "https://my.spacetraders.io"
 
 @Composable
 fun HomeContent(
     status: Loadable<ServerStatus>,
     player: Loadable<Player>,
+    dashboard: Loadable<Dashboard>,
     onRetry: () -> Unit,
     actions: HomeViewModel,
     onOpenWaypoint: (String) -> Unit,
+    onOpenShip: (String) -> Unit,
+    onOpenContracts: () -> Unit,
     clock: Clock = Clock.System,
 ) {
     LoadableContent(player, onRetry) { current ->
         ScreenColumn {
             when (current) {
-                is Player.Registered -> AgentSection(current.agent, onOpenWaypoint)
-                is Player.Unregistered -> RegisterSection(current, actions)
-                is Player.WithoutAccount -> AccountSection(actions::saveAccountToken)
+                is Player.Registered -> {
+                    AgentSection(current.agent, onOpenWaypoint)
+                    when (dashboard) {
+                        is Loadable.Ready -> {
+                            FleetSection(dashboard.value, onOpenShip, clock)
+                            dashboard.value.contract?.let { ContractSection(it, onOpenContracts, clock) }
+                        }
+
+                        is Loadable.Failed -> {
+                            Note("Fleet and contracts are not available: ${dashboard.message}")
+                        }
+
+                        is Loadable.Loading -> {
+                            Note("Loading the fleet")
+                        }
+                    }
+                }
+
+                is Player.Unregistered -> {
+                    RegisterSection(current, actions)
+                }
+
+                is Player.WithoutAccount -> {
+                    AccountSection(actions::saveAccountToken)
+                }
             }
             when (status) {
                 is Loadable.Ready -> ServerSection(status.value, clock)
@@ -73,6 +105,50 @@ private fun AgentSection(
         Fact("Faction", readable(agent.startingFaction))
         Fact("Headquarters", agent.headquarters)
         OutlinedButton(onClick = { onOpenWaypoint(agent.headquarters) }) { Text("Open headquarters") }
+    }
+}
+
+@Composable
+private fun FleetSection(
+    dashboard: Dashboard,
+    onOpenShip: (String) -> Unit,
+    clock: Clock,
+) {
+    val hidden = dashboard.ships.size - DASHBOARD_SHIPS
+    Section("Your ships") {
+        dashboard.ships.take(DASHBOARD_SHIPS).forEach { ship ->
+            val bot = dashboard.bots.firstOrNull { it.shipSymbol == ship.symbol }
+            ItemRow(
+                ship.symbol,
+                navigationLabel(ship.nav, clock),
+                onClick = { onOpenShip(ship.symbol) },
+                leading = { StatusDot(ship.nav.color) },
+            ) {
+                when {
+                    bot == null -> Note("No bot")
+                    bot.active -> StatusTag("${readable(bot.task)} bot", Accent.green)
+                    else -> StatusTag("Bot stopped", Accent.red)
+                }
+            }
+        }
+        if (hidden > 0) Note("The fleet screen shows $hidden more.")
+    }
+}
+
+@Composable
+private fun ContractSection(
+    contract: Contract,
+    onOpen: () -> Unit,
+    clock: Clock,
+) {
+    Section(if (contract.accepted) "Current contract" else "Offered contract") {
+        contract.terms.deliver.forEach {
+            Meter(readable(it.tradeSymbol), it.unitsFulfilled, it.unitsRequired, Accent.green)
+            Note("Deliver to ${it.destinationSymbol}")
+        }
+        Fact("Paid on fulfilment", credits(contract.terms.payment.onFulfilled))
+        Fact("Time left", formatRemaining(rememberRemaining(contract.terms.deadline, clock)))
+        OutlinedButton(onClick = onOpen) { Text("Open contracts") }
     }
 }
 
