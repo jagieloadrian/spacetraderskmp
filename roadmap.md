@@ -138,3 +138,11 @@
 - [x] Raport pokrycia (Kover) i upload raportów testów jako artefakt CI.
 - [x] Testy UI (Compose UI test) dla kluczowych ekranów.
 - [x] Metryki Actuator/Micrometer: opóźnienia API gry, liczba 429/502, `x-ratelimit-remaining`; structured logging.
+
+## Faza 9 — Własny serwer gry (`docs/local-server-plan.md`)
+
+- [x] Moduł `SpaceTradersServer` (Ktor, Exposed, PostgreSQL) z wszystkimi 59 operacjami specyfikacji 2.3.0.
+- [x] Wszechświat z ziarna, reset, przyspieszanie czasu, komendy administratora.
+- [x] Test każdej operacji względem oficjalnej specyfikacji.
+- [x] `docker compose up` uruchamia całą grę lokalnie, bez konta na spacetraders.io.
+- [ ] Kalibracja liczb (ceny, czasy, cooldowny) względem prawdziwego API; wymaga prawdziwego `AccountToken`.

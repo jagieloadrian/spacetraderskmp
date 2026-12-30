@@ -1,5 +1,10 @@
 # Research and plan: our own SpaceTraders server, and one command to run everything
 
+**Status 2026-12-30: built as `SpaceTradersServer`, see the README.** Differences from this plan: no shared module, no H2
+(the service needs PostgreSQL anyway), models written by hand and checked against the specification in tests, the state
+kept as JSON documents in one table, no calibration tool yet, no simulated rate limit, no admin list of agents
+(`GET /v2/agents` gives it) and no change of the time scale at run time.
+
 Written 2026-12-19, second pass the same day (supersedes the first draft). Goal: play and automate SpaceTraders against
 a server we own, in Kotlin, started with one command, with no dependency on the official API.
 

@@ -1,5 +1,13 @@
 # Project status
 
+## Completed (2026-12-30, own game server, branch `feature-14/roadmap`)
+
+- `SpaceTradersServer`: all 59 operations of the 2.3.0 specification, each answer checked against the specification in a test. 31 tests, line coverage 98 %.
+- The local edition now plays on this server without an account and without a token. The official game stays available through `compose.official.yaml`.
+- Checked with the real Compose stack: registration in headless Chrome, bots mining and trading with profit, a server outage and restart, a universe reset with automatic registration. A bot delivered 56 of 120 units of a contract; a completed contract was seen only in the tests.
+- Decisions: game state is held in memory and written to PostgreSQL as JSON documents after each request, requests run one at a time. This suits a few players, not a public server.
+- The specification requires `ship` at registration, `departure` in a route and `symbol` of a shipyard ship without defining them. The server sends them.
+
 ## Completed (2026-12-30, branch `feature-14/roadmap`)
 
 - All roadmap branches are joined in `feature-14/roadmap`.
@@ -115,7 +123,8 @@
 
 ## Next steps
 
-- The quick start works for others after the first release tag, when the GHCR package `spacetraders-local` is public.
+- Calibrate the numbers of the own server against the official API. It needs a real `AccountToken` and a small tool.
+- The quick start works for others after the first release tag, when the GHCR packages `spacetraders-local` and `spacetraders-server` are public.
 - Set the repository variables and the Pages source before the first push to `main` that should publish the web UI.
 - A HelmRelease for the homelab cluster does not exist.
 - Trade routes between systems, siphoning and refining have no bot.

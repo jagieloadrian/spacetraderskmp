@@ -9,19 +9,33 @@ You need only [Docker](https://docs.docker.com/get-started/get-docker/).
 
 1. Download `compose.yaml` from the [latest release](https://github.com/jagieloadrian/spacetraderskmp/releases/latest).
 2. In the folder with the file run `docker compose up -d`.
-3. Open <http://localhost:8080>. The page leads you through the account token and the registration of an agent.
+3. Open <http://localhost:8080>, press "Start" and choose a callsign.
 
-`docker compose down` stops the game and keeps your data; `docker compose down -v` also deletes it. When port 8080 is
-taken, start with `PORT=8090 docker compose up -d`.
+The whole game runs on your computer, on the project's own [game server](#own-game-server). You need no account on
+spacetraders.io and, once the images are downloaded, no internet connection.
+
+`docker compose down` stops the game and keeps your data; `docker compose down -v` also deletes it and the next start
+gives a new game. These variables can be set before `docker compose up -d`:
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `PORT` | `8080` | Port of the page. |
+| `TIME_SCALE` | `10` | How many times faster than the official game flights, cooldowns and markets run. |
+| `SEED` | `1` | Number from which the universe is built. It is read when a new game starts. |
+| `ADMIN_TOKEN` | empty | Turns on the [admin commands](#own-game-server). |
 
 This edition has no sign-in, so it answers only requests from the same computer. Do not publish its port to a network;
-for that use the [server stack](#docker-compose). The account token and the key of the stored agent tokens lie in the
-volume `game-data`.
+for that use the [server stack](#docker-compose).
+
+To play the official game at spacetraders.io the same way, use `compose.official.yaml` from the release:
+`docker compose -f compose.official.yaml up -d`. The page then first asks for the [account token](#tokens). Both editions
+use port 8080 by default and keep separate data.
 
 To build the same thing from the sources (JDK 21):
 
 ```bash
 (cd SpaceTradersUI && ./gradlew :composeApp:wasmJsBrowserDistribution -PbackendUrl=)
+(cd SpaceTradersServer && ./gradlew jibDockerBuild)
 (cd SpaceTradersService && ./gradlew jibDockerBuild -PlocalImage)
 docker compose -f .devops/local-compose/compose.yaml up -d
 ```
@@ -31,11 +45,12 @@ docker compose -f .devops/local-compose/compose.yaml up -d
 | Path | Content |
 |------|---------|
 | `SpaceTradersService` | Spring Boot 4 backend (WebFlux, coroutines, JPA). Exposes `/api/**` and forwards calls to the game API. |
+| `SpaceTradersServer` | Own game server (Ktor, Exposed) with the API of SpaceTraders 2.3.0. |
 | `SpaceTradersUI` | Compose Multiplatform app for desktop (JVM) and web (wasmJs). |
 | `.devops/postgres` | Docker Compose file with PostgreSQL and pgAdmin. |
-| `.devops/local-compose` | Docker Compose file for playing on one computer. |
+| `.devops/local-compose` | Docker Compose files for playing on one computer, on the own server or on the official one. |
 | `.devops/stack-compose` | Docker Compose file for a server, with sign-in. |
-| `docs` | Plan of a self-hosted game server and a copy of the 2.3.0 API specification. |
+| `docs` | Plan of the own game server and a copy of the 2.3.0 API specification. |
 
 The service calls `https://api.spacetraders.io/v2` through a client that `openapi-generator` builds during compilation
 from the unmodified official specification in `docs/reference/SpaceTraders-2.3.0.json`. The Gradle task `adaptSpec` first
@@ -43,6 +58,36 @@ adds the `Authorization` header parameter and names the responses after
 `SpaceTradersService/specification/response-names.properties`. A new operation needs a line in that file. PostgreSQL
 stores the registered agents and their tokens. The UI talks only to this service: registration,
 contracts, fleet, extraction, markets, shipyards and a map of a system.
+
+## Own game server
+
+`SpaceTradersServer` answers all 59 operations of the 2.3.0 specification under `/v2`. A test calls each of them and
+compares the answer with the official specification. The universe is built from a seed; the state is kept in PostgreSQL,
+in the schema `game_server`.
+
+The rules follow the public documentation, but the numbers do not come from the official game: prices, flight times,
+cooldowns, yields and rewards are estimates. A strategy tuned here can give other results there. The server also has no
+rate limit, no crew morale and no random ship events.
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | required | PostgreSQL connection. |
+| `ST_ACCOUNT_TOKEN` | required | Token that allows the registration of an agent. |
+| `ST_ADMIN_TOKEN` | empty | Turns on `/admin`. Without it the routes do not exist. |
+| `ST_SEED` | `1` | Seed of the universe. |
+| `ST_SYSTEMS` | `50` | Number of systems, at least 10. |
+| `ST_TIME_SCALE` | `1` | Speed of flights, cooldowns and markets. Contract deadlines and the reset use real time. |
+| `ST_RESET_DAYS` | `7` | Days between resets. The local edition uses 365. |
+
+Admin commands, here for the local edition started with `ADMIN_TOKEN=secret`:
+
+```bash
+docker compose exec server curl -X POST -H "Authorization: Bearer secret" "http://localhost:8080/admin/reset?seed=5"
+docker compose exec server curl -X POST -H "Authorization: Bearer secret" -d '{"credits": 100000}' \
+  http://localhost:8080/admin/agents/CALLSIGN/credits
+```
+
+A reset removes all agents. Without `seed` it takes a random one.
 
 ## Requirements
 
@@ -159,12 +204,12 @@ The probes are `/health/live` and `/health/ready`.
 |---------|--------|
 | Push to `main` | Image `ghcr.io/<owner>/spacetraders-service:main-<time>-<commit>`. |
 | Push to `main`, variable `BACKEND_URL` set | Web UI on GitHub Pages. |
-| Tag `v1.2.3` | Images `spacetraders-service:1.2.3` and `spacetraders-local:1.2.3`, and a GitHub Release with `compose.yaml` and packages for Windows, macOS and Linux. |
+| Tag `v1.2.3` | Images `spacetraders-service:1.2.3`, `spacetraders-local:1.2.3` and `spacetraders-server:1.2.3`, and a GitHub Release with both Compose files and packages for Windows, macOS and Linux. |
 
 The repository variables `BACKEND_URL`, `OIDC_ISSUER` and `OIDC_CLIENT_ID` are built into the web UI and the desktop
 packages. For GitHub Pages set the source to "GitHub Actions" in the repository settings, and add the origin of the
 page to `CORS_ALLOWED_ORIGINS` of the service. The packages are not signed, so Windows and macOS warn before the first
-start. A new GHCR package is private: make `spacetraders-local` public once, or the quick start does not work for others.
+start. A new GHCR package is private: make `spacetraders-local` and `spacetraders-server` public once, or the quick start does not work for others.
 
 ## Bots
 
@@ -190,6 +235,11 @@ The service reads the `AccountToken` from the `SPACETRADERS_ACCOUNT_TOKEN` envir
 `POST /api/register` returns 503 and the other endpoints work. Never commit a token.
 
 ## Build and tests
+
+```bash
+cd SpaceTradersServer
+./gradlew build
+```
 
 ```bash
 cd SpaceTradersService
