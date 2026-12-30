@@ -20,7 +20,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.DisposableBean
 import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.context.event.EventListener
-import org.springframework.dao.DataAccessException
+import org.springframework.core.NestedRuntimeException
 import org.springframework.stereotype.Service
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
@@ -49,8 +49,11 @@ class BotService(
     @EventListener(ApplicationReadyEvent::class)
     fun resume() {
         scope.launch {
-            val bots = withContext(Dispatchers.IO) { repository.findByActiveTrue() }
-            lock.withLock { bots.forEach(::launchBot) }
+            lock.withLock {
+                withContext(Dispatchers.IO) { repository.findByActiveTrue() }
+                    .filter { Key(it.ownerSub, it.shipSymbol) !in jobs }
+                    .forEach(::launchBot)
+            }
         }
         scope.launch {
             while (isActive) {
@@ -114,7 +117,7 @@ class BotService(
             val step = runner.step(bot.ownerSub, bot.shipSymbol, bot.task)
             try {
                 withContext(Dispatchers.IO) { record(bot, step) }
-            } catch (e: DataAccessException) {
+            } catch (e: NestedRuntimeException) {
                 log.error("Could not save the status of ship {}", bot.shipSymbol, e)
             }
             delay(step.wait.coerceAtLeast(MIN_WAIT))

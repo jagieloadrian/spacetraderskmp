@@ -1,8 +1,12 @@
 package com.anjo.spacetradersservice.automation
 
 import com.anjo.spacetradersservice.model.MarketPrice
+import kotlin.math.ceil
 
 private const val HANDLING_DISTANCE = 15
+private const val FUEL = "FUEL"
+private const val FUEL_UNIT = 100.0
+private const val USUAL_FUEL_PRICE = 72
 
 data class TradeRoute(
     val good: String,
@@ -18,14 +22,18 @@ fun bestRoute(
     here: String,
     capacity: Int,
     budget: Int,
-): TradeRoute? =
-    prices
+): TradeRoute? {
+    val fuelPrice = (prices.filter { it.tradeSymbol == FUEL }.minOfOrNull { it.purchasePrice } ?: USUAL_FUEL_PRICE) / FUEL_UNIT
+
+    fun distance(route: TradeRoute) = map.distance(here, route.from) + map.distance(route.from, route.to)
+    return prices
         .groupBy { it.tradeSymbol }
         .values
         .flatMap { offers -> offers.flatMap { source -> offers.mapNotNull { target -> route(source, target, capacity, budget) } } }
-        .maxByOrNull { route ->
-            route.profit / (map.distance(here, route.from) + map.distance(route.from, route.to) + HANDLING_DISTANCE)
-        }
+        .map { it.copy(profit = it.profit - ceil(distance(it) * fuelPrice).toInt()) }
+        .filter { it.profit > 0 }
+        .maxByOrNull { it.profit / (distance(it) + HANDLING_DISTANCE) }
+}
 
 private fun route(
     source: MarketPrice,

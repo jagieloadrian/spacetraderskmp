@@ -91,4 +91,15 @@ class AgentsControllerTest : IntegrationTest() {
         // then
         mockServerClient.verifyMockServerRequest(GET.name, "/agents", 1)
     }
+
+    @Test
+    fun `should report no agent when the server was reset earlier than announced`() {
+        // given
+        testAgents.signIn()
+        mockExternalError(mockServerClient, GET, "/my/agent", 401, """{"error":{"code":4113,"message":"Old token"}}""")
+        mockExternalQuery(mockServerClient, GET, "/", "/jsonresponses/statusResponse.json")
+
+        // when & then
+        given().get("/api/agents/me").then().statusCode(404)
+    }
 }

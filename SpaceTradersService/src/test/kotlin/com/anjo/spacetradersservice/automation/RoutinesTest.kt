@@ -275,6 +275,69 @@ class RoutinesTest {
         bestRoute(known, map, ORE_MARKET, capacity = 0, budget = 100_000) shouldBe null
     }
 
+    @Test
+    fun `should keep mining when the recorded price is higher than the contract pays`() =
+        runTest {
+            // given
+            coEvery { atlas.map("X1-T") } returns SystemMap(map.waypoints, map.posts + sellerOf("COPPER_ORE"))
+            coEvery { operations.contracts(TOKEN) } returns listOf(contract(good = "COPPER_ORE", required = 30, payment = 500))
+            coEvery { prices.inSystem("X1-T") } returns listOf(price(IRON_MARKET, "COPPER_ORE", 200, 190))
+            coEvery { operations.extract(any(), TOKEN) } returns extracted()
+
+            // when
+            val step = contracts.step(ship(), TOKEN)
+
+            // then
+            step.status shouldContain "Extracted"
+        }
+
+    @Test
+    fun `should sell the rest when one good has no buyer`() =
+        runTest {
+            // given
+            val mixed = ship(at = ORE_MARKET, cargo = mapOf("FOOD" to 5, "IRON_ORE" to 35))
+            coEvery { operations.market(ORE_MARKET, TOKEN) } returns market(ORE_MARKET, offers = listOf(offer("IRON_ORE", 62, 58)))
+
+            // when
+            mining.step(mixed, TOKEN)
+
+            // then
+            coVerify { operations.sell(mixed, "IRON_ORE", 20, TOKEN) }
+        }
+
+    @Test
+    fun `should go on mining when the unsellable good leaves space`() =
+        runTest {
+            mining.step(ship(at = ORE_MARKET, cargo = mapOf("FOOD" to 5)), TOKEN).status shouldBe "travel $ASTEROID"
+        }
+
+    @Test
+    fun `should drop siphoned gas when no market buys it`() =
+        runTest {
+            // given
+            val gas = ship(at = ORE_MARKET, cargo = mapOf("LIQUID_HYDROGEN" to 5))
+
+            // when
+            mining.step(gas, TOKEN)
+
+            // then
+            coVerify { operations.jettison(gas, "LIQUID_HYDROGEN", 5, TOKEN) }
+        }
+
+    @Test
+    fun `should skip the route when the fuel costs more than it earns`() {
+        // given
+        val known = listOf(price(ORE_MARKET, "IRON", 100, 90), price(IRON_MARKET, "IRON", 110, 101))
+
+        // then
+        bestRoute(known, map, ORE_MARKET, capacity = 40, budget = 100_000) shouldBe null
+    }
+
+    private fun sellerOf(good: String): TradingPost {
+        val waypoint = map.waypoints.first { it.symbol == IRON_MARKET }
+        return TradingPost(waypoint, market(IRON_MARKET, exports = listOf(good)))
+    }
+
     private fun survey(
         signature: String,
         good: String,

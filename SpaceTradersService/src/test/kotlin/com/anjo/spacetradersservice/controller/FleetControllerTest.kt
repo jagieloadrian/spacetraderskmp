@@ -184,6 +184,16 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
+    fun `should return no content when the ship has no cooldown`() {
+        // given
+        testAgents.signIn()
+        mockExternalError(mockServerClient, GET, "/my/ships/string/cooldown", 204, "")
+
+        // when & then
+        given().get("/api/fleet/string/cooldown").then().statusCode(204)
+    }
+
+    @Test
     fun `given mock response when getShipCooldown then return response`() {
         // given
         val token = testAgents.signIn()

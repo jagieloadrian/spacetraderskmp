@@ -55,12 +55,12 @@ class ResetService(
 
     suspend fun registerMissingAgents() {
         withContext(Dispatchers.IO) { registrations.findAll().toList() }
-            .filterNot { registeredAgents.hasActiveAgent(it.ownerSub) }
             .forEach { register(it) }
     }
 
     private suspend fun register(registration: AutomaticRegistration) {
         try {
+            if (registerService.hasPlayableAgent(registration.ownerSub)) return
             val request = RegisterRequest(FactionSymbol.valueOf(registration.faction), registration.symbol)
             val startedAt = Instant.now()
             registerService.registerNewUser(request, registration.ownerSub)

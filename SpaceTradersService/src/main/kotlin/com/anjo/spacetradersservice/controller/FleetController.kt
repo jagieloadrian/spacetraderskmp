@@ -48,6 +48,7 @@ import com.anjo.spacetradersservice.generated.models.TransferCargoRequest
 import com.anjo.spacetradersservice.generated.models.WarpShipResponseData
 import com.anjo.spacetradersservice.generated.models.WaypointScanShipResponseData
 import com.anjo.spacetradersservice.service.FleetService
+import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
@@ -104,7 +105,8 @@ class FleetController(
     suspend fun cooldown(
         @PathVariable shipId: String,
         @AgentToken token: String,
-    ): Cooldown = fleetService.getShipCooldown(shipId, token)
+    ): ResponseEntity<Cooldown> =
+        fleetService.getShipCooldown(shipId, token)?.let { ResponseEntity.ok(it) } ?: ResponseEntity.noContent().build()
 
     @PostMapping("/{shipId}/dock")
     suspend fun dockShip(

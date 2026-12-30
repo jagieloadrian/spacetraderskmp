@@ -69,8 +69,8 @@ class ShipOperations(
         token: String,
     ): BotStep {
         val map = atlas.map(ship.nav.systemSymbol)
-        val fuel = refuel(ship, map, token)
         val distance = ceil(map.distance(ship.nav.waypointSymbol, target)).toInt()
+        val fuel = refuel(ship, map, distance, token)
         val mode =
             if (ship.fuel.capacity == 0 || fuel > distance) ShipNavFlightMode.CRUISE else ShipNavFlightMode.DRIFT
         fleetApi.orbitShip(ship.symbol, prepareToken(token)).awaitSingle()
@@ -211,10 +211,13 @@ class ShipOperations(
     private suspend fun refuel(
         ship: Ship,
         map: SystemMap,
+        distance: Int,
         token: String,
     ): Int {
         val here = map.post(ship.nav.waypointSymbol)
-        if (here?.trades(FUEL) != true || ship.fuel.capacity - ship.fuel.current < FUEL_UNIT) return ship.fuel.current
+        val missing = ship.fuel.capacity - ship.fuel.current
+        val enough = missing < minOf(FUEL_UNIT, ship.fuel.capacity / 2) && ship.fuel.current > distance
+        if (here?.trades(FUEL) != true || missing == 0 || enough) return ship.fuel.current
         return try {
             dock(ship, token)
             fleetApi

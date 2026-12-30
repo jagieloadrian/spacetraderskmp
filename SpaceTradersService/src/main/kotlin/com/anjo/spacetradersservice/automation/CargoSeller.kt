@@ -8,6 +8,7 @@ import kotlin.time.Duration.Companion.minutes
 private val NO_BUYER_WAIT = 30.minutes
 private val EXTRACTED_GOODS =
     setOf("QUARTZ_SAND", "SILICON_CRYSTALS", "PRECIOUS_STONES", "DIAMONDS", "ICE_WATER", "AMMONIA_ICE")
+private val SIPHONED_GOODS = setOf("HYDROCARBON", "LIQUID_HYDROGEN", "LIQUID_NITROGEN")
 
 fun isExtracted(good: String): Boolean = good.endsWith("_ORE") || good in EXTRACTED_GOODS
 
@@ -28,9 +29,9 @@ class CargoSeller(
             ship.cargo.inventory
                 .map { it.symbol.value }
                 .filter { it != keep && !isEquipment(it) }
-        val good = goods.firstOrNull() ?: return null
+        if (goods.isEmpty()) return null
         val map = atlas.map(ship.nav.systemSymbol)
-        val target = bestBuyer(good, ship, map) ?: return dropUnsellable(ship, good, token)
+        val target = goods.firstNotNullOfOrNull { bestBuyer(it, ship, map) } ?: return dropUnsellable(ship, goods, token)
         if (target != ship.nav.waypointSymbol) return operations.travel(ship, target, token)
 
         operations.dock(ship, token)
@@ -84,10 +85,13 @@ class CargoSeller(
 
     private suspend fun dropUnsellable(
         ship: Ship,
-        good: String,
+        goods: List<String>,
         token: String,
-    ): BotStep {
-        if (!isExtracted(good)) return BotStep("No market in this system buys $good", NO_BUYER_WAIT)
+    ): BotStep? {
+        val good = goods.firstOrNull { isExtracted(it) || it in SIPHONED_GOODS }
+        if (good == null) {
+            return if (ship.freeSpace > 0) null else BotStep("No market in this system buys ${goods.first()}", NO_BUYER_WAIT)
+        }
         operations.jettison(ship, good, ship.unitsOf(good), token)
         return BotStep("Dropped $good, no market in this system buys it")
     }

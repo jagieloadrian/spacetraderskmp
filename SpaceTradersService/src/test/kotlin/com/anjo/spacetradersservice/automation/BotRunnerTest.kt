@@ -95,6 +95,14 @@ class BotRunnerTest {
             step() shouldBe BotStep("Stopped by an unexpected error, trying again", 5.minutes)
         }
 
+    @Test
+    fun `should keep running when the check for a reset fails`() =
+        runTest {
+            coEvery { operations.ship("SHIP-1", TOKEN) } throws refused(401, "/my/ships/SHIP-1")
+            coEvery { resets.handleRejectedToken(OWNER) } throws IllegalStateException("database")
+            step() shouldBe BotStep("Stopped by an unexpected error, trying again", 5.minutes)
+        }
+
     private suspend fun step() = runner.step(OWNER, "SHIP-1", BotTask.MINING)
 
     private fun refused(

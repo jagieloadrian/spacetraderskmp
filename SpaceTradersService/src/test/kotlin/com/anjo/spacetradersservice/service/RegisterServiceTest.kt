@@ -18,7 +18,7 @@ class RegisterServiceTest {
             // given
             val globalApi = mockk<GlobalApi>()
             val properties = AppProperties(baseUrl = "", accountToken = "", tokenKey = "")
-            val registerService = RegisterService(globalApi, mockk<RegisteredAgentService>(), AccountTokenService(properties))
+            val registerService = RegisterService(globalApi, mockk<RegisteredAgentService>(), AccountTokenService(properties), mockk())
             val request = RegisterRequest(faction = FactionSymbol.CULT, symbol = "symbol")
 
             // when & then

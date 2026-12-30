@@ -158,4 +158,19 @@ class ContractsControllerTest : IntegrationTest() {
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/contracts/$contractId/deliver", 1)
     }
+
+    @Test
+    fun `should fulfill the contract when the player asks for it`() {
+        // given
+        val token = testAgents.signIn()
+        val path = "/my/contracts/contract-1/fulfill"
+        mockExternalQueryWithAuth(mockServerClient, token, POST, path, "/jsonresponses/contract/fulfilContractResponse.json")
+
+        // when & then
+        given()
+            .post("/api/contracts/contract-1/fulfill")
+            .then()
+            .statusCode(200)
+            .body("id", `is`("string"))
+    }
 }

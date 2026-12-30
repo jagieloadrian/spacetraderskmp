@@ -6,7 +6,6 @@ import com.anjo.spacetradersservice.generated.models.ContractsResponse
 import com.anjo.spacetradersservice.generated.models.DeliverContractRequest
 import com.anjo.spacetradersservice.utils.Constants.MAX_PAGE_SIZE
 import com.anjo.spacetradersservice.utils.prepareToken
-import kotlinx.coroutines.reactive.awaitFirst
 import kotlinx.coroutines.reactor.awaitSingle
 import org.springframework.stereotype.Service
 
@@ -46,21 +45,24 @@ class ContractsService(
         token: String,
         deliverRequest: DeliverContractRequest,
     ): Contract {
-        return contractsApi
-            .deliverContract(contractId, prepareToken(token = token), deliverRequest)
-            .awaitFirst()
+        val delivered =
+            contractsApi
+                .deliverContract(contractId, prepareToken(token), deliverRequest)
+                .awaitSingle()
+                .data
+                .contract
+        return if (shouldFulfilled(delivered)) fulfillContract(contractId, token) else delivered
+    }
+
+    suspend fun fulfillContract(
+        contractId: String,
+        token: String,
+    ): Contract =
+        contractsApi
+            .fulfillContract(contractId, prepareToken(token))
+            .awaitSingle()
             .data
             .contract
-            .apply {
-                if (shouldFulfilled(this)) {
-                    return contractsApi
-                        .fulfillContract(contractId, prepareToken(token = token))
-                        .awaitSingle()
-                        .data
-                        .contract
-                }
-            }
-    }
 
     private fun shouldFulfilled(contract: Contract): Boolean =
         contract.terms.deliver

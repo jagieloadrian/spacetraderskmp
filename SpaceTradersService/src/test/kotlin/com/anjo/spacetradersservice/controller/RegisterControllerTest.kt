@@ -8,6 +8,7 @@ import com.anjo.spacetradersservice.generated.models.RegisterRequest
 import com.anjo.spacetradersservice.repository.RegisteredAgentRepository
 import com.anjo.spacetradersservice.service.TokenCipher
 import com.anjo.spacetradersservice.testutils.Mapper
+import com.anjo.spacetradersservice.testutils.mockExternalError
 import com.anjo.spacetradersservice.testutils.mockExternalQuery
 import com.anjo.spacetradersservice.testutils.mockExternalQueryWithAuth
 import com.anjo.spacetradersservice.testutils.verifyMockServerRequest
@@ -98,6 +99,7 @@ class RegisterControllerTest : IntegrationTest() {
     fun `should return 409 when the user already has an agent`() {
         // given
         testAgents.signIn()
+        mockExternalQuery(mockServerClient, GET, "/my/agent", "/jsonresponses/agentResponse.json")
 
         // when & then
         given()
@@ -107,6 +109,24 @@ class RegisterControllerTest : IntegrationTest() {
             .then()
             .statusCode(409)
         mockServerClient.verifyMockServerRequest(POST.name, "/register", 0)
+    }
+
+    @Test
+    fun `should register again when the server was reset earlier than announced`() {
+        // given
+        testAgents.signIn()
+        mockExternalError(mockServerClient, GET, "/my/agent", 401, """{"error":{"code":4113,"message":"Old token"}}""")
+        mockExternalQuery(mockServerClient, GET, "/", "/jsonresponses/statusResponse.json")
+        mockExternalQuery(mockServerClient, POST, "/register", "/jsonresponses/registerResponse.json")
+
+        // when & then
+        given()
+            .contentType(ContentType.JSON)
+            .body("""{"symbol": "SYMBOL", "faction": "CULT"}""")
+            .post("/api/register")
+            .then()
+            .statusCode(200)
+        registeredAgentRepository.findAll() shouldHaveSize 1
     }
 
     @Test

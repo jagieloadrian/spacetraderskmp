@@ -33,16 +33,25 @@ class BotRunner(
         task: BotTask,
     ): BotStep =
         try {
-            nextStep(ownerSub, shipSymbol, task)
+            answeredStep(ownerSub, shipSymbol, task)
         } catch (e: CancellationException) {
             throw e
+        } catch (e: Exception) {
+            log.error("Bot of ship {} failed", shipSymbol, e)
+            BotStep("Stopped by an unexpected error, trying again", FAILURE_WAIT)
+        }
+
+    private suspend fun answeredStep(
+        ownerSub: String,
+        shipSymbol: String,
+        task: BotTask,
+    ): BotStep =
+        try {
+            nextStep(ownerSub, shipSymbol, task)
         } catch (e: WebClientResponseException) {
             refused(e, ownerSub)
         } catch (_: WebClientRequestException) {
             BotStep("The game is not available, trying again", RETRY_WAIT)
-        } catch (e: Exception) {
-            log.error("Bot of ship {} failed", shipSymbol, e)
-            BotStep("Stopped by an unexpected error, trying again", FAILURE_WAIT)
         }
 
     private suspend fun nextStep(

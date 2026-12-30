@@ -40,8 +40,17 @@ class ContractRoutine(
 
         val supplier = supplier(ship, delivery.tradeSymbol)
         return when {
-            supplier != null -> buy(ship, contract, delivery, supplier, token)
+            supplier != null &&
+                !(
+                    canMine(
+                        ship,
+                        delivery,
+                    ) && isKnownOverpriced(ship, contract, delivery, supplier)
+                )
+            -> buy(ship, contract, delivery, supplier, token)
+
             canMine(ship, delivery) -> mining.step(ship, token)
+
             else -> BotStep("No market in this system sells ${delivery.tradeSymbol}", IDLE_WAIT)
         }
     }
@@ -86,8 +95,7 @@ class ContractRoutine(
                 .orEmpty()
                 .firstOrNull { it.symbol.value == good }
                 ?: return BotStep("$supplier does not sell $good now", PRICE_WAIT)
-        val payment = contract.terms.payment
-        if (offer.purchasePrice.toLong() * delivery.unitsLeft > payment.onAccepted + payment.onFulfilled) {
+        if (isOverpriced(offer.purchasePrice, contract, delivery)) {
             if (canMine(ship, delivery)) return mining.step(ship, token)
             return BotStep("$good costs more than the contract pays, waiting for a lower price", PRICE_WAIT)
         }
@@ -97,6 +105,26 @@ class ContractRoutine(
         val cost = operations.buy(ship, good, units, token)
         return BotStep("Bought $units $good for $cost credits")
     }
+
+    private fun isOverpriced(
+        price: Int,
+        contract: Contract,
+        delivery: ContractDeliverGood,
+    ): Boolean {
+        val payment = contract.terms.payment
+        return price.toLong() * delivery.unitsLeft > payment.onAccepted + payment.onFulfilled
+    }
+
+    private suspend fun isKnownOverpriced(
+        ship: Ship,
+        contract: Contract,
+        delivery: ContractDeliverGood,
+        supplier: String,
+    ): Boolean =
+        prices
+            .inSystem(ship.nav.systemSymbol)
+            .firstOrNull { it.waypointSymbol == supplier && it.tradeSymbol == delivery.tradeSymbol }
+            ?.let { isOverpriced(it.purchasePrice, contract, delivery) } == true
 
     private fun canMine(
         ship: Ship,

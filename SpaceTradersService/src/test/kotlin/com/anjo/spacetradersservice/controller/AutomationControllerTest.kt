@@ -122,6 +122,25 @@ class AutomationControllerTest : IntegrationTest() {
     }
 
     @Test
+    fun `should notice an early reset when no bot is running`() {
+        // given
+        testAgents.signIn()
+        val old = agents.findAll().single()
+        mockExternalError(mockServerClient, GET, "/my/agent", 401, """{"error":{"code":4113,"message":"Old token"}}""")
+        mockExternalQuery(mockServerClient, GET, "/", "/jsonresponses/statusResponse.json")
+        mockExternalQuery(mockServerClient, POST, "/register", "/jsonresponses/registerResponse.json")
+
+        // when
+        runBlocking {
+            resetService.enable(old.ownerSub, "SYMBOL", "CULT")
+            resetService.registerMissingAgents()
+        }
+
+        // then
+        agents.findAll().single().id shouldNotBe old.id
+    }
+
+    @Test
     fun `should store one price per good when the market is read twice`() {
         // given
         val path = "/systems/X1-T/waypoints/X1-T-A1/market"

@@ -36,6 +36,12 @@ class ContractsController(
         @AgentToken token: String,
     ): Contract = contractsService.acceptNewContract(contractId, token)
 
+    @PostMapping("/{contractId}/fulfill")
+    suspend fun fulfillContract(
+        @PathVariable contractId: String,
+        @AgentToken token: String,
+    ): Contract = contractsService.fulfillContract(contractId, token)
+
     @PostMapping("/{contractId}/deliver-cargo")
     suspend fun deliverCargo(
         @PathVariable contractId: String,

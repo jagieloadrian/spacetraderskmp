@@ -14,6 +14,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.springframework.stereotype.Service
+import org.springframework.web.reactive.function.client.WebClientResponseException
 import java.time.Instant
 import java.time.OffsetDateTime
 
@@ -22,6 +23,7 @@ class RegisterService(
     private val globalApi: GlobalApi,
     private val registeredAgentService: RegisteredAgentService,
     private val accountTokenService: AccountTokenService,
+    private val agentsService: AgentsService,
 ) {
     private val registration = Mutex()
 
@@ -31,7 +33,7 @@ class RegisterService(
     ): RegistrationResult {
         val accountToken = accountTokenService.find() ?: throw MissingAccountTokenException("The account token is not configured")
         return registration.withLock {
-            if (registeredAgentService.hasActiveAgent(ownerSub)) {
+            if (hasPlayableAgent(ownerSub)) {
                 throw AgentAlreadyRegisteredException("You already have an agent in the current server reset")
             }
             val nextReset = fetchNextReset()
@@ -41,6 +43,19 @@ class RegisterService(
             withContext(NonCancellable) { registerAndSave(accountToken, request, ownerSub, nextReset) }
         }
     }
+
+    suspend fun hasPlayableAgent(ownerSub: String): Boolean {
+        val token = registeredAgentService.findActiveToken(ownerSub) ?: return false
+        return !(isRejected(token) && registeredAgentService.forgetAfterEarlyReset(ownerSub, fetchNextReset()))
+    }
+
+    private suspend fun isRejected(token: String): Boolean =
+        try {
+            agentsService.getMyAgent(token)
+            false
+        } catch (_: WebClientResponseException.Unauthorized) {
+            true
+        }
 
     private suspend fun registerAndSave(
         accountToken: String,

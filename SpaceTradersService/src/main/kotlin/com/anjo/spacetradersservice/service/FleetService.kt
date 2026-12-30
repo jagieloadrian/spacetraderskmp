@@ -134,13 +134,12 @@ class FleetService(
     suspend fun getShipCooldown(
         shipId: String,
         token: String,
-    ): Cooldown {
-        // todo przetestować działanie multistatusów: 200 albo 204
-        return fleetApi
-            .getShipCooldown(shipId, prepareToken(token))
+    ): Cooldown? =
+        fleetApi
+            .getShipCooldownWithHttpInfo(shipId, prepareToken(token))
             .awaitSingle()
-            .data
-    }
+            .body
+            ?.data
 
     suspend fun dockShip(
         shipId: String,
