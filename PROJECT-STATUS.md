@@ -1,5 +1,11 @@
 # Project status
 
+## Completed (2026-12-30, branch `feature-14/roadmap`)
+
+- All roadmap branches are joined in `feature-14/roadmap`.
+- Local edition: one `compose.yaml` and Docker are enough to play. The page asks for the account token; there is no sign-in and no variable to set.
+- Checked from an empty folder in headless Chrome with a fake game: token, registration, bot, wrong token, restart with kept data. The server status came from the live game API. Not checked with a real account token.
+
 ## Completed (2026-12-29, branch `feature-13/quality`)
 
 - Roadmap phase 8 finished: ktlint in both builds, Kover coverage and report artifacts in CI, metrics of the game API for Prometheus, JSON logs.
@@ -65,6 +71,9 @@
 
 ## Decisions
 
+- The sign-in without a password lives in the source set `local` and only in the image `spacetraders-local`. The server image does not contain it.
+- The local edition answers only requests addressed to `localhost` and refuses changes sent by other websites.
+- The database password of the local edition is fixed, because the database has no published port.
 - `/actuator/prometheus` needs no sign-in. It holds no tokens or names, and nginx of the Compose stack does not forward it.
 - The Spring BOM is a Gradle platform instead of the `io.spring.dependency-management` plugin, which replaced the Kotlin compiler version inside ktlint.
 - No minimum coverage is enforced.
@@ -106,6 +115,7 @@
 
 ## Next steps
 
+- The quick start works for others after the first release tag, when the GHCR package `spacetraders-local` is public.
 - Set the repository variables and the Pages source before the first push to `main` that should publish the web UI.
 - A HelmRelease for the homelab cluster does not exist.
 - Trade routes between systems, siphoning and refining have no bot.
