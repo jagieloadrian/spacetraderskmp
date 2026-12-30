@@ -1,0 +1,181 @@
+package com.anjo.spacetradersserver
+
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.doubles.shouldBeLessThan
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+private const val SHIP = "/my/ships/TESTER-1"
+
+class FleetTest {
+    private suspend fun TestGame.asteroid() = home().first { it.type == "ENGINEERED_ASTEROID" }.symbol
+
+    @Test
+    fun `should arrive when the travel time passes`() =
+        playing {
+            // given
+            register()
+            val target = asteroid()
+            val fuel = ship("TESTER-1").fuel.current
+
+            // when
+            val nav = post("$SHIP/navigate", "waypointSymbol" to target).read<Nav>("nav")
+
+            // then
+            nav.status shouldBe "IN_TRANSIT"
+            (ship("TESTER-1").fuel.current < fuel) shouldBe true
+            post("$SHIP/dock").errorCode shouldBe 4214
+            post("$SHIP/navigate", "waypointSymbol" to nav.route.origin.symbol).errorCode shouldBe 4214
+            clock.current = nav.route.arrival
+            ship("TESTER-1").nav.status shouldBe "IN_ORBIT"
+            ship("TESTER-1").frame.condition shouldBeLessThan 1.0
+        }
+
+    @Test
+    fun `should travel faster when time runs faster`() {
+        val durations =
+            listOf(1.0, 10.0).map { scale ->
+                var seconds = 0L
+                playing(Settings(seed = 7, accountToken = ACCOUNT, systems = 20, timeScale = scale)) {
+                    register()
+                    val route = post("$SHIP/navigate", "waypointSymbol" to asteroid()).read<Nav>("nav").route
+                    seconds = (route.arrival - route.departureTime).inWholeSeconds
+                }
+                seconds
+            }
+        durations[1] shouldBe durations[0] / 10
+    }
+
+    @Test
+    fun `should refuse the flight when it is not possible`() =
+        playing {
+            register()
+            val here = ship("TESTER-1").nav.waypointSymbol
+            val gate = home().first { it.type == "JUMP_GATE" }.symbol
+            val foreign = world.play { all(Kinds.waypoint).keys.first { !it.startsWith(here.systemOf()) } }
+
+            post("$SHIP/navigate", "waypointSymbol" to here).errorCode shouldBe 4204
+            post("$SHIP/navigate", "waypointSymbol" to foreign).errorCode shouldBe 4202
+            post("$SHIP/navigate", "waypointSymbol" to "X1-NONE").status shouldBe 404
+            post("$SHIP/warp", "waypointSymbol" to foreign).errorCode shouldBe 4240
+            post("$SHIP/jump", "waypointSymbol" to gate).errorCode shouldBe 4211
+            change("TESTER-1") { it.copy(fuel = Fuel(1, 400)) }
+            post("$SHIP/navigate", "waypointSymbol" to gate).errorCode shouldBe 4203
+            call("PATCH", "$SHIP/nav", "flightMode" to "DRIFT").status shouldBe 200
+            post("$SHIP/navigate", "waypointSymbol" to gate).status shouldBe 200
+            call("PATCH", "$SHIP/nav", "flightMode" to "TELEPORT").status shouldBe 422
+            post("/my/ships/TESTER-2/dock").status shouldBe 200
+            post("/my/ships/TESTER-2/navigate", "waypointSymbol" to gate).errorCode shouldBe 4236
+        }
+
+    @Test
+    fun `should keep the jump gate closed when it is under construction`() =
+        playing {
+            register()
+            val gate = home().first { it.type == "JUMP_GATE" }.symbol
+            val target = world.play { checkNotNull(find(Kinds.gate, gate)).connections.first() }
+            place("TESTER-1", gate, "IN_ORBIT")
+            post("$SHIP/jump", "waypointSymbol" to target).errorCode shouldBe 4254
+        }
+
+    @Test
+    fun `should fill the tank when fuel comes from the market or the cargo`() =
+        playing {
+            register()
+            val market = home().first { it.has("MARKETPLACE") }.symbol
+            place("TESTER-1", market)
+            change("TESTER-1") { it.copy(fuel = Fuel(100, 400)) }
+            give("TESTER-1", "FUEL", 1)
+            val credits = get("/my/agent").read<Agent>().credits
+
+            call("POST", "$SHIP/refuel", body = """{"units":100,"fromCargo":true}""").read<Fuel>("fuel").current shouldBe 200
+            get("/my/agent").read<Agent>().credits shouldBe credits
+            ship("TESTER-1").cargo.units shouldBe 0
+            val paid = post("$SHIP/refuel").read<MarketTransaction>("transaction")
+            paid.units shouldBe 2
+            ship("TESTER-1").fuel.current shouldBe 400
+            get("/my/agent").read<Agent>().credits shouldBe credits - paid.totalPrice
+        }
+
+    @Test
+    fun `should mine only a good of the survey when a survey is used`() =
+        playing {
+            register()
+            place("TESTER-1", asteroid(), "IN_ORBIT")
+            val survey = post("$SHIP/survey").read<List<Survey>>("surveys").first()
+
+            post("$SHIP/extract").status shouldBe 409
+            clock.advance(5.minutes)
+            val changed = survey.copy(deposits = listOf(Symbol("DIAMONDS")))
+            call("POST", "$SHIP/extract/survey", body = gameJson.encodeToString(changed)).errorCode shouldBe 4220
+            val mined = call("POST", "$SHIP/extract/survey", body = gameJson.encodeToString(survey)).read<Extraction>("extraction")
+            survey.deposits.map { it.symbol } shouldContain mined.yield.symbol
+            ship("TESTER-1").unitsOf(mined.yield.symbol) shouldBe mined.yield.units
+            clock.advance(2.hours)
+            call("POST", "$SHIP/extract/survey", body = gameJson.encodeToString(survey)).errorCode shouldBe 4221
+        }
+
+    @Test
+    fun `should count the cooldown down when time passes`() =
+        playing {
+            register()
+            place("TESTER-1", asteroid(), "IN_ORBIT")
+            val cooldown = post("$SHIP/extract").read<Cooldown>("cooldown")
+            clock.advance(10.seconds)
+            get("$SHIP/cooldown").read<Cooldown>().remainingSeconds shouldBe cooldown.totalSeconds - 10
+            clock.advance(cooldown.totalSeconds.seconds)
+            get("$SHIP/cooldown").status shouldBe 204
+        }
+
+    @Test
+    fun `should wear an asteroid out when it is mined too much`() =
+        playing {
+            register()
+            val asteroid = home().first { it.type == "ASTEROID" }.symbol
+            place("TESTER-1", asteroid, "IN_ORBIT")
+            var tries = 0
+            while (tries < 1000) {
+                val reply = post("$SHIP/extract")
+                if (reply.status == 409) break
+                change("TESTER-1") { it.copy(cooldown = Cooldown(it.symbol), cargo = Cargo(40)) }
+                tries++
+            }
+            world.play { waypoint(asteroid).modifiers.map { it.symbol } } shouldContain "CRITICAL_LIMIT"
+            clock.advance(12.hours)
+            post("$SHIP/extract").status shouldBe 201
+        }
+
+    @Test
+    fun `should refuse the work when the place or the equipment is wrong`() =
+        playing {
+            register()
+            val planet = home().first { it.type == "PLANET" }.symbol
+            place("TESTER-1", planet, "IN_ORBIT")
+            post("$SHIP/extract").errorCode shouldBe 4205
+            post("$SHIP/siphon").errorCode shouldBe 4232
+            post("$SHIP/chart").errorCode shouldBe 4230
+            post("$SHIP/refine", "produce" to "IRON").errorCode shouldBe 4239
+            post("/my/ships/TESTER-2/orbit").status shouldBe 200
+            post("/my/ships/TESTER-2/extract").errorCode shouldBe 4227
+            post("/my/ships/TESTER-2/scan/ships").errorCode shouldBe 4215
+            place("TESTER-1", asteroid(), "IN_ORBIT")
+            give("TESTER-1", "IRON", 40)
+            post("$SHIP/extract").errorCode shouldBe 4228
+        }
+
+    @Test
+    fun `should show the traits when an unknown waypoint is charted`() =
+        playing {
+            register()
+            val unknown = world.play { all(Kinds.waypoint).values.first { it.waypoint.chart == null }.waypoint }
+            val path = "/systems/${unknown.systemSymbol}/waypoints/${unknown.symbol}"
+            get(path).read<Waypoint>().traits.map { it.symbol } shouldBe listOf("UNCHARTED")
+            place("TESTER-1", unknown.symbol)
+            post("$SHIP/chart").status shouldBe 201
+            get(path).read<Waypoint>().traits shouldHaveSize unknown.traits.size - 1
+        }
+}

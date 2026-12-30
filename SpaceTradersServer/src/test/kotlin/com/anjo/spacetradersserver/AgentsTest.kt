@@ -1,0 +1,133 @@
+package com.anjo.spacetradersserver
+
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.longs.shouldBeGreaterThan
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldNotContain
+import org.junit.jupiter.api.Test
+import kotlin.time.Duration.Companion.days
+
+class AgentsTest {
+    @Test
+    fun `should give credits, two ships and a contract when an agent registers`() =
+        playing {
+            // when
+            val reply = register("tester")
+
+            // then
+            reply.read<Agent>("agent") shouldBe get("/my/agent").read<Agent>()
+            reply.read<Agent>("agent").credits shouldBe 175_000
+            reply.read<List<Ship>>("ships").map { it.registration.role } shouldContainExactly listOf("COMMAND", "SATELLITE")
+            get("/my/contracts").read<List<Contract>>() shouldHaveSize 1
+        }
+
+    @Test
+    fun `should reject the registration when the request is wrong`() =
+        playing {
+            // given
+            register()
+
+            // then
+            call("POST", "/register", "symbol" to "OTHER", "faction" to "COSMIC", bearer = "wrong").status shouldBe 401
+            call("POST", "/register", "symbol" to "OTHER", "faction" to "COSMIC", bearer = null).status shouldBe 401
+            call("POST", "/register", "symbol" to "TESTER", "faction" to "COSMIC", bearer = ACCOUNT).errorCode shouldBe 4111
+            call("POST", "/register", "symbol" to "ab", "faction" to "COSMIC", bearer = ACCOUNT).status shouldBe 422
+            call("POST", "/register", "symbol" to "OTHER", "faction" to "NOBODY", bearer = ACCOUNT).status shouldBe 422
+            call("POST", "/register", bearer = ACCOUNT).status shouldBe 422
+        }
+
+    @Test
+    fun `should hide the ships when they belong to another agent`() =
+        playing {
+            // given
+            register()
+
+            // when
+            register("OTHER")
+
+            // then
+            get("/my/ships/TESTER-1").status shouldBe 404
+            get("/my/ships").read<List<Ship>>().map { it.symbol } shouldContainExactly listOf("OTHER-1", "OTHER-2")
+        }
+
+    @Test
+    fun `should refuse the old token when the server resets`() =
+        playing {
+            // given
+            register()
+            val before = home()
+            val oldReset = world.play { game.resetId }
+
+            // when
+            clock.advance(8.days)
+
+            // then
+            get("/my/agent").status shouldBe 401
+            world.play { game.resetId } shouldNotBe oldReset
+            get("/agents").read<List<Agent>>() shouldHaveSize 0
+            register()
+            home() shouldNotBe before
+        }
+
+    @Test
+    fun `should keep the game when the server restarts`() {
+        val store = MemoryDocuments()
+        var token: String? = null
+        playing(store = store) {
+            register()
+            post("/my/ships/TESTER-1/dock").status shouldBe 200
+            token = this.token
+            store.saved.values.forEach { it shouldNotContain checkNotNull(token) }
+        }
+        playing(store = store) {
+            this.token = token
+            ship("TESTER-1").nav.status shouldBe "DOCKED"
+        }
+    }
+
+    @Test
+    fun `should build the same universe when the seed is the same`() {
+        val now = MovableClock().now()
+        val first = generateUniverse(3, 30, now)
+        val second = generateUniverse(3, 30, now)
+        first.waypoints shouldBe second.waypoints
+        first.gates shouldBe second.gates
+        first.waypoints shouldNotBe generateUniverse(4, 30, now).waypoints
+    }
+
+    @Test
+    fun `should make every system playable when the seed changes`() {
+        repeat(200) { seed ->
+            val universe = generateUniverse(seed.toLong(), 20, MovableClock().now())
+            val symbols = universe.waypoints.map { it.symbol }
+            symbols.toSet() shouldHaveSize symbols.size
+            val gates = universe.gates.associate { it.symbol to it.connections }
+            val reached = mutableSetOf(gates.keys.first())
+            repeat(gates.size) { reached += reached.flatMap { gates.getValue(it) } }
+            reached shouldBe gates.keys
+            universe.factions.forEach { faction ->
+                val home = checkNotNull(faction.headquarters).systemOf()
+                val sold = universe.shipyards.filterKeys { it.startsWith("$home-") }.flatMap { it.value.types }
+                sold.toSet() shouldBe Catalog.ships.keys
+                val offers = universe.markets.filterKeys { it.startsWith("$home-") }.flatMap { (_, market) -> market.goods }
+                offers.count { it.type == "EXPORT" && it.symbol == "IRON" }.toLong() shouldBeGreaterThan 0
+                offers.count { it.type == "IMPORT" && it.symbol == "IRON_ORE" }.toLong() shouldBeGreaterThan 0
+            }
+        }
+    }
+
+    @Test
+    fun `should split the list into pages when a limit is given`() =
+        playing {
+            val first = get("/systems?limit=12&page=1")
+            val second = get("/systems?limit=12&page=2")
+            first.read<List<StarSystem>>() shouldHaveSize 12
+            second.read<List<StarSystem>>() shouldHaveSize 8
+            gameJson.decodeFromString<Meta>(second.json.getValue("meta").toString()) shouldBe Meta(20, 2, 12)
+            get("/systems?limit=21").status shouldBe 422
+            get("/systems?page=0").status shouldBe 422
+            get("/systems?page=2147483647").read<List<StarSystem>>() shouldHaveSize 0
+        }
+}
