@@ -1,5 +1,11 @@
 # Project status
 
+## Completed (2026-12-30, review of the service and the server, branch `feature-14/roadmap`)
+
+- All 13 findings of the review are fixed, each with a test: refuelling of small ships, bots that stopped silently, early server resets, contracts without payment, unsellable goods, fuel in trade routes, cooldown answers, flight mode changes and asteroid warnings.
+- Decision: the service no longer checks modules, mounts and location before an action. The game does, and each check cost calls from the rate limit.
+- Next: work on the UI.
+
 ## Completed (2026-12-30, comparison with the official server, branch `feature-14/roadmap`)
 
 - The own server was compared with the live API and the documentation, see `docs/official-comparison.md`. Error codes, start state, asteroid limits, ship events, prices, trade volumes and yields were corrected.
