@@ -16,6 +16,14 @@ class FleetTest {
     private suspend fun TestGame.asteroid() = home().first { it.type == "ENGINEERED_ASTEROID" }.symbol
 
     @Test
+    fun `should name equipment without its category when the ship is read`() =
+        playing {
+            register()
+            ship("TESTER-1").mounts.map { it.name } shouldContain "Mining laser II"
+            ship("TESTER-1").modules.map { it.name } shouldContain "Cargo hold II"
+        }
+
+    @Test
     fun `should arrive when the travel time passes`() =
         playing {
             // given

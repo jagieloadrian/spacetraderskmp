@@ -3,9 +3,11 @@ package com.anjo.spacetradersserver
 private const val EXPORT_DISCOUNT = 3.0
 private const val EXCHANGE_SHARE = 0.44
 private val ROMAN_NUMERALS = setOf("I", "II", "III")
+private val CATEGORY = Regex("^(MOUNT|MODULE|SHIP)_")
 
 fun readable(symbol: String): String =
     symbol
+        .replace(CATEGORY, "")
         .split('_')
         .joinToString(" ") { if (it in ROMAN_NUMERALS) it else it.lowercase() }
         .replaceFirstChar { it.uppercase() }
