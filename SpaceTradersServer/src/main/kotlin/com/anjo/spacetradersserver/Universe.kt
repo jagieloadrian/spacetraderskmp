@@ -268,7 +268,7 @@ private class UniverseGenerator(
     private fun good(
         symbol: String,
         type: String,
-    ) = GoodState(symbol, type, random.nextDouble(0.85, 1.15), equilibrium(type) + random.nextDouble(-10.0, 10.0), now)
+    ) = GoodState(symbol, type, random.nextDouble(0.95, 1.05), equilibrium(type) + random.nextDouble(-10.0, 10.0), now)
 
     private fun gateOf(plan: SystemPlan) = plan.bodies.first { it.type == "JUMP_GATE" }.symbol
 
@@ -325,7 +325,7 @@ private class UniverseGenerator(
 
 fun equilibrium(type: String): Double =
     when (type) {
-        "EXPORT" -> 60.0
-        "IMPORT" -> 25.0
+        "EXPORT" -> 68.0
+        "IMPORT" -> 40.0
         else -> 50.0
     }

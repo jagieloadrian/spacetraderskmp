@@ -6,7 +6,7 @@ import kotlin.time.Duration.Companion.days
 
 private const val ADVANCE_SHARE = 0.16
 private const val BASE_REWARD = 4000
-private const val MARKUP = 1.9
+private const val MARKUP = 1.2
 private val CONTRACT_VALUE = 9_000..45_000
 private val MINED_GOODS = listOf("IRON_ORE", "COPPER_ORE", "ALUMINUM_ORE")
 

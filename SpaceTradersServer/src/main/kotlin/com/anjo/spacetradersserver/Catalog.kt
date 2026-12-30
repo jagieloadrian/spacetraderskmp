@@ -1,7 +1,7 @@
 package com.anjo.spacetradersserver
 
-import kotlin.math.roundToInt
-
+private const val EXPORT_DISCOUNT = 3.0
+private const val EXCHANGE_SHARE = 0.44
 private val ROMAN_NUMERALS = setOf("I", "II", "III")
 
 fun readable(symbol: String): String =
@@ -38,31 +38,43 @@ fun componentValue(
 ) = (listOf(frame, reactor, engine) + modules.map { it.symbol } + mounts.map { it.symbol }).sumOf { Catalog.price(it) }
 
 object Catalog {
-    private val goodPrices =
+    private val importPrices =
         parse(
             """
-            ICE_WATER 14; QUARTZ_SAND 20; SILICON_CRYSTALS 34; AMMONIA_ICE 38; HYDROCARBON 36; LIQUID_HYDROGEN 32; LIQUID_NITROGEN 34
-            IRON_ORE 45; COPPER_ORE 52; ALUMINUM_ORE 58; SILVER_ORE 86; GOLD_ORE 96; PLATINUM_ORE 120; URANITE_ORE 190; MERITIUM_ORE 320
-            PRECIOUS_STONES 90; DIAMONDS 150; FUEL 72; IRON 150; COPPER 170; ALUMINUM 185; SILVER 270; GOLD 300; PLATINUM 370; URANITE 620
-            MERITIUM 1050; PLASTICS 210; FERTILIZERS 190; POLYNUCLEOTIDES 260; FABRICS 420; FOOD 380; EXPLOSIVES 290; AMMUNITION 330
-            MACHINERY 480; ELECTRONICS 560; MICROPROCESSORS 620; EQUIPMENT 640; CLOTHING 900; JEWELRY 1300; MEDICINE 1150; DRUGS 1000
-            FIREARMS 1050; ASSAULT_RIFLES 1500; FAB_MATS 900; SHIP_PLATING 1250; SHIP_PARTS 2100; ADVANCED_CIRCUITRY 2300
-            LAB_INSTRUMENTS 2200; BIOCOMPOSITES 1700; ANTIMATTER 4800
+            ICE_WATER 39; QUARTZ_SAND 48; SILICON_CRYSTALS 86; AMMONIA_ICE 95; HYDROCARBON 112; LIQUID_HYDROGEN 62; LIQUID_NITROGEN 72
+            IRON_ORE 124; COPPER_ORE 134; ALUMINUM_ORE 144; SILVER_ORE 200; GOLD_ORE 225; PLATINUM_ORE 280; URANITE_ORE 440
+            MERITIUM_ORE 740; PRECIOUS_STONES 194; DIAMONDS 222; FUEL 164; IRON 300; COPPER 590; ALUMINUM 500; SILVER 640; GOLD 740
+            PLATINUM 900; URANITE 1500; MERITIUM 2500; PLASTICS 426; FERTILIZERS 425; POLYNUCLEOTIDES 540; FABRICS 4900; FOOD 4216
+            EXPLOSIVES 320; AMMUNITION 3322; MACHINERY 5888; ELECTRONICS 5150; MICROPROCESSORS 6982; EQUIPMENT 6300; CLOTHING 8652
+            JEWELRY 7050; MEDICINE 9334; DRUGS 10794; FIREARMS 7000; ASSAULT_RIFLES 8000; FAB_MATS 3840; SHIP_PLATING 14000
+            SHIP_PARTS 14400; ADVANCED_CIRCUITRY 12148; LAB_INSTRUMENTS 11100; BIOCOMPOSITES 10900; ANTIMATTER 10900
             """,
         )
+    private val exportPrices =
+        parse(
+            """
+            FUEL 51; IRON 94; COPPER 178; ALUMINUM 134; PLASTICS 125; FERTILIZERS 146; POLYNUCLEOTIDES 170; FABRICS 1604; FOOD 1464
+            EXPLOSIVES 106; AMMUNITION 1116; MACHINERY 1839; ELECTRONICS 1614; MICROPROCESSORS 2455; EQUIPMENT 1988; CLOTHING 2822
+            JEWELRY 2365; MEDICINE 3179; FIREARMS 2334; ASSAULT_RIFLES 2654; FAB_MATS 1280; SHIP_PLATING 3031; SHIP_PARTS 2324
+            ADVANCED_CIRCUITRY 4351; LAB_INSTRUMENTS 3710; BIOCOMPOSITES 3637
+            """,
+        )
+    private val smallVolume = setOf("SHIP_PLATING", "SHIP_PARTS")
+    private val largeVolume = setOf("FOOD", "FABRICS")
+    private val mediumVolume = setOf("POLYNUCLEOTIDES", "EXPLOSIVES")
     private val componentPrices =
         parse(
             """
-            FRAME_PROBE 14000; FRAME_DRONE 22000; FRAME_SHUTTLE 60000; FRAME_LIGHT_FREIGHTER 180000; FRAME_MINER 120000
+            FRAME_PROBE 9193; FRAME_DRONE 10093; FRAME_SHUTTLE 26490; FRAME_LIGHT_FREIGHTER 196948; FRAME_MINER 120000
             FRAME_INTERCEPTOR 160000; FRAME_EXPLORER 420000; FRAME_FRIGATE 350000; FRAME_HEAVY_FREIGHTER 700000; FRAME_BULK_FREIGHTER 1500000
             REACTOR_SOLAR_I 5000; REACTOR_CHEMICAL_I 9000; REACTOR_FISSION_I 48000; REACTOR_FUSION_I 95000
             ENGINE_IMPULSE_DRIVE_I 4000; ENGINE_ION_DRIVE_I 22000; ENGINE_ION_DRIVE_II 65000; ENGINE_HYPER_DRIVE_I 120000
-            MODULE_CARGO_HOLD_I 6000; MODULE_CARGO_HOLD_II 24000; MODULE_CARGO_HOLD_III 60000; MODULE_CREW_QUARTERS_I 5000
-            MODULE_MINERAL_PROCESSOR_I 7000; MODULE_GAS_PROCESSOR_I 7000; MODULE_ORE_REFINERY_I 90000; MODULE_FUEL_REFINERY_I 80000
+            MODULE_CARGO_HOLD_I 5000; MODULE_CARGO_HOLD_II 12000; MODULE_CARGO_HOLD_III 60000; MODULE_CREW_QUARTERS_I 5000
+            MODULE_MINERAL_PROCESSOR_I 5000; MODULE_GAS_PROCESSOR_I 8000; MODULE_ORE_REFINERY_I 90000; MODULE_FUEL_REFINERY_I 80000
             MODULE_JUMP_DRIVE_I 80000; MODULE_WARP_DRIVE_I 150000; MODULE_SHIELD_GENERATOR_I 40000
-            MOUNT_MINING_LASER_I 9000; MOUNT_MINING_LASER_II 38000; MOUNT_MINING_LASER_III 110000; MOUNT_GAS_SIPHON_I 9000
-            MOUNT_GAS_SIPHON_II 34000; MOUNT_GAS_SIPHON_III 95000; MOUNT_SURVEYOR_I 10000; MOUNT_SURVEYOR_II 36000; MOUNT_SURVEYOR_III 100000
-            MOUNT_SENSOR_ARRAY_I 8000; MOUNT_SENSOR_ARRAY_II 30000; MOUNT_LASER_CANNON_I 26000; MOUNT_TURRET_I 20000
+            MOUNT_MINING_LASER_I 5943; MOUNT_MINING_LASER_II 38000; MOUNT_MINING_LASER_III 110000; MOUNT_GAS_SIPHON_I 10069
+            MOUNT_GAS_SIPHON_II 34000; MOUNT_GAS_SIPHON_III 95000; MOUNT_SURVEYOR_I 5000; MOUNT_SURVEYOR_II 36000; MOUNT_SURVEYOR_III 100000
+            MOUNT_SENSOR_ARRAY_I 8000; MOUNT_SENSOR_ARRAY_II 30000; MOUNT_LASER_CANNON_I 26000; MOUNT_TURRET_I 6000
             """,
         )
 
@@ -123,8 +135,8 @@ object Catalog {
     private val frames: Map<String, Frame> =
         listOf(
             frame("FRAME_PROBE", slots = 0, mounting = 0, fuel = 0, power = 1, crew = 0),
-            frame("FRAME_DRONE", slots = 3, mounting = 2, fuel = 100, power = 1, crew = 0),
-            frame("FRAME_SHUTTLE", slots = 4, mounting = 1, fuel = 200, power = 2, crew = 2),
+            frame("FRAME_DRONE", slots = 3, mounting = 2, fuel = 80, power = 1, crew = 0),
+            frame("FRAME_SHUTTLE", slots = 3, mounting = 1, fuel = 300, power = 2, crew = 2),
             frame("FRAME_LIGHT_FREIGHTER", slots = 6, mounting = 1, fuel = 600, power = 5, crew = 10),
             frame("FRAME_MINER", slots = 6, mounting = 3, fuel = 400, power = 3, crew = 8),
             frame("FRAME_INTERCEPTOR", slots = 2, mounting = 2, fuel = 500, power = 2, crew = 5),
@@ -172,14 +184,14 @@ object Catalog {
                 "GAS_SIPHON_I",
             ),
             ship("SHIP_SURVEYOR", "SURVEYOR", "DRONE", "CHEMICAL_I", "IMPULSE_DRIVE_I", "", "SURVEYOR_I"),
-            ship("SHIP_LIGHT_SHUTTLE", "TRANSPORT", "SHUTTLE", "CHEMICAL_I", "ION_DRIVE_I", "CARGO_HOLD_II,CREW_QUARTERS_I"),
+            ship("SHIP_LIGHT_SHUTTLE", "TRANSPORT", "SHUTTLE", "CHEMICAL_I", "ION_DRIVE_I", "CARGO_HOLD_II,CREW_QUARTERS_I", "TURRET_I"),
             ship(
                 "SHIP_LIGHT_HAULER",
                 "HAULER",
                 "LIGHT_FREIGHTER",
-                "FISSION_I",
+                "CHEMICAL_I",
                 "ION_DRIVE_I",
-                "CARGO_HOLD_III,CREW_QUARTERS_I",
+                "CARGO_HOLD_II,CARGO_HOLD_II,CREW_QUARTERS_I,CREW_QUARTERS_I",
                 "TURRET_I",
             ),
             ship(
@@ -241,15 +253,32 @@ object Catalog {
 
     val equipment = modules.keys + mounts.keys
 
-    fun price(symbol: String): Int = goodPrices[symbol] ?: componentPrices[symbol] ?: gameError(4602, "$symbol is not traded")
+    fun price(symbol: String): Int = importPrices[symbol] ?: componentPrices[symbol] ?: gameError(4602, "$symbol is not traded")
 
-    fun isGood(symbol: String) = symbol in goodPrices || symbol in equipment
+    fun price(
+        symbol: String,
+        type: String,
+    ): Double =
+        when {
+            symbol in componentPrices -> price(symbol).toDouble()
+            type == "EXPORT" -> exportPrices[symbol]?.toDouble() ?: (price(symbol) / EXPORT_DISCOUNT)
+            type == "EXCHANGE" -> price(symbol) * EXCHANGE_SHARE
+            else -> price(symbol).toDouble()
+        }
 
-    fun tradeVolume(symbol: String): Int =
+    fun isGood(symbol: String) = symbol in importPrices || symbol in equipment
+
+    fun tradeVolume(
+        symbol: String,
+        type: String,
+    ): Int =
         when {
             symbol in equipment -> 2
-            symbol == "FUEL" -> 180
-            else -> (6000.0 / price(symbol)).roundToInt().coerceIn(6, 60)
+            type == "EXCHANGE" -> 180
+            symbol in smallVolume -> 6
+            symbol in largeVolume -> 60
+            symbol in mediumVolume || price(symbol) > 1000 -> 20
+            else -> 60
         }
 
     private fun String.entries() = split('\n', ';').map { it.trim() }.filter { it.isNotEmpty() }

@@ -23,7 +23,7 @@ private fun Turn.travel(
     val fuel = if (ship.fuel.capacity == 0) 0 else max(1, (length * rule.fuelPerDistance).roundToInt())
     if (fuel > ship.fuel.current) gameError(4203, "The flight needs $fuel fuel, ship ${ship.symbol} has ${ship.fuel.current}")
     val seconds = length * rule.timeMultiplier / ship.engine.speed + BASE_TRAVEL_SECONDS
-    val route = Route(target, routeWaypoint(ship.nav.waypointSymbol), now, now + scaled(ceil(seconds)))
+    val route = Route(target, routeWaypoint(ship.nav.waypointSymbol), now, now + scaled(seconds.roundToInt().toDouble()))
     val nav = Nav(target.systemSymbol, target.symbol, route, "IN_TRANSIT", ship.nav.flightMode)
     val left = Fuel(ship.fuel.current - fuel, ship.fuel.capacity, FuelConsumed(fuel, now))
     val (strained, events) = strain(ship)

@@ -15,6 +15,8 @@ private const val ASTEROID_LIMIT = 10.0
 private const val ENGINEERED_LIMIT = 20.0
 private const val WARNING_SHARE = 0.7
 private const val REFINE_COOLDOWN = 60
+private val LASER_YIELD = 0.4..1.0
+private val SIPHON_YIELD = 0.7..1.4
 private val SURVEY_LIFETIME = 20..60
 private val SURVEY_USES = mapOf("SMALL" to 8, "MODERATE" to 20, "LARGE" to 45)
 
@@ -85,7 +87,7 @@ fun Turn.extract(
     if (stress >= limit) {
         gameError(4253, "Waypoint ${record.waypoint.symbol} is unstable and cannot be mined now", HttpStatusCode.Conflict)
     }
-    val units = yieldOf(lasers, ship)
+    val units = yieldOf(lasers, ship, LASER_YIELD)
     val good = goods.random(random)
     val modifiers = modifiers((stress + 1) / limit)
     val waypoint = record.waypoint.copy(modifiers = modifiers)
@@ -98,9 +100,10 @@ fun Turn.extract(
 private fun Turn.yieldOf(
     mounts: List<Mount>,
     ship: Ship,
+    share: ClosedFloatingPointRange<Double>,
 ): Int {
     val strength = mounts.sumOf { it.strength }
-    return max(1, (strength * random.nextDouble(0.7, 1.4)).roundToInt()).coerceAtMost(ship.freeSpace)
+    return max(1, (strength * random.nextDouble(share.start, share.endInclusive)).roundToInt()).coerceAtMost(ship.freeSpace)
 }
 
 private fun Turn.stress(record: WaypointRecord): Double {
@@ -122,7 +125,7 @@ private fun Turn.useSurvey(
     if (survey.symbol != waypoint) gameError(4270, "The survey belongs to ${survey.symbol}")
     if (survey.expiration <= now) gameError(4221, "The survey ${survey.signature} has expired")
     val record =
-        find(Kinds.survey, survey.signature) ?: gameError(4224, "The survey ${survey.signature} is exhausted", HttpStatusCode.Conflict)
+        find(Kinds.survey, survey.signature) ?: gameError(4224, "The survey ${survey.signature} is exhausted")
     if (record.survey != survey) gameError(4220, "The survey ${survey.signature} was changed")
     if (record.usesLeft <=
         1
@@ -141,7 +144,7 @@ fun Turn.siphon(ship: Ship): Extracted {
     ship.requireModule("MODULE_GAS_PROCESSOR_I", 4257)
     if (waypoint(ship.nav.waypointSymbol).type != "GAS_GIANT") gameError(4259, "Gas can be siphoned only at a gas giant")
     if (ship.freeSpace == 0) gameError(4228, "The cargo hold of ship ${ship.symbol} is full")
-    val gas = Yield(Catalog.gases.random(random), yieldOf(siphons, ship))
+    val gas = Yield(Catalog.gases.random(random), yieldOf(siphons, ship, SIPHON_YIELD))
     val (strained, events) = strain(ship)
     val filled = save(strained.load(gas.symbol, gas.units).copy(cooldown = cooldown(ship, effortCooldown(siphons))))
     return Extracted(filled, Extraction(ship.symbol, gas), emptyList(), events)

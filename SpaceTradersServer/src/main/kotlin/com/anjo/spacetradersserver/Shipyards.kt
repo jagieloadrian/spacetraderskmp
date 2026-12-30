@@ -4,7 +4,7 @@ import kotlin.math.roundToInt
 
 private const val MODIFICATION_FEE = 100
 private const val SHIP_MARKUP = 1.1
-private const val SCRAP_SHARE = 0.4
+private const val SCRAP_SHARE = 0.87
 private const val INTEGRITY_LOSS = 0.02
 private const val REPAIR_SHARE = 0.2
 private const val KEPT_TRANSACTIONS = 20

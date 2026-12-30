@@ -8,21 +8,36 @@ import kotlin.time.DurationUnit
 
 private const val RECOVERY_PER_HOUR = 0.5
 private const val SUPPLY_PER_VOLUME = 4.0
-private const val SPREAD = 0.04
+private const val SELL_SHARE = 0.485
+private const val EXCHANGE_FEE = 4
+private const val EXCHANGE_SELL_SHARE = 0.95
 private const val KEPT_TRANSACTIONS = 20
 private const val FULL_SUPPLY = 100.0
-private const val NEUTRAL_INPUT = 25.0
 private const val INPUT_WEIGHT = 0.6
 private const val STARVED_INPUT = 10.0
 private val SUPPLY_LEVELS = listOf("SCARCE", "LIMITED", "MODERATE", "HIGH", "ABUNDANT")
 
 fun supplyLevel(supply: Double) = SUPPLY_LEVELS[(supply / (FULL_SUPPLY / SUPPLY_LEVELS.size)).toInt().coerceIn(SUPPLY_LEVELS.indices)]
 
-private fun middlePrice(good: GoodState) = Catalog.price(good.symbol) * good.quality * (1.6 - 1.2 * good.supply / FULL_SUPPLY)
+private fun scarcity(supply: Double) = 1.6 - 1.2 * supply / FULL_SUPPLY
 
-private fun purchasePrice(good: GoodState) = ceil(middlePrice(good) * (1 + SPREAD)).toInt()
+private fun purchasePrice(good: GoodState): Int {
+    val balance = scarcity(good.supply) / scarcity(equilibrium(good.type))
+    return ceil(Catalog.price(good.symbol, good.type) * good.quality * balance).toInt()
+}
 
-private fun sellPrice(good: GoodState) = floor(middlePrice(good) * (1 - SPREAD)).toInt().coerceAtLeast(1)
+private fun sellPrice(good: GoodState): Int {
+    val price = purchasePrice(good)
+    val sold =
+        if (good.type ==
+            "EXCHANGE"
+        ) {
+            minOf(price - EXCHANGE_FEE, floor(price * EXCHANGE_SELL_SHARE).toInt())
+        } else {
+            floor(price * SELL_SHARE).toInt()
+        }
+    return sold.coerceAtLeast(1)
+}
 
 private fun inputSupply(
     good: GoodState,
@@ -41,7 +56,7 @@ private fun target(
     goods: List<GoodState>,
 ): Double {
     val inputs = if (good.type == "EXPORT") inputSupply(good, goods) else null
-    return equilibrium(good.type) + (if (inputs == null) 0.0 else (inputs - NEUTRAL_INPUT) * INPUT_WEIGHT)
+    return equilibrium(good.type) + (if (inputs == null) 0.0 else (inputs - equilibrium("IMPORT")) * INPUT_WEIGHT)
 }
 
 fun Turn.marketGoods(symbol: String): List<GoodState> {
@@ -88,7 +103,7 @@ fun Turn.market(
             MarketTradeGood(
                 it.symbol,
                 it.type,
-                Catalog.tradeVolume(it.symbol),
+                Catalog.tradeVolume(it.symbol, it.type),
                 supplyLevel(it.supply),
                 activity(it, goods),
                 purchasePrice(it),
@@ -109,7 +124,7 @@ private fun Turn.trade(
     val goods = marketGoods(waypoint)
     val offer = goods.firstOrNull { it.symbol == good }
     if (offer == null) gameError(if (type == "PURCHASE") 4601 else 4602, "The market at $waypoint does not trade $good")
-    val volume = Catalog.tradeVolume(good)
+    val volume = Catalog.tradeVolume(good, offer.type)
     if (units > volume) gameError(4604, "The market trades at most $volume $good at once, $units were requested")
     val price = if (type == "PURCHASE") purchasePrice(offer) else sellPrice(offer)
     val change = SUPPLY_PER_VOLUME * units / volume * (if (type == "PURCHASE") -1 else 1)
