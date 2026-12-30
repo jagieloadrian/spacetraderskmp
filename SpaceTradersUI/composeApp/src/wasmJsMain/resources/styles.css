@@ -4,4 +4,12 @@ html, body {
     margin: 0;
     padding: 0;
     overflow: hidden;
+    background: #000;
+}
+
+p {
+    color: #f6f3ff;
+    font: 16px sans-serif;
+    margin: 40vh 16px 0;
+    text-align: center;
 }

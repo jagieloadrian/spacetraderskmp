@@ -158,6 +158,7 @@ jib {
                 mapOf(
                     "SPRING_PROFILES_ACTIVE" to "local",
                     "SPRING_WEB_RESOURCES_CACHE_CACHECONTROL_NOCACHE" to "true",
+                    "SPRING_WEB_RESOURCES_CACHE_USELASTMODIFIED" to "false",
                     "OIDC_ISSUER_URI" to "http://localhost/local",
                     "OIDC_AUDIENCE" to "spacetraders",
                     "LOCAL_USER_SUB" to "local-user",
