@@ -16,6 +16,7 @@ updates:
   - package-ecosystem: docker-compose
     directories:
       - /.devops/postgres
+      - /.devops/local-compose
       - /.devops/stack-compose
     schedule:
       interval: weekly

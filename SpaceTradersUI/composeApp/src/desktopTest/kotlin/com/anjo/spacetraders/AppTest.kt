@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import com.anjo.spacetraders.api.AccountTokenState
 import com.anjo.spacetraders.api.CargoRequest
 import com.anjo.spacetraders.api.ExtractRequest
 import com.anjo.spacetraders.api.ExtractResult
@@ -38,6 +39,7 @@ class AppTest {
         FakeBackend()
             .on("GET /api/status", Samples.status)
             .on("GET /api/agents/me", Samples.agent)
+            .on("GET /api/account-token", AccountTokenState(configured = true, editable = false))
             .on("GET /api/fleet", pageOf(Samples.ship, Samples.flyingShip))
             .on("GET /api/fleet/ORION-1", Samples.ship)
             .on("GET /api/contracts", pageOf(Samples.contract, Samples.offeredContract))
@@ -99,6 +101,29 @@ class AppTest {
             // then
             waitForText("Agent ORION is registered")
             sent("POST /api/register") shouldBe listOf("""{"symbol":"ORION","faction":"VOID"}""")
+        }
+    }
+
+    @Test
+    fun `should ask for the account token before the registration when it is missing`() {
+        backend
+            .fail("GET /api/agents/me", 404, "You have no agent")
+            .on("GET /api/factions", pageOf(*Samples.factions.toTypedArray()))
+            .on("GET /api/account-token", AccountTokenState(configured = false, editable = true))
+            .on("PUT /api/account-token", "")
+        startedApp {
+            waitForText("Connect your game account")
+
+            // when
+            onNode(hasSetTextAction()).performTextInput("account.token")
+            backend.on("GET /api/account-token", AccountTokenState(configured = true, editable = true))
+            click("Save token")
+
+            // then
+            waitForText("Register an agent")
+            sent("PUT /api/account-token") shouldBe listOf("""{"token":"account.token"}""")
+            click("Change account token")
+            waitForText("Connect your game account")
         }
     }
 

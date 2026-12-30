@@ -3,6 +3,29 @@
 A fleet management client for [SpaceTraders](https://spacetraders.io), a game played entirely through an HTTP API.
 The project consists of a Kotlin backend and a Compose Multiplatform UI.
 
+## Quick start
+
+You need only [Docker](https://docs.docker.com/get-started/get-docker/).
+
+1. Download `compose.yaml` from the [latest release](https://github.com/jagieloadrian/spacetraderskmp/releases/latest).
+2. In the folder with the file run `docker compose up -d`.
+3. Open <http://localhost:8080>. The page leads you through the account token and the registration of an agent.
+
+`docker compose down` stops the game and keeps your data; `docker compose down -v` also deletes it. When port 8080 is
+taken, start with `PORT=8090 docker compose up -d`.
+
+This edition has no sign-in, so it answers only requests from the same computer. Do not publish its port to a network;
+for that use the [server stack](#docker-compose). The account token and the key of the stored agent tokens lie in the
+volume `game-data`.
+
+To build the same thing from the sources (JDK 21):
+
+```bash
+(cd SpaceTradersUI && ./gradlew :composeApp:wasmJsBrowserDistribution -PbackendUrl=)
+(cd SpaceTradersService && ./gradlew jibDockerBuild -PlocalImage)
+docker compose -f .devops/local-compose/compose.yaml up -d
+```
+
 ## Architecture
 
 | Path | Content |
@@ -10,7 +33,8 @@ The project consists of a Kotlin backend and a Compose Multiplatform UI.
 | `SpaceTradersService` | Spring Boot 4 backend (WebFlux, coroutines, JPA). Exposes `/api/**` and forwards calls to the game API. |
 | `SpaceTradersUI` | Compose Multiplatform app for desktop (JVM) and web (wasmJs). |
 | `.devops/postgres` | Docker Compose file with PostgreSQL and pgAdmin. |
-| `.devops/stack-compose` | Docker Compose file with the whole application. |
+| `.devops/local-compose` | Docker Compose file for playing on one computer. |
+| `.devops/stack-compose` | Docker Compose file for a server, with sign-in. |
 | `docs` | Plan of a self-hosted game server and a copy of the 2.3.0 API specification. |
 
 The service calls `https://api.spacetraders.io/v2` through a client that `openapi-generator` builds during compilation
@@ -38,7 +62,7 @@ docker compose -f .devops/postgres/docker-compose.yml up -d
 ```
 
 Backend, on <http://localhost:8080>, with Swagger UI on <http://localhost:8080/swagger-ui.html>. The account token is
-needed only for registration, see [Tokens](#tokens):
+needed only for registration, see [Tokens](#tokens). The variable is optional, the UI also asks for the token:
 
 ```bash
 cd SpaceTradersService
@@ -47,7 +71,7 @@ export SPACETRADERS_ACCOUNT_TOKEN=<account token>
 ```
 
 `runLocal` signs in the fixed user from `.devops/application-local.yaml`, so requests need no token. The code behind it
-lives in the test sources and is not part of the application jar. Never expose this mode to a network.
+lives in the source set `local` and is not part of the application jar. Never expose this mode to a network.
 
 Desktop UI:
 
@@ -94,6 +118,7 @@ Outside `runLocal` the service reads these environment variables and does not st
 | `OIDC_AUDIENCE` | yes | Expected `aud` claim, the client ID of the app. |
 | `SPACETRADERS_TOKEN_KEY` | yes | 32 random bytes in Base64 (`openssl rand -base64 32`). Encrypts agent tokens. After a change, stored agents cannot be used. |
 | `SPACETRADERS_ACCOUNT_TOKEN` | no | Needed for `POST /api/register`. |
+| `APP_ACCOUNTTOKENFILE` | no | File where a token entered in the UI is stored. Used by the local edition; without it the UI cannot change the token. |
 | `CORS_ALLOWED_ORIGINS` | no | Comma-separated origins of the web UI. |
 
 Every `/api/**` request needs a bearer JWT whose `groups` claim contains `spacetraders-user`.
@@ -134,12 +159,12 @@ The probes are `/health/live` and `/health/ready`.
 |---------|--------|
 | Push to `main` | Image `ghcr.io/<owner>/spacetraders-service:main-<time>-<commit>`. |
 | Push to `main`, variable `BACKEND_URL` set | Web UI on GitHub Pages. |
-| Tag `v1.2.3` | Image `1.2.3` and a GitHub Release with packages for Windows, macOS and Linux. |
+| Tag `v1.2.3` | Images `spacetraders-service:1.2.3` and `spacetraders-local:1.2.3`, and a GitHub Release with `compose.yaml` and packages for Windows, macOS and Linux. |
 
 The repository variables `BACKEND_URL`, `OIDC_ISSUER` and `OIDC_CLIENT_ID` are built into the web UI and the desktop
 packages. For GitHub Pages set the source to "GitHub Actions" in the repository settings, and add the origin of the
 page to `CORS_ALLOWED_ORIGINS` of the service. The packages are not signed, so Windows and macOS warn before the first
-start.
+start. A new GHCR package is private: make `spacetraders-local` public once, or the quick start does not work for others.
 
 ## Bots
 

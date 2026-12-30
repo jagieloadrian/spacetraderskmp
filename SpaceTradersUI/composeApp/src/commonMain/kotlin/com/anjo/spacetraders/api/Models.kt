@@ -390,3 +390,14 @@ data class RegistrationSettings(
     val enabled: Boolean,
     val symbol: String? = null,
 )
+
+@Serializable
+data class AccountTokenState(
+    val configured: Boolean,
+    val editable: Boolean,
+)
+
+@Serializable
+class AccountTokenRequest(
+    val token: String,
+)

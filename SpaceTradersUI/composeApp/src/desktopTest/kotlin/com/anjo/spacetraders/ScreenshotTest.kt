@@ -23,6 +23,7 @@ import com.anjo.spacetraders.presentation.ContractsContent
 import com.anjo.spacetraders.presentation.ContractsState
 import com.anjo.spacetraders.presentation.FleetContent
 import com.anjo.spacetraders.presentation.HomeContent
+import com.anjo.spacetraders.presentation.HomeViewModel
 import com.anjo.spacetraders.presentation.LoginScreen
 import com.anjo.spacetraders.presentation.LoginState
 import com.anjo.spacetraders.presentation.Player
@@ -47,11 +48,12 @@ import javax.imageio.ImageIO
 import kotlin.test.Test
 
 private val unusedApi = FakeBackend().services().api
+private val homeModel = HomeViewModel(unusedApi)
 private val shipModel = ShipViewModel(unusedApi, "ORION-1", Samples.clock)
 private val waypointModel = WaypointViewModel(unusedApi, "X1-UA6-H50")
 
 private fun home(player: Player): @Composable () -> Unit =
-    { HomeContent(Loadable.Ready(Samples.status), Loadable.Ready(player), {}, { _, _ -> }, {}, Samples.clock) }
+    { HomeContent(Loadable.Ready(Samples.status), Loadable.Ready(player), {}, homeModel, {}, Samples.clock) }
 
 private fun ship(ship: Ship): @Composable () -> Unit =
     { ShipContent(Loadable.Ready(ShipState(ship, listOf(Samples.survey))), shipModel, {}, Samples.clock) }
@@ -61,7 +63,8 @@ private val SCREENS: Map<String, @Composable () -> Unit> =
         "splash" to { SplashContent(progress = 1f) },
         "login" to { LoginScreen(LoginState(error = "The identity provider is not available"), requiresAccount = true) {} },
         "home" to home(Player.Registered(Samples.agent)),
-        "register" to home(Player.Unregistered(Samples.factions)),
+        "register" to home(Player.Unregistered(Samples.factions, canChangeToken = true)),
+        "account" to home(Player.WithoutAccount),
         "contracts" to {
             val contracts = listOf(Samples.contract, Samples.offeredContract)
             ContractsContent(

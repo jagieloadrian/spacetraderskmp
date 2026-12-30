@@ -23,6 +23,37 @@ jobs:
       contents: read
       packages: write
 
+  local:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew :composeApp:wasmJsBrowserDistribution -PbackendUrl=
+        working-directory: SpaceTradersUI
+      - name: Publish to GHCR
+        working-directory: SpaceTradersService
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/spacetraders-local:${GITHUB_REF_NAME#v}"
+          ./gradlew jib -PlocalImage -Pimage="$image" \
+            -Djib.to.auth.username="$REGISTRY_USER" -Djib.to.auth.password="$REGISTRY_TOKEN"
+          sed "s|spacetraders-local:dev|$image|" ../.devops/local-compose/compose.yaml > ../compose.yaml
+          grep -F "$image" ../compose.yaml
+      - uses: actions/upload-artifact@v7
+        with:
+          name: compose
+          path: compose.yaml
+
   desktop:
     name: desktop (${{ matrix.os }})
     needs: build
@@ -56,7 +87,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [image, desktop]
+    needs: [image, local, desktop]
     runs-on: ubuntu-latest
     permissions:
       contents: write

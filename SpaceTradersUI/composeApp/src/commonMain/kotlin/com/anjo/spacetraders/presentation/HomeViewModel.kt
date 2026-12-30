@@ -22,7 +22,10 @@ sealed interface Player {
 
     data class Unregistered(
         val factions: List<Faction>,
+        val canChangeToken: Boolean = false,
     ) : Player
+
+    data object WithoutAccount : Player
 }
 
 fun callsignError(callsign: String): String? =
@@ -55,11 +58,27 @@ class HomeViewModel(
         "Agent ${callsign.uppercase()} is registered"
     }
 
+    fun saveAccountToken(token: String) =
+        perform {
+            api.saveAccountToken(token)
+            load(mutablePlayer) { fetchPlayer() }
+            null
+        }
+
+    fun changeAccountToken() {
+        mutablePlayer.value = Loadable.Ready(Player.WithoutAccount)
+    }
+
     private suspend fun fetchPlayer(): Player =
         try {
             Player.Registered(api.myAgent())
         } catch (e: ApiException) {
             if (e.status != NOT_FOUND) throw e
-            Player.Unregistered(api.factions().filter { it.isRecruiting })
+            val token = api.accountToken()
+            if (token.editable && !token.configured) {
+                Player.WithoutAccount
+            } else {
+                Player.Unregistered(api.factions().filter { it.isRecruiting }, token.editable)
+            }
         }
 }

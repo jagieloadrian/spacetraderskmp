@@ -17,6 +17,7 @@ logging:
 
 app:
   tokenKey: bG9jYWwtZGV2ZWxvcG1lbnQta2V5LTMyLWJ5dGVzISE=
+  accountTokenFile: build/account-token
   allowedOrigins: http://localhost:8080,http://localhost:8081
 
 local:

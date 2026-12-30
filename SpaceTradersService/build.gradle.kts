@@ -23,6 +23,13 @@ repositories {
     mavenCentral()
 }
 
+val local: SourceSet by sourceSets.creating {
+    compileClasspath += sourceSets.main.get().output
+    runtimeClasspath += sourceSets.main.get().output
+}
+configurations[local.implementationConfigurationName].extendsFrom(configurations.implementation.get())
+configurations[local.runtimeOnlyConfigurationName].extendsFrom(configurations.runtimeOnly.get())
+
 dependencies {
     implementation(platform(SpringBootPlugin.BOM_COORDINATES))
     implementation(libs.spring.boot.starter.actuator)
@@ -42,6 +49,7 @@ dependencies {
     runtimeOnly(libs.micrometer.registry.prometheus)
     runtimeOnly(libs.postgresql)
 
+    testImplementation(local.output)
     testImplementation(libs.spring.boot.starter.test)
     testImplementation(libs.spring.boot.testcontainers)
     testImplementation(kotlin("test"))
@@ -59,17 +67,27 @@ dependencies {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    systemProperty("jdk.httpclient.allowRestrictedHeaders", "host")
 }
 
 tasks.register<BootRun>("runLocal") {
     group = "application"
     description = "Runs the service with a fixed local user instead of OIDC."
     mainClass = "com.anjo.spacetradersservice.LocalApplicationKt"
-    classpath = sourceSets.test.get().runtimeClasspath
+    classpath = local.runtimeClasspath
     args(
         "--spring.profiles.active=local",
         "--spring.config.additional-location=file:$rootDir/../.devops/application-local.yaml",
     )
+}
+
+listOf("jib", "jibDockerBuild").forEach { name ->
+    tasks.named(name) {
+        if (localImage) {
+            dependsOn(local.classesTaskName)
+            doFirst { check(webPage.resolve("index.html").exists()) { "Build the web UI first: :composeApp:wasmJsBrowserDistribution" } }
+        }
+    }
 }
 
 kotlin {
@@ -96,6 +114,9 @@ kover {
     }
 }
 
+val webPage = file("$rootDir/../SpaceTradersUI/composeApp/build/dist/wasmJs/productionExecutable")
+val localImage = providers.gradleProperty("localImage").isPresent
+
 jib {
     from {
         image = "eclipse-temurin:21-jre"
@@ -111,10 +132,41 @@ jib {
         }
     }
     to {
-        image = providers.gradleProperty("image").getOrElse("spacetraders-service:local")
+        image = providers.gradleProperty("image").getOrElse(if (localImage) "spacetraders-local:dev" else "spacetraders-service:local")
+    }
+    if (localImage) {
+        extraDirectories {
+            paths {
+                path {
+                    setFrom(layout.buildDirectory.dir("classes/kotlin/local"))
+                    into = "/app/classes"
+                }
+                path {
+                    setFrom(webPage)
+                    into = "/app/resources/static"
+                }
+                path {
+                    setFrom("src/local/image")
+                }
+            }
+            permissions = mapOf("/data" to "777")
+        }
     }
     container {
-        mainClass = "com.anjo.spacetradersservice.SpaceTradersServiceApplicationKt"
+        mainClass = "com.anjo.spacetradersservice." + if (localImage) "LocalApplicationKt" else "SpaceTradersServiceApplicationKt"
+        if (localImage) {
+            environment =
+                mapOf(
+                    "SPRING_PROFILES_ACTIVE" to "local",
+                    "SPRING_WEB_RESOURCES_CACHE_CACHECONTROL_NOCACHE" to "true",
+                    "OIDC_ISSUER_URI" to "http://localhost/local",
+                    "OIDC_AUDIENCE" to "spacetraders",
+                    "LOCAL_USER_SUB" to "local-user",
+                    "LOCAL_USER_GROUPS" to "spacetraders-user",
+                    "LOCAL_TOKEN_KEY_FILE" to "/data/token-key",
+                    "APP_ACCOUNTTOKENFILE" to "/data/account-token",
+                )
+        }
         user = "10001"
         ports = listOf("8080")
         jvmFlags = listOf("-XX:MaxRAMPercentage=75")

@@ -2,19 +2,23 @@ package com.anjo.spacetraders.presentation
 
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import com.anjo.spacetraders.api.Agent
-import com.anjo.spacetraders.api.Faction
 import com.anjo.spacetraders.api.ServerStatus
 import com.anjo.spacetraders.ui.Choice
 import com.anjo.spacetraders.ui.ChoiceDialog
@@ -30,12 +34,14 @@ import com.anjo.spacetraders.ui.readable
 import com.anjo.spacetraders.ui.rememberRemaining
 import kotlin.time.Clock
 
+private const val ACCOUNT_PAGE = "https://my.spacetraders.io"
+
 @Composable
 fun HomeContent(
     status: Loadable<ServerStatus>,
     player: Loadable<Player>,
     onRetry: () -> Unit,
-    onRegister: (String, String) -> Unit,
+    actions: HomeViewModel,
     onOpenWaypoint: (String) -> Unit,
     clock: Clock = Clock.System,
 ) {
@@ -43,7 +49,8 @@ fun HomeContent(
         ScreenColumn {
             when (current) {
                 is Player.Registered -> AgentSection(current.agent, onOpenWaypoint)
-                is Player.Unregistered -> RegisterSection(current.factions, onRegister)
+                is Player.Unregistered -> RegisterSection(current, actions)
+                is Player.WithoutAccount -> AccountSection(actions::saveAccountToken)
             }
             when (status) {
                 is Loadable.Ready -> ServerSection(status.value, clock)
@@ -69,10 +76,32 @@ private fun AgentSection(
 }
 
 @Composable
+private fun AccountSection(onSave: (String) -> Unit) {
+    val token = rememberTextFieldState()
+    val filled = token.text.isNotBlank()
+    val browser = LocalUriHandler.current
+
+    Section("Connect your game account") {
+        Note(
+            "Create a free account at my.spacetraders.io, generate an account token there and paste it here. The app stores it only on this computer.",
+        )
+        OutlinedButton(onClick = { browser.openUri(ACCOUNT_PAGE) }) { Text("Open my.spacetraders.io") }
+        OutlinedSecureTextField(
+            state = token,
+            label = { Text("Account token") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+            onKeyboardAction = { if (filled) onSave(token.text.toString()) },
+        )
+        Button(onClick = { onSave(token.text.toString()) }, enabled = filled) { Text("Save token") }
+    }
+}
+
+@Composable
 private fun RegisterSection(
-    factions: List<Faction>,
-    onRegister: (String, String) -> Unit,
+    player: Player.Unregistered,
+    actions: HomeViewModel,
 ) {
+    val factions = player.factions
     var callsign by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
@@ -81,7 +110,7 @@ private fun RegisterSection(
 
     fun submit() {
         error = callsignError(callsign.trim())
-        if (error == null && faction != null) onRegister(callsign.trim(), faction.symbol)
+        if (error == null && faction != null) actions.register(callsign.trim(), faction.symbol)
     }
 
     Section("Register an agent") {
@@ -104,6 +133,7 @@ private fun RegisterSection(
             OutlinedButton(onClick = { choosing = true }) { Text("Change faction") }
             Button(onClick = ::submit) { Text("Register agent") }
         }
+        if (player.canChangeToken) TextButton(onClick = actions::changeAccountToken) { Text("Change account token") }
     }
     if (choosing) {
         ChoiceDialog(

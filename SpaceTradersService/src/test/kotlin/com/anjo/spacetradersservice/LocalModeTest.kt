@@ -1,0 +1,110 @@
+package com.anjo.spacetradersservice
+
+import com.anjo.spacetradersservice.configuration.AppProperties
+import com.anjo.spacetradersservice.service.TokenCipher
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
+import io.restassured.RestAssured
+import io.restassured.RestAssured.get
+import io.restassured.RestAssured.given
+import io.restassured.http.ContentType
+import org.hamcrest.Matchers.equalTo
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.web.server.LocalServerPort
+import org.springframework.context.annotation.Import
+import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import java.nio.file.Path
+
+@ActiveProfiles("test", "local")
+@SpringBootTest(
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = ["local.user.sub=local-user", "local.user.groups=spacetraders-user", "app.accountToken="],
+)
+@Import(TestcontainersConfiguration::class)
+class LocalModeTest {
+    @LocalServerPort
+    private var port: Int = 0
+
+    @BeforeEach
+    fun setUp() {
+        RestAssured.port = port
+    }
+
+    @Test
+    fun `should accept the account token without a sign-in when the request comes from the local page`() {
+        // given
+        get("/api/account-token")
+            .then()
+            .statusCode(200)
+            .body("configured", equalTo(false))
+            .body("editable", equalTo(true))
+
+        // when
+        putToken("http://localhost:$port").then().statusCode(204)
+
+        // then
+        val state = get("/api/account-token")
+        state.then().body("configured", equalTo(true))
+        state.asString() shouldNotContain "new.token"
+    }
+
+    @Test
+    fun `should refuse a change when another website sends it`() {
+        putToken("https://evil.example.com").then().statusCode(403)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["/api/agents/me", "/"])
+    fun `should refuse the request when a foreign name points at this computer`(path: String) {
+        given()
+            .header("Host", "evil.example.com:$port")
+            .get(path)
+            .then()
+            .statusCode(403)
+    }
+
+    @Test
+    fun `should look for the web page without a sign-in when it is opened`() {
+        get("/missing.js").then().statusCode(404)
+    }
+
+    @Test
+    fun `should create the token key once when the application starts`() {
+        // given
+        val file = directory.resolve("key")
+
+        // when
+        val key = tokenKey(file)
+
+        // then
+        tokenKey(file) shouldBe key
+        val cipher = TokenCipher(AppProperties(baseUrl = "", tokenKey = key))
+        cipher.decrypt(cipher.encrypt("token")) shouldBe "token"
+    }
+
+    private fun putToken(origin: String) =
+        given()
+            .header("Origin", origin)
+            .contentType(ContentType.JSON)
+            .body("""{"token":" new.token "}""")
+            .put("/api/account-token")
+
+    companion object {
+        @TempDir
+        @JvmStatic
+        lateinit var directory: Path
+
+        @JvmStatic
+        @DynamicPropertySource
+        fun files(registry: DynamicPropertyRegistry) {
+            registry.add("app.accountTokenFile") { directory.resolve("account-token") }
+        }
+    }
+}

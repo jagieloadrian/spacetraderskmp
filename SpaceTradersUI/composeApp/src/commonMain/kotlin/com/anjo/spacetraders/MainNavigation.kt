@@ -159,7 +159,7 @@ private fun Screens(
             val status by model.status.collectAsState()
             val player by model.player.collectAsState()
             ModelScreen("Home", model, model::refresh) {
-                HomeContent(status, player, model::refresh, model::register, ::openWaypoint)
+                HomeContent(status, player, model::refresh, model, ::openWaypoint)
             }
         }
         composable<ContractsRoute> {

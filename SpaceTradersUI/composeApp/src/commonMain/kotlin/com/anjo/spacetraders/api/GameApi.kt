@@ -54,6 +54,10 @@ class GameApi(
 
     suspend fun factions(): List<Faction> = allPages("factions")
 
+    suspend fun accountToken(): AccountTokenState = call(HttpMethod.Get, "account-token")
+
+    suspend fun saveAccountToken(token: String) = execute(HttpMethod.Put, "account-token") { json(AccountTokenRequest(token)) }
+
     suspend fun register(request: RegisterRequest) = execute(HttpMethod.Post, "register") { json(request) }
 
     suspend fun contracts(): List<Contract> = allPages("contracts")
