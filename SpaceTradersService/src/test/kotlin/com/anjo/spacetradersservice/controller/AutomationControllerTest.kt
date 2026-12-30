@@ -72,7 +72,7 @@ class AutomationControllerTest : IntegrationTest() {
     fun `should stop the bot when its ship does not exist`() {
         // given
         testAgents.signIn()
-        mockExternalError(mockServerClient, GET, "/my/ships/GHOST", 404, """{"error":{"code":404,"message":"No ship"}}""")
+        mockExternalError(mockServerClient, GET, "/my/ships/GHOST", 403, """{"error":{"code":403,"message":"No ship"}}""")
 
         // when
         startBot("GHOST", "MINING")
