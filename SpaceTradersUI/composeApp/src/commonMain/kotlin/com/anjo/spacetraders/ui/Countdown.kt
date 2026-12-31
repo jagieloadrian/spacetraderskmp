@@ -25,6 +25,7 @@ fun rememberRemaining(
     clock: Clock = Clock.System,
 ): Duration {
     val remaining by produceState(until - clock.now(), until, clock) {
+        value = until - clock.now()
         while (value > Duration.ZERO) {
             delay(1.seconds)
             value = until - clock.now()
