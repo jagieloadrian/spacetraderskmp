@@ -25,6 +25,10 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/spacetraders
       DB_USERNAME: spacetraders
       DB_PASSWORD: spacetraders
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/health/ready"]
+      interval: 5s
+      retries: 60
     ports:
       - "127.0.0.1:${PORT:-8080}:8080"
     volumes:

@@ -48,13 +48,12 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew :composeApp:wasmJsBrowserDistribution -PbackendUrl=
-        working-directory: SpaceTradersUI
-      - run: ./gradlew jibDockerBuild
-        working-directory: SpaceTradersServer
-      - run: ./gradlew jibDockerBuild -PlocalImage
-        working-directory: SpaceTradersService
-      - run: .devops/local-compose/smoke-test.sh .devops/local-compose/compose.yaml
+      - run: .devops/local-compose/build.sh
+      - name: Pack the game like a release and start it
+        run: |
+          .devops/local-compose/package.sh "" dev package
+          unzip -q package/space-traders-game.zip -d game
+          .devops/local-compose/smoke-test.sh game/space-traders
 
   image:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

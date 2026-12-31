@@ -48,11 +48,8 @@ jobs:
           auth=(-Djib.to.auth.username="$REGISTRY_USER" -Djib.to.auth.password="$REGISTRY_TOKEN")
           (cd SpaceTradersServer && ./gradlew jib -Pimage="$registry/spacetraders-server:$version" "${auth[@]}")
           (cd SpaceTradersService && ./gradlew jib -PlocalImage -Pimage="$registry/spacetraders-local:$version" "${auth[@]}")
-          mkdir compose
-          for file in compose.yaml compose.official.yaml; do
-            sed -E "s#(spacetraders-(local|server)):dev#$registry/\1:$version#" ".devops/local-compose/$file" > "compose/$file"
-          done
-          ! grep -F ":dev" compose/*
+          .devops/local-compose/package.sh "$registry/" "$version" compose
+          ! grep -F ":dev" compose/*.yaml
       - uses: actions/upload-artifact@v7
         with:
           name: compose
@@ -96,6 +93,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           path: packages
@@ -104,7 +102,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: >-
           find packages -type f -exec
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes {} +
+          gh release create "$GITHUB_REF_NAME" --notes-file .devops/release/notes.md --generate-notes {} +
 
   quickstart:
     needs: release
@@ -113,11 +111,11 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
-      - run: gh release download "$GITHUB_REF_NAME" --pattern compose.yaml
+      - run: gh release download "$GITHUB_REF_NAME" --pattern space-traders-game.zip && unzip -q space-traders-game.zip
       - name: Pull the images without signing in
         run: |
-          docker compose -f compose.yaml pull || {
+          docker compose -f space-traders/compose.yaml pull || {
             echo "::error::Make the packages spacetraders-local and spacetraders-server public, then run this job again"
             exit 1
           }
-      - run: .devops/local-compose/smoke-test.sh compose.yaml
+      - run: .devops/local-compose/smoke-test.sh space-traders

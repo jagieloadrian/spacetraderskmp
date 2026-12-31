@@ -46,6 +46,10 @@ services:
       APP_BASEURL: http://server:8080/v2
       APP_REQUESTSPERSECOND: 20
       SPACETRADERS_ACCOUNT_TOKEN: local-account
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/health/ready"]
+      interval: 5s
+      retries: 60
     ports:
       - "127.0.0.1:${PORT:-8080}:8080"
     volumes:
