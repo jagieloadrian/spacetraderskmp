@@ -14,15 +14,15 @@ Open the link that `git push` prints and create a pull request to `main`. The pu
 | Job | What it proves |
 |-----|----------------|
 | `build` (three modules) | Code style, tests and the build. Reports are attached to the run as artifacts. |
-| `local-game` | The images build, the game starts, registers an agent and runs a bot. |
+| `local-game` | The images build, the zip for players is packed, the game starts from it, runs a bot and keeps the progress after a restart. |
 
 Open the "Actions" tab and wait until all jobs are green. The jobs `image` and `pages` are skipped in a pull request.
 
-The same check of the running game works on your computer after the images are built. It uses port 8099 and its own
-project name, so it does not touch your game:
+The same check works on your computer. It uses port 8099 and its own project name, so it does not touch your game:
 
 ```bash
-.devops/local-compose/smoke-test.sh .devops/local-compose/compose.yaml
+.devops/local-compose/build.sh
+.devops/local-compose/smoke-test.sh .devops/local-compose
 ```
 
 ## 2. Decide about the web page
@@ -54,9 +54,18 @@ git switch main && git pull
 git tag v1.0.0 && git push origin v1.0.0
 ```
 
-`release.yml` publishes three images, the packages for Windows, macOS and Linux and a GitHub Release with both
-Compose files. The last job, `quickstart`, downloads `compose.yaml` from the release and starts the game without signing in
-to the registry.
+Use a number from `1.0.0` up, because the macOS package rejects a version that starts with 0.
+
+`release.yml` publishes three images and a GitHub Release with these files:
+
+| File | Content |
+|------|---------|
+| `space-traders-game.zip` | The game for players: `start.bat`, `start.sh`, stop scripts, `README.txt` in Polish and English. |
+| `compose.yaml`, `compose.official.yaml` | The same without scripts, for the own and for the official server. |
+| `.msi`, `.dmg`, `.deb` | Desktop window for a running game. |
+
+The text above the list of changes comes from `.devops/release/notes.md`. The last job, `quickstart`, downloads the zip from the
+release and starts the game without signing in to the registry.
 
 The first time `quickstart` fails, because new GHCR packages are private. For `spacetraders-local` and
 `spacetraders-server`:
@@ -65,7 +74,7 @@ The first time `quickstart` fails, because new GHCR packages are private. For `s
 2. Open "Package settings", "Change visibility" and choose "Public". This cannot be undone.
 3. In the run of the release choose "Re-run failed jobs".
 
-When `quickstart` is green, the [quick start](../README.md#quick-start) works for everybody.
+When `quickstart` is green, the [instructions for players](../README.md#i-want-to-play) work for everybody.
 
 ## When something fails
 

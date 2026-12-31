@@ -1,21 +1,48 @@
 # SpaceTradersKMP
 
-A fleet management client for [SpaceTraders](https://spacetraders.io), a game played entirely through an HTTP API.
-The project consists of a Kotlin backend and a Compose Multiplatform UI.
+A space trading game that you play in the browser: fly ships between planets, mine asteroids, trade, fulfil contracts and
+let bots earn while you are away. It is a client, a backend and an own game server for the API of
+[SpaceTraders](https://spacetraders.io), written in Kotlin. The game speaks English and Polish.
 
-## Quick start
+1. [I want to play](#i-want-to-play): no programming, about five minutes.
+2. [I am a programmer](#i-am-a-programmer): build it from the sources and change it.
 
-You need only [Docker](https://docs.docker.com/get-started/get-docker/).
+## I want to play
 
-1. Download `compose.yaml` from the [latest release](https://github.com/jagieloadrian/spacetraderskmp/releases/latest).
-2. In the folder with the file run `docker compose up -d`.
-3. Open <http://localhost:8080>, press "Start" and choose a callsign.
+You need a computer with Windows, macOS or Linux and [Docker Desktop](https://docs.docker.com/get-started/get-docker/), a free
+program that runs the game. On Linux Docker Engine with the Compose plugin is enough.
 
-The whole game runs on your computer, on the project's own [game server](#own-game-server). You need no account on
-spacetraders.io and, once the images are downloaded, no internet connection.
+1. Install Docker Desktop, start it and wait until it is ready.
+2. Download [space-traders-game.zip](https://github.com/jagieloadrian/spacetraderskmp/releases/latest/download/space-traders-game.zip)
+   and extract the whole file to any folder.
+3. Start the game:
+   - Windows: double-click `start.bat`. When Windows warns about the file, choose "More info" and "Run anyway".
+   - macOS and Linux: open a terminal in the folder and run `sh start.sh`.
+4. The game opens at <http://localhost:8080>. Press "Start", choose a callsign and follow the "Next step" card.
 
-`docker compose down` stops the game and keeps your data; `docker compose down -v` also deletes it and the next start
-gives a new game. These variables can be set before `docker compose up -d`:
+The first start downloads several hundred megabytes. After that the game needs no internet connection, and never an account.
+
+| I want to | Do this |
+|-----------|---------|
+| Stop the game | `stop.bat` or `sh stop.sh`. Ships and credits are kept. |
+| Play again | `start.bat` or `sh start.sh`. |
+| Install a new version | Download the new zip and start it. The progress is kept. |
+| Change the language or turn the animations off | The menu in the top right corner. |
+| Delete the game with the progress | `docker compose down -v` in the folder. |
+
+| Problem | Solution |
+|---------|----------|
+| "Docker does not answer" | Start Docker Desktop and wait until it is ready. On Linux your user must be allowed to run `docker`. |
+| "The game did not start" | Another program may use port 8080. Windows: `set PORT=8090` and `start.bat` in the same command window. macOS and Linux: `PORT=8090 sh start.sh`. |
+| The page looks old after an update | Reload it with Ctrl+F5, on macOS with Cmd+Shift+R. |
+
+The release also has packages for Windows (`.msi`), macOS with Apple silicon (`.dmg`) and Debian or Ubuntu (`.deb`). They show
+the game in its own window instead of the browser, and the game from the zip must be running on port 8080. They are not signed, so the
+system warns before the first start.
+
+### Settings
+
+These variables can be set before the start, in the same way as `PORT`:
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
@@ -27,18 +54,104 @@ gives a new game. These variables can be set before `docker compose up -d`:
 This edition has no sign-in, so it answers only requests from the same computer. Do not publish its port to a network;
 for that use the [server stack](#docker-compose).
 
-To play the official game at spacetraders.io the same way, use `compose.official.yaml` from the release:
+### The official server
+
+To play at spacetraders.io the same way, download `compose.official.yaml` from the release and run
 `docker compose -f compose.official.yaml up -d`. The page then first asks for the [account token](#tokens). Both editions
 use port 8080 by default and keep separate data.
 
-To build the same thing from the sources (JDK 21):
+## I am a programmer
+
+You need:
+
+1. JDK 21. Gradle comes with the wrapper in each module.
+2. Docker with Compose. The local database and the backend tests (Testcontainers) need it.
+3. On Windows, Git Bash for the commands below.
+
+### Build and play
 
 ```bash
-(cd SpaceTradersUI && ./gradlew :composeApp:wasmJsBrowserDistribution -PbackendUrl=)
-(cd SpaceTradersServer && ./gradlew jibDockerBuild)
-(cd SpaceTradersService && ./gradlew jibDockerBuild -PlocalImage)
-docker compose -f .devops/local-compose/compose.yaml up -d
+git clone https://github.com/jagieloadrian/spacetraderskmp.git
+cd spacetraderskmp
+.devops/local-compose/build.sh
+.devops/local-compose/start.sh
 ```
+
+`build.sh` builds the web page and both images, `start.sh` is the same script that players get. After a change run both again;
+`.devops/local-compose/stop.sh` stops the game.
+
+### Change the code
+
+Here each part runs from the sources, without images and without an account. Stop the game first, because it also uses port 8080.
+Start every block in its own terminal, in the repository root.
+
+1. Database, on port 5432:
+
+   ```bash
+   docker compose -f .devops/postgres/docker-compose.yml up -d postgres
+   ```
+
+2. Game server, on port 8090:
+
+   ```bash
+   cd SpaceTradersServer
+   PORT=8090 DB_URL=jdbc:postgresql://localhost:5432/space_trader_db DB_USERNAME=space_trader_admin \
+     DB_PASSWORD=password ST_ACCOUNT_TOKEN=local-account ST_TIME_SCALE=10 ./gradlew run
+   ```
+
+3. Backend, on <http://localhost:8080>, with Swagger UI on <http://localhost:8080/swagger-ui.html>:
+
+   ```bash
+   cd SpaceTradersService
+   APP_BASEURL=http://localhost:8090/v2 APP_REQUESTSPERSECOND=20 SPACETRADERS_ACCOUNT_TOKEN=local-account ./gradlew runLocal
+   ```
+
+4. Web UI. The dev server prints its address, usually <http://localhost:8081>:
+
+   ```bash
+   cd SpaceTradersUI
+   ./gradlew :composeApp:wasmJsBrowserDevelopmentRun
+   ```
+
+   Or the desktop UI: `./gradlew :composeApp:run`.
+
+To work against the official server, skip step 2 and start the backend with only
+`SPACETRADERS_ACCOUNT_TOKEN=<account token>`, see [Tokens](#tokens).
+
+`runLocal` signs in the fixed user from `.devops/application-local.yaml`, so requests need no token. The code behind it
+lives in the source set `local` and is not part of the application jar. Never expose this mode to a network. The credentials and
+the token key in `.devops` are for local use only.
+
+### Build and tests
+
+Each module is built on its own:
+
+```bash
+(cd SpaceTradersServer && ./gradlew build)
+(cd SpaceTradersService && ./gradlew build)
+(cd SpaceTradersUI && ./gradlew build)
+```
+
+The build also checks the code style with ktlint; `./gradlew ktlintFormat` fixes most findings.
+`./gradlew koverHtmlReport` writes the test coverage to `build/reports/kover/html`. UI tests render every screen into
+`SpaceTradersUI/composeApp/build/screenshots`.
+
+GitHub Actions builds all modules on every pull request and on every push to `main`, and also starts the packed game. The test
+reports, the coverage and the screenshots are artifacts of each run. A weekly job compares the vendored
+API specification with the official one and fails when they differ. Dependabot proposes dependency updates.
+
+### UI settings
+
+The UI takes its settings at build time, from `SpaceTradersUI/gradle.properties` or `-P` options:
+
+| Property | Default | Meaning |
+|----------|---------|---------|
+| `backendUrl` | `http://localhost:8080` | Address of the service. Empty means the origin of the web page. |
+| `oidcIssuer` | empty | Issuer for the sign-in page. Empty means no sign-in, which works only with `runLocal` and the local edition. |
+| `oidcClientId` | empty | Public client ID, Authorization Code with PKCE. |
+
+Redirect URIs to register at the identity provider: the address of the web page, and `http://127.0.0.1:47823/callback`
+for the desktop app.
 
 ## Architecture
 
@@ -48,7 +161,7 @@ docker compose -f .devops/local-compose/compose.yaml up -d
 | `SpaceTradersServer` | Own game server (Ktor, Exposed) with the API of SpaceTraders 2.3.0. |
 | `SpaceTradersUI` | Compose Multiplatform app for desktop (JVM) and web (wasmJs). |
 | `.devops/postgres` | Docker Compose file with PostgreSQL and pgAdmin. |
-| `.devops/local-compose` | Docker Compose files for playing on one computer, on the own server or on the official one. |
+| `.devops/local-compose` | The game for one computer: Compose files, start scripts, build and packing. |
 | `.devops/stack-compose` | Docker Compose file for a server, with sign-in. |
 | `docs` | Plan of the own game server and a copy of the 2.3.0 API specification. |
 
@@ -57,8 +170,7 @@ from the unmodified official specification in `docs/reference/SpaceTraders-2.3.0
 adds the `Authorization` header parameter and names the responses after
 `SpaceTradersService/specification/response-names.properties`. A new operation needs a line in that file. PostgreSQL
 stores the registered agents and their tokens. The UI talks only to this service: registration,
-contracts, fleet, extraction, markets, shipyards and maps of the systems and the galaxy. It speaks English and Polish.
-The language menu in the top bar also turns the animations off.
+contracts, fleet, extraction, markets, shipyards and maps of the systems and the galaxy.
 
 ## Own game server
 
@@ -89,69 +201,6 @@ docker compose exec server curl -X POST -H "Authorization: Bearer secret" -d '{"
 ```
 
 A reset removes all agents. Without `seed` it takes a random one.
-
-## Requirements
-
-1. JDK 21. Gradle itself also starts on 17 and then looks for an installed 21.
-2. Docker with Compose. The local database and the backend tests (Testcontainers) need it.
-
-Gradle comes with the wrapper in each module.
-
-## Running locally
-
-Each block starts in the repository root.
-
-Database, on port 5432, with pgAdmin on <http://localhost:5050>:
-
-```bash
-docker compose -f .devops/postgres/docker-compose.yml up -d
-```
-
-Backend, on <http://localhost:8080>, with Swagger UI on <http://localhost:8080/swagger-ui.html>. The account token is
-needed only for registration, see [Tokens](#tokens). The variable is optional, the UI also asks for the token:
-
-```bash
-cd SpaceTradersService
-export SPACETRADERS_ACCOUNT_TOKEN=<account token>
-./gradlew runLocal
-```
-
-`runLocal` signs in the fixed user from `.devops/application-local.yaml`, so requests need no token. The code behind it
-lives in the source set `local` and is not part of the application jar. Never expose this mode to a network.
-
-Desktop UI:
-
-```bash
-cd SpaceTradersUI
-./gradlew :composeApp:run
-```
-
-Web UI. Port 8080 is also the backend port; when it is taken, the dev server picks another one and prints it:
-
-```bash
-cd SpaceTradersUI
-./gradlew :composeApp:wasmJsBrowserDevelopmentRun
-```
-
-The UI takes its settings at build time, from `SpaceTradersUI/gradle.properties` or `-P` options:
-
-| Property | Default | Meaning |
-|----------|---------|---------|
-| `backendUrl` | `http://localhost:8080` | Address of the service. Empty means the origin of the web page. |
-| `oidcIssuer` | empty | Issuer for the sign-in page. Empty means no sign-in, which works only with `runLocal`. |
-| `oidcClientId` | empty | Public client ID, Authorization Code with PKCE. |
-
-Redirect URIs to register at the identity provider: the address of the web page, and `http://127.0.0.1:47823/callback`
-for the desktop app.
-
-UI tests render every screen into `SpaceTradersUI/composeApp/build/screenshots`:
-
-```bash
-cd SpaceTradersUI
-./gradlew :composeApp:desktopTest
-```
-
-The credentials and the token key in `.devops` are for local use only.
 
 ## Configuration
 
@@ -207,12 +256,12 @@ The steps for the first publication are in [docs/publishing.md](docs/publishing.
 |---------|--------|
 | Push to `main` | Image `ghcr.io/<owner>/spacetraders-service:main-<time>-<commit>`. |
 | Push to `main`, variable `BACKEND_URL` set | Web UI on GitHub Pages. |
-| Tag `v1.2.3` | Images `spacetraders-service:1.2.3`, `spacetraders-local:1.2.3` and `spacetraders-server:1.2.3`, and a GitHub Release with both Compose files and packages for Windows, macOS and Linux. |
+| Tag `v1.2.3` | Images `spacetraders-service:1.2.3`, `spacetraders-local:1.2.3` and `spacetraders-server:1.2.3`, and a GitHub Release with `space-traders-game.zip`, both Compose files and packages for Windows, macOS and Linux. |
 
 The repository variables `BACKEND_URL`, `OIDC_ISSUER` and `OIDC_CLIENT_ID` are built into the web UI and the desktop
 packages. For GitHub Pages set the source to "GitHub Actions" in the repository settings, and add the origin of the
 page to `CORS_ALLOWED_ORIGINS` of the service. The packages are not signed, so Windows and macOS warn before the first
-start. A new GHCR package is private: make `spacetraders-local` and `spacetraders-server` public once, or the quick start does not work for others.
+start. A new GHCR package is private: make `spacetraders-local` and `spacetraders-server` public once, or the game does not start for others.
 
 ## Bots
 
@@ -240,31 +289,6 @@ the UI. The screen also turns on automatic registration, which registers the sam
 
 The service reads the `AccountToken` from the `SPACETRADERS_ACCOUNT_TOKEN` environment variable. Without it,
 `POST /api/register` returns 503 and the other endpoints work. Never commit a token.
-
-## Build and tests
-
-```bash
-cd SpaceTradersServer
-./gradlew build
-```
-
-```bash
-cd SpaceTradersService
-./gradlew build
-```
-
-```bash
-cd SpaceTradersUI
-./gradlew build
-```
-
-GitHub Actions runs both builds on every pull request and on every push to `main`, see also
-[GitHub Actions](#github-actions) under deployment. A weekly job compares the vendored
-API specification with the official one and fails when they differ. Dependabot proposes dependency updates.
-
-The build also checks the code style with ktlint; `./gradlew ktlintFormat` fixes most findings.
-`./gradlew koverHtmlReport` writes the test coverage to `build/reports/kover/html`. In GitHub Actions the test reports,
-the coverage and the screenshots are artifacts of each run.
 
 ## Monitoring
 

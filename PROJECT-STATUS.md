@@ -1,5 +1,14 @@
 # Project status
 
+## Completed (2026-12-31, package for players, branch `feature-14/roadmap`)
+
+- A release has `space-traders-game.zip` with start and stop scripts for Windows, macOS and Linux and a `README.txt` in Polish and English.
+- Every pull request packs the same zip and starts the game from it, also after a stop. `quickstart` does it with the published release.
+- `build.sh` builds the game from the sources with one command. The README has separate parts for players and for programmers.
+- Checked here on Linux: the packed game, and the server and the backend from sources without an account.
+  Not checked: `start.bat` on Windows, `start.sh` on macOS and the workflows on GitHub.
+- Decision: the zip has no images, so the GHCR packages must be made public once, see `docs/publishing.md`.
+
 ## Completed (2026-12-31, living scenes, branch `feature-14/roadmap`)
 
 - Every screen lies on a moving nebula with stars. Panels look like a ship display instead of plain cards.
