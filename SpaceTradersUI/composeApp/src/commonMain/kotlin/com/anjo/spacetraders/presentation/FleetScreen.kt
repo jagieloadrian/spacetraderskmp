@@ -2,6 +2,7 @@ package com.anjo.spacetraders.presentation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
@@ -17,25 +18,31 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import com.anjo.spacetraders.api.Ship
 import com.anjo.spacetraders.api.ShipNav
 import com.anjo.spacetraders.ui.Accent
 import com.anjo.spacetraders.ui.ActionRow
+import com.anjo.spacetraders.ui.Hologram
 import com.anjo.spacetraders.ui.ItemRow
 import com.anjo.spacetraders.ui.Loadable
 import com.anjo.spacetraders.ui.LoadableContent
 import com.anjo.spacetraders.ui.MessageState
 import com.anjo.spacetraders.ui.Meter
 import com.anjo.spacetraders.ui.Note
+import com.anjo.spacetraders.ui.PanelShape
 import com.anjo.spacetraders.ui.ProgressBar
 import com.anjo.spacetraders.ui.ScreenList
 import com.anjo.spacetraders.ui.Section
+import com.anjo.spacetraders.ui.Spacecraft
 import com.anjo.spacetraders.ui.Spacing
 import com.anjo.spacetraders.ui.StatusDot
 import com.anjo.spacetraders.ui.StatusTag
 import com.anjo.spacetraders.ui.formatRemaining
+import com.anjo.spacetraders.ui.panel
 import com.anjo.spacetraders.ui.readable
 import com.anjo.spacetraders.ui.rememberRemaining
+import com.anjo.spacetraders.ui.reveal
 import com.anjo.spacetraders.ui.tr
 import com.anjo.spacetraders.ui.trGame
 import kotlinx.coroutines.delay
@@ -97,14 +104,20 @@ private fun ShipCard(
     val ship = duty.ship
     Card(
         onClick,
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        Modifier.fillMaxWidth().reveal().panel(MaterialTheme.colorScheme.surfaceContainer),
+        shape = PanelShape,
+        colors = CardDefaults.cardColors(Color.Transparent, MaterialTheme.colorScheme.onSurface),
     ) {
         Column(Modifier.padding(Spacing.medium), verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
-            Text(ship.symbol, style = MaterialTheme.typography.titleMedium)
-            Note(readable(ship.registration.role))
-            if (duty.bot != null || !ship.nav.isInTransit) StatusTag(dutyLabel(duty, clock), duty.color)
-            if (duty.bot != null || ship.nav.isInTransit) NavigationTag(ship.nav, clock)
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.medium)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
+                    Text(ship.symbol, style = MaterialTheme.typography.titleMedium)
+                    Note(readable(ship.registration.role))
+                    if (duty.bot != null || !ship.nav.isInTransit) StatusTag(dutyLabel(duty, clock), duty.color)
+                    if (duty.bot != null || ship.nav.isInTransit) NavigationTag(ship.nav, clock)
+                }
+                Hologram(Spacecraft.of(ship.frame.symbol), duty.color, readable(ship.registration.role))
+            }
             Meter(tr("Fuel"), ship.fuel.current, ship.fuel.capacity, Accent.orange)
             Meter(tr("Cargo"), ship.cargo.units, ship.cargo.capacity, Accent.blue)
             ActionRow {

@@ -1,5 +1,9 @@
 package com.anjo.spacetraders
 
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -55,6 +60,7 @@ import com.anjo.spacetraders.presentation.WaypointContent
 import com.anjo.spacetraders.presentation.WaypointViewModel
 import com.anjo.spacetraders.presentation.systemOfShip
 import com.anjo.spacetraders.ui.GameScreen
+import com.anjo.spacetraders.ui.motion
 import com.anjo.spacetraders.ui.tr
 import kotlinx.coroutines.flow.merge
 import kotlinx.serialization.Serializable
@@ -67,6 +73,10 @@ import spacetradersui.composeapp.generated.resources.ic_home
 import spacetradersui.composeapp.generated.resources.ic_systems
 
 private val COMPACT_WIDTH = 600.dp
+private const val BAR_ALPHA = 0.55f
+private const val SCREEN_MILLIS = 320
+private const val FAR = 0.92f
+private const val NEAR = 1.12f
 private val PANEL_MIN_WIDTH = 1100.dp
 
 @Serializable
@@ -144,7 +154,7 @@ fun MainNavigation(api: GameApi) {
             Column {
                 Screens(navigation, api, commandModel, links, Modifier.weight(1f))
                 command?.let { CommandStrip(it, links::openHome) }
-                NavigationBar {
+                NavigationBar(containerColor = Color.Black.copy(alpha = BAR_ALPHA)) {
                     Tab.entries.forEach { tab ->
                         NavigationBarItem(tab == current, { open(tab) }, { TabIcon(tab) }, label = { Text(tab.label()) })
                     }
@@ -152,7 +162,7 @@ fun MainNavigation(api: GameApi) {
             }
         } else {
             Row {
-                NavigationRail {
+                NavigationRail(containerColor = Color.Black.copy(alpha = BAR_ALPHA)) {
                     Tab.entries.forEach { tab ->
                         NavigationRailItem(tab == current, { open(tab) }, { TabIcon(tab) }, label = { Text(tab.label()) })
                     }
@@ -205,7 +215,15 @@ private fun Screens(
     val command by commandModel.command.collectAsStateWithLifecycle()
 
     CompositionLocalProvider(LocalShell provides Shell(commandModel, back)) {
-        NavHost(navigation, startDestination = HomeRoute, modifier = modifier) {
+        NavHost(
+            navigation,
+            startDestination = HomeRoute,
+            modifier = modifier,
+            enterTransition = { fadeIn(motion(SCREEN_MILLIS)) + scaleIn(motion(SCREEN_MILLIS), FAR) },
+            exitTransition = { fadeOut(motion(SCREEN_MILLIS)) + scaleOut(motion(SCREEN_MILLIS), NEAR) },
+            popEnterTransition = { fadeIn(motion(SCREEN_MILLIS)) + scaleIn(motion(SCREEN_MILLIS), NEAR) },
+            popExitTransition = { fadeOut(motion(SCREEN_MILLIS)) + scaleOut(motion(SCREEN_MILLIS), FAR) },
+        ) {
             composable<HomeRoute> {
                 val model = viewModel { HomeViewModel(api) }
                 val status by model.status.collectAsStateWithLifecycle()

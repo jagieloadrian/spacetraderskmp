@@ -1,8 +1,9 @@
 package com.anjo.spacetraders.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -14,89 +15,133 @@ import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-import kotlin.random.Random
 
 private val NODE = 36.dp
+private val RETICLE_DISTANCE = 6.dp
 private val CALLOUT_WIDTH = 260.dp
 private val CALLOUT_DISTANCE = 24.dp
-private const val BACKGROUND_STARS = 220
-
-private class BackgroundStar(
-    random: Random,
-) {
-    val x = random.nextFloat()
-    val y = random.nextFloat()
-    val radius = 0.5f + random.nextFloat()
-    val alpha = 0.15f + random.nextFloat() * 0.6f
-}
+const val FLIGHT_MILLIS = 650
+private const val WHEEL_FACTOR = 1.15f
+private const val PING_MILLIS = 900
+private const val RETICLE_SPEED = 30f
+private const val RETICLE_PARTS = 4
+private const val RETICLE_ARC = 48f
 
 @Composable
 fun SpaceMap(
+    camera: MapCamera,
     modifier: Modifier = Modifier,
     content: @Composable BoxWithConstraintsScope.(Size) -> Unit,
 ) {
-    val stars = remember { Random(1).let { random -> List(BACKGROUND_STARS) { BackgroundStar(random) } } }
+    val scope = rememberCoroutineScope()
     BoxWithConstraints(
-        modifier.fillMaxSize().clipToBounds().drawBehind {
-            stars.forEach { drawCircle(Color.White, it.radius.dp.toPx(), Offset(it.x * size.width, it.y * size.height), it.alpha) }
-        },
+        modifier
+            .fillMaxSize()
+            .clipToBounds()
+            .pointerInput(camera) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.first()
+                        if (event.type == PointerEventType.Scroll && change.scrollDelta.y != 0f) {
+                            val factor = if (change.scrollDelta.y < 0) WHEEL_FACTOR else 1 / WHEEL_FACTOR
+                            camera.view = camera.view.zoomedAt(change.position, factor, size.toSize())
+                            change.consume()
+                        }
+                    }
+                }
+            }.pointerInput(camera) {
+                detectDragGestures { change, distance ->
+                    change.consume()
+                    camera.view = camera.view.dragged(distance, size.toSize())
+                }
+            },
     ) {
         content(Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat()))
+        val isClose by remember { derivedStateOf { camera.view.zoom > 1f } }
+        if (isClose) {
+            FilledTonalButton(
+                onClick = { scope.launch { camera.flyTo(MapView(), FLIGHT_MILLIS) } },
+                Modifier.align(Alignment.BottomStart).padding(Spacing.medium),
+            ) { Text(tr("Show the whole map")) }
+        }
     }
 }
 
 @Composable
 fun MapNode(
-    position: Offset,
+    position: () -> Offset,
     description: String,
     selected: Boolean,
     onPoint: (Boolean) -> Unit,
     onClick: () -> Unit,
+    reach: Density.() -> Float = { 0f },
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val focused by interaction.collectIsFocusedAsState()
+    val time = LocalTime.current
+    val ping = remember { Animatable(1f) }
     LaunchedEffect(hovered, focused) { onPoint(hovered || focused) }
+    LaunchedEffect(selected) {
+        if (selected && effectsOn) {
+            ping.snapTo(0f)
+            ping.animateTo(1f, tween(PING_MILLIS))
+        }
+    }
     val ring =
         when {
             selected -> MaterialTheme.colorScheme.primary
             hovered || focused -> Color.White
-            else -> Color.Transparent
+            else -> null
         }
     Box(
         Modifier
-            .offset { IntOffset((position.x - NODE.toPx() / 2).roundToInt(), (position.y - NODE.toPx() / 2).roundToInt()) }
-            .size(NODE)
-            .border(2.dp, ring, CircleShape)
-            .hoverable(interaction)
+            .layout { measurable, _ ->
+                val side = maxOf(NODE.toPx(), (reach() + RETICLE_DISTANCE.toPx()) * 2).roundToInt()
+                val node = measurable.measure(Constraints.fixed(side, side))
+                val place = position()
+                layout(side, side) { node.place((place.x - side / 2f).roundToInt(), (place.y - side / 2f).roundToInt()) }
+            }.drawBehind {
+                if (ring != null) drawReticle(ring, time.floatValue * RETICLE_SPEED)
+                if (ping.value < 1f) {
+                    drawCircle(Accent.yellow, size.width * (0.5f + 2.5f * ping.value), alpha = 1f - ping.value, style = Stroke(2.dp.toPx()))
+                }
+            }.hoverable(interaction)
             .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
             .semantics {
                 contentDescription = description
@@ -105,18 +150,26 @@ fun MapNode(
     )
 }
 
+private fun DrawScope.drawReticle(
+    color: Color,
+    turn: Float,
+) = repeat(RETICLE_PARTS) {
+    val start = turn + it * 360f / RETICLE_PARTS
+    drawArc(color, start, RETICLE_ARC, useCenter = false, style = Stroke(2.5.dp.toPx()))
+}
+
 @Composable
 fun Callout(
-    anchor: Offset,
+    place: () -> Offset,
     bounds: Size,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(Spacing.small)
     Column(
         Modifier
             .layout { measurable, constraints ->
                 val box = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
                 layout(box.width, box.height) {
+                    val anchor = place()
                     val gap = CALLOUT_DISTANCE.toPx()
                     val right = anchor.x + gap
                     val x = if (right + box.width <= bounds.width) right else anchor.x - gap - box.width
@@ -124,23 +177,11 @@ fun Callout(
                     box.place(x.coerceAtLeast(0f).roundToInt(), y.roundToInt(), 1f)
                 }
             }.widthIn(max = CALLOUT_WIDTH)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, shape)
-            .border(1.dp, MaterialTheme.colorScheme.outline, shape)
+            .panel(MaterialTheme.colorScheme.surfaceContainerHigh)
             .padding(Spacing.medium),
         verticalArrangement = Arrangement.spacedBy(Spacing.tiny),
         content = content,
     )
-}
-
-fun DrawScope.drawStar(
-    center: Offset,
-    radius: Float,
-    color: Color,
-    alpha: Float = 1f,
-) {
-    val glow = Brush.radialGradient(listOf(color.copy(alpha = 0.55f), Color.Transparent), center, radius * 3.5f)
-    drawCircle(glow, radius * 3.5f, center, alpha)
-    drawCircle(Brush.radialGradient(listOf(Color.White, color), center, radius), radius, center, alpha)
 }
 
 fun labelPlace(

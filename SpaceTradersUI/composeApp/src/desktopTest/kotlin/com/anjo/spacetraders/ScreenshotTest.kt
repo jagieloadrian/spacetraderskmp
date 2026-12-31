@@ -3,11 +3,8 @@ package com.anjo.spacetraders
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -51,7 +48,9 @@ import com.anjo.spacetraders.presentation.WaypointViewModel
 import com.anjo.spacetraders.ui.GameScreen
 import com.anjo.spacetraders.ui.Loadable
 import com.anjo.spacetraders.ui.LoadableContent
+import com.anjo.spacetraders.ui.SpaceBackdrop
 import com.anjo.spacetraders.ui.SpaceTradersTheme
+import com.anjo.spacetraders.ui.chooseEffects
 import io.kotest.matchers.file.shouldExist
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.runner.RunWith
@@ -199,6 +198,7 @@ class ScreenshotTest(
 ) {
     @Test
     fun `should render when the size and font scale change`() {
+        chooseEffects(false)
         Variant.entries.forEach { variant ->
             val file = File("build/screenshots/$name-${variant.name.lowercase()}.png")
             file.delete()
@@ -206,7 +206,7 @@ class ScreenshotTest(
                 setContent {
                     CompositionLocalProvider(LocalDensity provides Density(1f, variant.fontScale)) {
                         SpaceTradersTheme {
-                            Surface(Modifier.fillMaxSize()) {
+                            SpaceBackdrop {
                                 val screen = SCREENS.getValue(name)
                                 if (name in FULL_PAGE) screen() else GameScreen(name, false, emptyFlow(), {}, content = screen)
                             }

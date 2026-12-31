@@ -58,6 +58,7 @@ adds the `Authorization` header parameter and names the responses after
 `SpaceTradersService/specification/response-names.properties`. A new operation needs a line in that file. PostgreSQL
 stores the registered agents and their tokens. The UI talks only to this service: registration,
 contracts, fleet, extraction, markets, shipyards and maps of the systems and the galaxy. It speaks English and Polish.
+The language menu in the top bar also turns the animations off.
 
 ## Own game server
 

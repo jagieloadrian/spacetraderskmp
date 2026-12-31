@@ -49,6 +49,7 @@ import com.anjo.spacetraders.ui.formatRemaining
 import com.anjo.spacetraders.ui.nameOf
 import com.anjo.spacetraders.ui.readable
 import com.anjo.spacetraders.ui.readableInline
+import com.anjo.spacetraders.ui.rememberCounted
 import com.anjo.spacetraders.ui.rememberRemaining
 import com.anjo.spacetraders.ui.tr
 import com.anjo.spacetraders.ui.trGame
@@ -88,7 +89,7 @@ fun CommandPanel(
     navigation: CommandNavigation,
     clock: Clock = Clock.System,
 ) {
-    Surface(Modifier.width(PANEL_WIDTH).fillMaxHeight()) {
+    Box(Modifier.width(PANEL_WIDTH).fillMaxHeight()) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(Spacing.small),
             verticalArrangement = Arrangement.spacedBy(Spacing.small),
@@ -96,7 +97,7 @@ fun CommandPanel(
             Column(Modifier.padding(horizontal = Spacing.medium, vertical = Spacing.small)) {
                 Note(command.agent.symbol)
                 Text(
-                    credits(command.agent.credits),
+                    credits(rememberCounted(command.agent.credits)),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -425,7 +426,7 @@ fun CommandStrip(
             horizontalArrangement = Arrangement.spacedBy(Spacing.medium),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(credits(command.agent.credits), Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
+            Text(credits(rememberCounted(command.agent.credits)), Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
             Count(Res.drawable.ic_fleet, command.fleet.size, tr("Your ships: {0}", command.fleet.size))
             Count(Res.drawable.ic_bots, command.workingBots, tr("Working bots: {0}", command.workingBots))
         }

@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -34,9 +35,13 @@ import com.anjo.spacetraders.api.StarSystem
 import com.anjo.spacetraders.ui.Accent
 import com.anjo.spacetraders.ui.ActionRow
 import com.anjo.spacetraders.ui.Callout
+import com.anjo.spacetraders.ui.FLIGHT_MILLIS
 import com.anjo.spacetraders.ui.Loadable
 import com.anjo.spacetraders.ui.LoadableContent
+import com.anjo.spacetraders.ui.LocalTime
+import com.anjo.spacetraders.ui.MapCamera
 import com.anjo.spacetraders.ui.MapNode
+import com.anjo.spacetraders.ui.MapView
 import com.anjo.spacetraders.ui.Note
 import com.anjo.spacetraders.ui.SpaceMap
 import com.anjo.spacetraders.ui.Spacing
@@ -47,12 +52,15 @@ import com.anjo.spacetraders.ui.labelPlace
 import com.anjo.spacetraders.ui.readable
 import com.anjo.spacetraders.ui.starColor
 import com.anjo.spacetraders.ui.tr
+import kotlinx.coroutines.launch
+import kotlin.math.sin
 
 private val SYSTEM_SYMBOL = Regex("[A-Z0-9]+-[A-Z0-9]+")
 private val STAR = 6.dp
 private val MARGIN = 40.dp
 private val LABEL_DISTANCE = 20.dp
 private const val DIMMED = 0.2f
+private const val ENTRY_ZOOM = 4.5f
 
 @Composable
 fun GalaxyContent(
@@ -141,36 +149,50 @@ private fun GalaxyMap(
     val fleets = ships.groupBy { it.nav.systemSymbol }
     val measurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelLarge
-    SpaceMap(modifier) { size ->
+    val camera = remember { MapCamera() }
+    val time = LocalTime.current
+    val scope = rememberCoroutineScope()
+    SpaceMap(camera, modifier) { size ->
         val margin = MARGIN.value * LocalDensity.current.density
         val positions = remember(systems, size) { galaxyPositions(systems, size, margin) }
-        Canvas(Modifier.fillMaxSize()) {
-            systems.forEach {
-                val alpha = if (searching && it.symbol !in found) DIMMED else 1f
-                drawStar(positions.getValue(it.symbol), STAR.toPx(), starColor(it.type), alpha)
+
+        fun position(symbol: String) = camera.view.place(positions.getValue(symbol), size)
+
+        fun enter(symbol: String) {
+            scope.launch {
+                if (symbol in positions) camera.flyTo(MapView.on(positions.getValue(symbol), ENTRY_ZOOM, size), FLIGHT_MILLIS)
+                onOpen(symbol)
             }
-            val taken = positions.values.mapTo(mutableListOf()) { Rect(it, STAR.toPx()) }
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            val star = STAR.toPx() * camera.view.bodyScale
+            systems.forEachIndexed { index, it ->
+                val alpha = if (searching && it.symbol !in found) DIMMED else 1f
+                val twinkle = 1f + 0.12f * sin(time.floatValue * 1.4f + index)
+                drawStar(position(it.symbol), star * twinkle, starColor(it.type), alpha)
+            }
+            val taken = systems.mapTo(mutableListOf()) { Rect(position(it.symbol), star) }
             found.forEach { symbol ->
                 val layout = measurer.measure(symbol, labelStyle)
-                val place = labelPlace(positions.getValue(symbol), layout.size.toSize(), LABEL_DISTANCE.toPx(), taken) ?: return@forEach
+                val place = labelPlace(position(symbol), layout.size.toSize(), LABEL_DISTANCE.toPx(), taken) ?: return@forEach
                 taken += place
                 drawText(layout, Color.White, place.topLeft)
             }
             systems.filter { it.symbol in fleets }.forEach { system ->
                 val layout = measurer.measure(tr("Your ships: {0}", fleets.getValue(system.symbol).size), labelStyle)
-                val place = labelPlace(positions.getValue(system.symbol), layout.size.toSize(), STAR.toPx() * 2, taken)
+                val place = labelPlace(position(system.symbol), layout.size.toSize(), star * 2, taken)
                 if (place != null) drawText(layout, Accent.yellow, place.topLeft)
                 drawCircle(
                     Accent.yellow,
-                    STAR.toPx() * 2,
-                    positions.getValue(system.symbol),
+                    star * (2f + 0.25f * sin(time.floatValue * 3f)),
+                    position(system.symbol),
                     style = Stroke(2.dp.toPx()),
                 )
             }
         }
         systems.forEach { system ->
             MapNode(
-                positions.getValue(system.symbol),
+                { position(system.symbol) },
                 system.symbol,
                 selected = system.symbol in found,
                 onPoint = {
@@ -180,11 +202,11 @@ private fun GalaxyMap(
                         pointed = null
                     }
                 },
-                onClick = { onOpen(system.symbol) },
+                onClick = { enter(system.symbol) },
             )
         }
         systems.firstOrNull { it.symbol == (pointed ?: found.singleOrNull()) }?.let { system ->
-            Callout(positions.getValue(system.symbol), size) {
+            Callout({ position(system.symbol) }, size) {
                 Text(system.symbol, style = MaterialTheme.typography.titleMedium)
                 Text(readable(system.type), color = starColor(system.type))
                 Note(tr("Places to visit: {0}", system.waypoints.size))

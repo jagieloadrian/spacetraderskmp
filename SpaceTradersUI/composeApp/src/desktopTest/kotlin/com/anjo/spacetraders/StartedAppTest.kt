@@ -17,6 +17,7 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import com.anjo.spacetraders.api.AccountTokenState
 import com.anjo.spacetraders.api.Bot
 import com.anjo.spacetraders.api.Extraction
+import com.anjo.spacetraders.ui.chooseEffects
 
 @OptIn(ExperimentalTestApi::class)
 abstract class StartedAppTest {
@@ -40,6 +41,7 @@ abstract class StartedAppTest {
 
     protected fun startedApp(block: ComposeUiTest.() -> Unit) =
         runDesktopComposeUiTest(1000, 2400) {
+            chooseEffects(false)
             val services = backend.services()
             mainClock.autoAdvance = false
             setContent { App(services) }

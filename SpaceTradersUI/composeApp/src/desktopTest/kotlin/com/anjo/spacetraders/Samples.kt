@@ -78,6 +78,7 @@ object Samples {
             listOf(ShipPart("MOUNT_MINING_LASER_I", "Mining Laser I"), ShipPart("MOUNT_SURVEYOR_I", "Surveyor I")),
             ShipCargo(80, 65, listOf(CargoItem("IRON_ORE", "Iron Ore", 60), CargoItem("MOUNT_GAS_SIPHON_I", "Gas Siphon I", 5))),
             ShipFuel(320, 400),
+            frame = ShipComponent("FRAME_FRIGATE", "Frigate"),
         )
     private val gasGiant = RouteWaypoint("X1-UA6-C5", "GAS_GIANT", 10, -58)
     val dockedShip = ship.copy(nav = nav(ShipNav.DOCKED))
@@ -162,7 +163,7 @@ object Samples {
             nav = emptyShip.nav.copy(route = emptyShip.nav.route.copy(destination = RouteWaypoint("X1-UA6-H50", "ASTEROID", 40, 0))),
         )
 
-    val wornShip = miningShip.copy(frame = ShipComponent(0.86), engine = ShipComponent(0.42))
+    val wornShip = miningShip.copy(frame = ship.frame.copy(condition = 0.86), engine = ShipComponent(condition = 0.42))
 
     val bots =
         listOf(

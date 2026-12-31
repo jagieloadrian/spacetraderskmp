@@ -24,6 +24,8 @@ actual fun goBack(navigation: NavController) = window.history.back()
 
 actual fun systemLanguage(): String = window.navigator.language.substringBefore('-')
 
+actual fun prefersReducedMotion() = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
 actual fun loadSetting(key: String): String? = localStorage.getItem(key)
 
 actual fun saveSetting(

@@ -32,6 +32,8 @@ private val settings = Preferences.userRoot().node("com/anjo/spacetraders")
 
 actual fun systemLanguage(): String = Locale.getDefault().language
 
+actual fun prefersReducedMotion() = false
+
 actual fun loadSetting(key: String): String? = settings.get(key, null)
 
 actual fun saveSetting(

@@ -2,6 +2,9 @@ package com.anjo.spacetraders.ui
 
 val POLISH_MESSAGES =
     mapOf(
+        "Animations" to "Animacje",
+        "Show the whole map" to "Pokaż całą mapę",
+        "About this place" to "O tym miejscu",
         "Technical state" to
             "Stan techniczny",
         "Frame" to

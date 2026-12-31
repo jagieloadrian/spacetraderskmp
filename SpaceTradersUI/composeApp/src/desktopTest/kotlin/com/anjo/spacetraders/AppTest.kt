@@ -11,7 +11,9 @@ import com.anjo.spacetraders.api.AccountTokenState
 import com.anjo.spacetraders.api.Extraction
 import com.anjo.spacetraders.api.RegistrationSettings
 import com.anjo.spacetraders.ui.Language
+import com.anjo.spacetraders.ui.chooseEffects
 import com.anjo.spacetraders.ui.chooseLanguage
+import com.anjo.spacetraders.ui.effectsOn
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import kotlin.test.Test
@@ -180,6 +182,19 @@ class AppTest : StartedAppTest() {
             waitForText("Flight mode")
         }
     }
+
+    @Test
+    fun `should remember the choice when the player turns the animations on`() =
+        startedApp {
+            // when
+            openTab("English")
+            click("Animations")
+
+            // then
+            waitUntil { effectsOn }
+            loadSetting("effects") shouldBe "true"
+            chooseEffects(false)
+        }
 
     @Test
     fun `should speak Polish when the player chooses it`() =

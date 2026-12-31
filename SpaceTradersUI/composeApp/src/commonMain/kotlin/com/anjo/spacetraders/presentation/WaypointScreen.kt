@@ -30,13 +30,16 @@ import com.anjo.spacetraders.ui.Choice
 import com.anjo.spacetraders.ui.ChoiceDialog
 import com.anjo.spacetraders.ui.ConfirmDialog
 import com.anjo.spacetraders.ui.Fact
+import com.anjo.spacetraders.ui.Hologram
 import com.anjo.spacetraders.ui.ItemRow
 import com.anjo.spacetraders.ui.Loadable
 import com.anjo.spacetraders.ui.LoadableContent
 import com.anjo.spacetraders.ui.Meter
 import com.anjo.spacetraders.ui.Note
+import com.anjo.spacetraders.ui.PlaceStage
 import com.anjo.spacetraders.ui.ScreenColumn
 import com.anjo.spacetraders.ui.Section
+import com.anjo.spacetraders.ui.Spacecraft
 import com.anjo.spacetraders.ui.Spacing
 import com.anjo.spacetraders.ui.StatusDot
 import com.anjo.spacetraders.ui.UnitsDialog
@@ -85,7 +88,8 @@ fun WaypointContent(
     }
     LoadableContent(state, actions::refresh) { current ->
         ScreenColumn {
-            Section(readable(current.waypoint.type)) {
+            PlaceStage(current.waypoint, current.ships)
+            Section(tr("About this place")) {
                 Fact(tr("Position"), "${current.waypoint.x}, ${current.waypoint.y}")
                 Fact(
                     tr("Traits"),
@@ -134,7 +138,11 @@ private fun ShipyardSection(
             shipyard.shipTypes.forEach { ItemRow(readable(it.type), shipPurpose(it.type).orEmpty()) }
         }
         shipyard.ships.forEach { offer ->
-            ItemRow(nameOf(offer.type, offer.name), "${credits(offer.purchasePrice)}. ${shipPurpose(offer.type) ?: offer.description}") {
+            ItemRow(
+                nameOf(offer.type, offer.name),
+                "${credits(offer.purchasePrice)}. ${shipPurpose(offer.type) ?: offer.description}",
+                leading = { Hologram(Spacecraft.of(offer.type), Accent.blue, nameOf(offer.type, offer.name)) },
+            ) {
                 FilledTonalButton(onClick = { buying = offer }) { Text(tr("Buy ship")) }
             }
         }

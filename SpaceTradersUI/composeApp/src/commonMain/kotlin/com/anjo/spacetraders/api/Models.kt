@@ -118,6 +118,8 @@ data class Ship(
 
 @Serializable
 data class ShipComponent(
+    val symbol: String = "",
+    val name: String = "",
     val condition: Double = 1.0,
     val integrity: Double = 1.0,
 )

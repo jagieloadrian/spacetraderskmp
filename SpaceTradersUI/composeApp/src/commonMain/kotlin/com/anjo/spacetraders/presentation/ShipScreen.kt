@@ -29,6 +29,7 @@ import com.anjo.spacetraders.ui.Meter
 import com.anjo.spacetraders.ui.Note
 import com.anjo.spacetraders.ui.ScreenColumn
 import com.anjo.spacetraders.ui.Section
+import com.anjo.spacetraders.ui.ShipStage
 import com.anjo.spacetraders.ui.StatusTag
 import com.anjo.spacetraders.ui.SymbolDialog
 import com.anjo.spacetraders.ui.UnitsDialog
@@ -68,6 +69,7 @@ fun ShipContent(
             }
         }
         ScreenColumn {
+            ShipStage(ship, clock)
             NavigationSection(ship, actions, onOpenWaypoint, onOpenMap, clock)
             CargoSection(ship, actions)
             BotSection(ship, bot, actions)

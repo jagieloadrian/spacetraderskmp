@@ -1,12 +1,9 @@
 package com.anjo.spacetraders
 
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
@@ -19,6 +16,7 @@ import com.anjo.spacetraders.auth.Session
 import com.anjo.spacetraders.presentation.LoginScreen
 import com.anjo.spacetraders.presentation.LoginViewModel
 import com.anjo.spacetraders.presentation.SplashScreen
+import com.anjo.spacetraders.ui.SpaceBackdrop
 import com.anjo.spacetraders.ui.SpaceTradersTheme
 import io.ktor.client.HttpClient
 import kotlinx.serialization.Serializable
@@ -50,7 +48,7 @@ fun createServices(): AppServices {
 @Composable
 fun App(services: AppServices = remember { createServices() }) {
     SpaceTradersTheme {
-        Surface(Modifier.fillMaxSize()) {
+        SpaceBackdrop {
             val navigation = rememberNavController()
             val signedIn by services.session.signedIn.collectAsStateWithLifecycle()
             val login = viewModel { LoginViewModel(services.session) }

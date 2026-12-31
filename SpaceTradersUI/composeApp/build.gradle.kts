@@ -44,6 +44,9 @@ kotlin {
     sourceSets {
         val desktopMain by getting
         val desktopTest by getting
+        val skikoMain by creating { dependsOn(commonMain.get()) }
+        desktopMain.dependsOn(skikoMain)
+        wasmJsMain.get().dependsOn(skikoMain)
 
         commonMain.dependencies {
             implementation(libs.compose.runtime)
@@ -96,6 +99,7 @@ kover {
 
 tasks.withType<Test>().configureEach {
     maxParallelForks = 2
+    systemProperty("java.util.prefs.userRoot", temporaryDir.path)
 }
 
 buildkonfig {

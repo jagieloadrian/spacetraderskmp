@@ -22,13 +22,13 @@ enum class WaypointKind(
     val isLandmark: Boolean,
     private vararg val types: String,
 ) {
-    PLANET(Accent.blue, 14.dp, true, "PLANET"),
+    PLANET(Accent.blue, 17.dp, true, "PLANET"),
     GAS_GIANT(Accent.magenta, 19.dp, true, "GAS_GIANT"),
-    MOON(Color(0xFFD8D2EE), 5.dp, false, "MOON"),
+    MOON(Color(0xFFD8D2EE), 6.dp, false, "MOON"),
     STATION(Accent.orange, 7.dp, true, "ORBITAL_STATION", "ASTEROID_BASE"),
     FUEL_STATION(Accent.green, 7.dp, true, "FUEL_STATION"),
     JUMP_GATE(Accent.yellow, 11.dp, true, "JUMP_GATE"),
-    ASTEROID(STONE, 4.dp, false, "ASTEROID", "ENGINEERED_ASTEROID", "ASTEROID_FIELD"),
+    ASTEROID(STONE, 5.dp, false, "ASTEROID", "ENGINEERED_ASTEROID", "ASTEROID_FIELD"),
     OTHER(STONE, 8.dp, false),
     ;
 
@@ -36,57 +36,18 @@ enum class WaypointKind(
 
     fun DrawScope.drawBody(
         center: Offset,
-        color: Color,
+        look: Look,
         light: Offset,
         scale: Float,
+        time: Float,
+        alpha: Float,
     ) {
         val reach = radius.toPx() * scale
         when (this@WaypointKind) {
-            PLANET, MOON -> {
-                drawSphere(center, reach, color, light)
-            }
-
-            GAS_GIANT -> {
-                drawSphere(center, reach, color, light)
-                rotate(-20f, center) {
-                    val ring = Size(reach * 3.4f, reach)
-                    drawOval(color.copy(alpha = 0.7f), center - Offset(ring.width / 2, ring.height / 2), ring, style = Stroke(LINE.toPx()))
-                }
-            }
-
-            STATION, FUEL_STATION -> {
-                rotate(45f, center) {
-                    drawRect(color, center - Offset(reach, reach), Size(reach * 2, reach * 2), style = Stroke(LINE.toPx()))
-                    drawRect(color, center - Offset(reach, reach) / 2f, Size(reach, reach))
-                }
-            }
-
-            JUMP_GATE, OTHER -> {
-                drawCircle(color, reach, center, style = Stroke(LINE.toPx() * 1.5f))
-                drawCircle(color.copy(alpha = 0.25f), reach, center)
-            }
-
-            ASTEROID -> {
-                drawSphere(center, reach, color, light)
-            }
+            STATION, FUEL_STATION -> drawStation(color, center, reach, alpha)
+            JUMP_GATE, OTHER -> drawGate(color, center, reach, time, alpha)
+            else -> drawPlanet(look, center, reach, light - center, time, alpha)
         }
-    }
-
-    private fun DrawScope.drawSphere(
-        center: Offset,
-        radius: Float,
-        color: Color,
-        light: Offset,
-    ) {
-        val away = light - center
-        val length = away.getDistance().coerceAtLeast(1f)
-        val brush =
-            Brush.radialGradient(
-                listOf(lerp(color, Color.White, 0.5f), color, lerp(color, Color.Black, 0.75f)),
-                center + away * (radius * 0.6f / length),
-                radius * 1.6f,
-            )
-        drawCircle(brush, radius, center)
     }
 
     companion object {
@@ -94,7 +55,7 @@ enum class WaypointKind(
     }
 }
 
-private val CLIMATES =
+internal val CLIMATES =
     mapOf(
         "OCEAN" to Accent.blue,
         "TEMPERATE" to Color(0xFF6FCF97),

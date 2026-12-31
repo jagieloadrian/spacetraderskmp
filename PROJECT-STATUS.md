@@ -1,5 +1,19 @@
 # Project status
 
+## Completed (2026-12-31, living scenes, branch `feature-14/roadmap`)
+
+- Every screen lies on a moving nebula with stars. Panels look like a ship display instead of plain cards.
+- Planets, asteroids and stars are drawn by shaders and turn slowly. The look follows the climate of the place.
+- The map has a camera: it flies to the chosen place, the wheel zooms, dragging moves. Opening a system flies into its star.
+- Ships have 3D models by their frame: a scene on the home and ship screens, holograms in the fleet and in shipyards.
+  A flying ship leaves a rainbow trail, a mining ship fires its laser until it is ready again.
+- Animations can be turned off in the language menu. They start turned off when the system asks for reduced motion.
+- Countdowns start again for a new flight or cooldown, they used to stay at "Arrived".
+- A new message replaces the previous one at once, messages used to wait for each other.
+- Measured in Chrome on an Intel HD 630 at 1440 x 900: 59 frames per second on the home screen and on the map.
+- Decision: no 3D or animation library. `ShaderProgram` is the only platform code (`skikoMain`), models are lists of points in `Spacecraft.kt`.
+- Decision: UI tests run without animations, because the tests draw on the processor. `EffectsTest` covers the animated mode.
+
 ## Completed (2026-12-31, publication jobs and new bots, branch `feature-14/roadmap`)
 
 - Every pull request builds the local edition, starts it, registers an agent and runs a bot (`smoke-test.sh`).

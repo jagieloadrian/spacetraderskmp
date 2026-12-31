@@ -2,6 +2,7 @@ package com.anjo.spacetraders.presentation
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,12 +57,14 @@ import com.anjo.spacetraders.ui.Note
 import com.anjo.spacetraders.ui.RainbowText
 import com.anjo.spacetraders.ui.ScreenColumn
 import com.anjo.spacetraders.ui.Section
+import com.anjo.spacetraders.ui.ShipStage
 import com.anjo.spacetraders.ui.Spacing
 import com.anjo.spacetraders.ui.StatusDot
 import com.anjo.spacetraders.ui.StatusTag
 import com.anjo.spacetraders.ui.credits
 import com.anjo.spacetraders.ui.formatRemaining
 import com.anjo.spacetraders.ui.readable
+import com.anjo.spacetraders.ui.rememberCounted
 import com.anjo.spacetraders.ui.rememberRemaining
 import com.anjo.spacetraders.ui.tr
 import com.anjo.spacetraders.ui.trGame
@@ -88,6 +91,9 @@ fun HomeContent(
             when (current) {
                 is Player.Registered -> {
                     if (command == null) Note(tr("Loading the fleet")) else NextStepSection(command, commandActions, navigation, clock)
+                    command?.fleet?.firstOrNull()?.let { (ship) ->
+                        ShipStage(ship, clock, Modifier.clickable(onClickLabel = tr("Open the ship")) { navigation.openShip(ship.symbol) })
+                    }
                     AgentSection(command?.agent ?: current.agent, command?.earned ?: 0, navigation::openPlace)
                     if (command != null) {
                         FleetSection(command, navigation, clock)
@@ -119,7 +125,7 @@ private fun AgentSection(
     onOpenWaypoint: (String) -> Unit,
 ) {
     Section(tr("Agent {0}", agent.symbol)) {
-        RainbowText(credits(agent.credits), MaterialTheme.typography.displaySmall)
+        RainbowText(credits(rememberCounted(agent.credits)), MaterialTheme.typography.displaySmall)
         EarnedNote(earned)
         Fact(tr("Faction"), readable(agent.startingFaction))
         Fact(tr("Headquarters"), agent.headquarters)

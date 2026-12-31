@@ -1,5 +1,6 @@
 package com.anjo.spacetraders.ui
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,17 +24,17 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -42,9 +43,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,8 +56,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
@@ -64,6 +70,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
 import org.jetbrains.compose.resources.painterResource
 import spacetradersui.composeapp.generated.resources.Res
 import spacetradersui.composeapp.generated.resources.ic_back
@@ -76,6 +83,8 @@ private val TILE_WIDTH = 380.dp
 private val ROW_HEIGHT = 48.dp
 private const val LARGE_TEXT = 1.5f
 private val BAR_HEIGHT = 8.dp
+private val BAR_CELL = 12.dp
+private const val BAR_MILLIS = 700
 private val STATUS_DOT = 10.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -90,8 +99,10 @@ fun GameScreen(
     content: @Composable () -> Unit,
 ) {
     val snackbar = remember { SnackbarHostState() }
-    LaunchedEffect(messages) { messages.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(messages) { messages.collectLatest { snackbar.showSnackbar(it) } }
     Scaffold(
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             Column {
                 TopAppBar(
@@ -101,6 +112,7 @@ fun GameScreen(
                             IconButton(onClick = onBack) { Icon(painterResource(Res.drawable.ic_back), tr("Back")) }
                         }
                     },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Black.copy(alpha = 0.55f)),
                     actions = {
                         LanguageMenu()
                         IconButton(onClick = onRefresh) { Icon(painterResource(Res.drawable.ic_refresh), tr("Refresh")) }
@@ -138,6 +150,12 @@ fun LanguageMenu() {
                     },
                 )
             }
+            HorizontalDivider()
+            DropdownMenuItem(
+                { Text(tr("Animations")) },
+                onClick = { chooseEffects(!effectsOn) },
+                trailingIcon = { Switch(effectsOn, onCheckedChange = null) },
+            )
         }
     }
 }
@@ -193,14 +211,16 @@ fun Section(
     color: Color = MaterialTheme.colorScheme.surfaceContainer,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Card(
-        modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = color),
+    Column(
+        modifier
+            .fillMaxWidth()
+            .reveal()
+            .panel(color)
+            .padding(Spacing.medium),
+        verticalArrangement = Arrangement.spacedBy(Spacing.small),
     ) {
-        Column(Modifier.padding(Spacing.medium), verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            content()
-        }
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        content()
     }
 }
 
@@ -235,14 +255,24 @@ fun ProgressBar(
     progress: Float,
     color: Color,
 ) {
-    LinearProgressIndicator(
-        progress = { progress.coerceIn(0f, 1f) },
-        modifier = Modifier.fillMaxWidth().height(BAR_HEIGHT),
-        color = color,
-        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-        strokeCap = StrokeCap.Butt,
-        gapSize = 0.dp,
-        drawStopIndicator = {},
+    val target = progress.coerceIn(0f, 1f)
+    val shown by animateFloatAsState(target, motion(BAR_MILLIS))
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    Box(
+        Modifier.fillMaxWidth().height(BAR_HEIGHT).progressSemantics(target).drawBehind {
+            val step = size.width / (size.width / BAR_CELL.toPx()).toInt().coerceAtLeast(1)
+            val cell = Size(step - 2.dp.toPx(), size.height)
+
+            fun cells(color: Color) {
+                var left = 0f
+                while (left < size.width - 1f) {
+                    drawRect(color, Offset(left, 0f), cell)
+                    left += step
+                }
+            }
+            cells(track)
+            clipRect(right = size.width * shown) { cells(color) }
+        },
     )
 }
 
