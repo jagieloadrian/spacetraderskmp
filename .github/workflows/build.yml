@@ -39,9 +39,26 @@ jobs:
             ${{ matrix.module }}/composeApp/build/screenshots/
           if-no-files-found: ignore
 
+  local-game:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew :composeApp:wasmJsBrowserDistribution -PbackendUrl=
+        working-directory: SpaceTradersUI
+      - run: ./gradlew jibDockerBuild
+        working-directory: SpaceTradersServer
+      - run: ./gradlew jibDockerBuild -PlocalImage
+        working-directory: SpaceTradersService
+      - run: .devops/local-compose/smoke-test.sh .devops/local-compose/compose.yaml
+
   image:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: build
+    needs: [build, local-game]
     uses: ./.github/workflows/image.yml
     permissions:
       contents: read
@@ -68,6 +85,16 @@ jobs:
       ORG_GRADLE_PROJECT_oidcClientId: ${{ vars.OIDC_CLIENT_ID }}
     steps:
       - uses: actions/checkout@v7
+      - name: Check the repository variables
+        working-directory: .
+        run: |
+          for name in oidcIssuer oidcClientId; do
+            variable="ORG_GRADLE_PROJECT_$name"
+            if [ -z "${!variable}" ]; then
+              echo "::error::Set the repository variables OIDC_ISSUER and OIDC_CLIENT_ID, see docs/publishing.md"
+              exit 1
+            fi
+          done
       - uses: actions/setup-java@v6
         with:
           distribution: temurin

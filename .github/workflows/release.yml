@@ -105,3 +105,19 @@ jobs:
         run: >-
           find packages -type f -exec
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes {} +
+
+  quickstart:
+    needs: release
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: gh release download "$GITHUB_REF_NAME" --pattern compose.yaml
+      - name: Pull the images without signing in
+        run: |
+          docker compose -f compose.yaml pull || {
+            echo "::error::Make the packages spacetraders-local and spacetraders-server public, then run this job again"
+            exit 1
+          }
+      - run: .devops/local-compose/smoke-test.sh compose.yaml
