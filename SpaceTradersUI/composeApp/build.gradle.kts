@@ -97,7 +97,10 @@ kover {
     }
 }
 
+apply(from = "../../gradle/specification.gradle.kts")
+
 tasks.withType<Test>().configureEach {
+    dependsOn("downloadSpec")
     maxParallelForks = 2
     systemProperty("java.util.prefs.userRoot", temporaryDir.path)
 }

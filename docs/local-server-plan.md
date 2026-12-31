@@ -12,7 +12,7 @@ a server we own, in Kotlin, started with one command, with no dependency on the 
 
 ### The contract
 - Official spec checked by download on 2026-12-19: OpenAPI 3.0.1, **version 2.3.0, 55 paths, 59 operations, 74 schemas**.
-  A copy is in `docs/reference/SpaceTraders-2.3.0.json`. Operations by tag: Fleet 37, Systems 9, Contracts 5, Agents 3,
+  The build downloads it to `docs/reference/SpaceTraders-2.3.0.json`. Operations by tag: Fleet 37, Systems 9, Contracts 5, Agents 3,
   Global 2, Factions 2, Data 1. Server `https://api.spacetraders.io/v2`.
 - The spec documents success responses only: no error schema and no numeric error codes. Rate limits, travel and fuel
   formulas, cooldown seconds, price formulas, reset frequency and universe generation are not in the spec. The docs site
@@ -144,7 +144,7 @@ Roughly two months of part-time work for full coverage. A playable slice (phases
 
 - Fidelity: the real game's economy is not public, so prices and yields will differ. Fine for a local game; say so in
   the README. Bots tuned locally need recalibration for the real API.
-- The spec changes between resets. Keep the weekly spec diff job from roadmap phase 3 and the vendored spec copy
-  versioned.
+- The spec changes between resets. Keep the weekly spec diff job from roadmap phase 3 and the checksum
+  of the tested spec in `gradle/specification.gradle.kts`.
 - Scope: 59 operations with real simulation. Cut preview features (scrap, repair) and construction if time runs out.
 - Legal: building from the public spec and observed behaviour is fine. Do not copy the official docs text or assets.

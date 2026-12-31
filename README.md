@@ -67,6 +67,11 @@ You need:
 1. JDK 21. Gradle comes with the wrapper in each module.
 2. Docker with Compose. The local database and the backend tests (Testcontainers) need it.
 3. On Windows, Git Bash for the commands below.
+4. An internet connection for the first build. Besides the libraries it downloads the
+   [API specification of SpaceTraders](https://spacetraders.io/SpaceTraders.json) to `docs/reference`. The specification belongs to
+   SpaceTraders and has no license that allows copying, so this repository does not contain it. Later builds use the downloaded file;
+   delete it to get the current one. Without access to the page, save the file yourself as
+   `docs/reference/SpaceTraders-2.3.0.json`.
 
 ### Build and play
 
@@ -137,8 +142,8 @@ The build also checks the code style with ktlint; `./gradlew ktlintFormat` fixes
 `SpaceTradersUI/composeApp/build/screenshots`.
 
 GitHub Actions builds all modules on every pull request and on every push to `main`, and also starts the packed game. The test
-reports, the coverage and the screenshots are artifacts of each run. A weekly job compares the vendored
-API specification with the official one and fails when they differ. Dependabot proposes dependency updates.
+reports, the coverage and the screenshots are artifacts of each run. A weekly job fails when the
+official API specification differs from the one this version was tested with. Dependabot proposes dependency updates.
 
 ### UI settings
 
@@ -163,10 +168,11 @@ for the desktop app.
 | `.devops/postgres` | Docker Compose file with PostgreSQL and pgAdmin. |
 | `.devops/local-compose` | The game for one computer: Compose files, start scripts, build and packing. |
 | `.devops/stack-compose` | Docker Compose file for a server, with sign-in. |
-| `docs` | Plan of the own game server and a copy of the 2.3.0 API specification. |
+| `docs` | Plan of the own game server, comparison with the official one and the publishing guide. |
+| `gradle` | Download of the official API specification, shared by the three builds. |
 
 The service calls `https://api.spacetraders.io/v2` through a client that `openapi-generator` builds during compilation
-from the unmodified official specification in `docs/reference/SpaceTraders-2.3.0.json`. The Gradle task `adaptSpec` first
+from the unmodified official specification, which the task `downloadSpec` fetches. The Gradle task `adaptSpec` first
 adds the `Authorization` header parameter and names the responses after
 `SpaceTradersService/specification/response-names.properties`. A new operation needs a line in that file. PostgreSQL
 stores the registered agents and their tokens. The UI talks only to this service: registration,
@@ -309,5 +315,5 @@ The service writes JSON logs in the ECS format; `runLocal` writes plain text. Pr
 ## License
 
 The code is available under the [MIT license](LICENSE). It does not cover the work of others in this repository: the font
-`TRQuicksilverITCNormal.ttf`, the picture `spaceship.svg` from [SVG Repo](https://www.svgrepo.com) and the API specification of
-SpaceTraders in `docs/reference`.
+`TRQuicksilverITCNormal.ttf` and the picture `spaceship.svg` from [SVG Repo](https://www.svgrepo.com). The API specification of
+SpaceTraders is downloaded during the build and is not part of the repository.

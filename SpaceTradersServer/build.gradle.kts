@@ -7,6 +7,8 @@ plugins {
     application
 }
 
+apply(from = "../gradle/specification.gradle.kts")
+
 group = "com.anjo"
 version = "0.0.1-SNAPSHOT"
 
@@ -49,6 +51,7 @@ application {
 }
 
 tasks.test {
+    dependsOn("downloadSpec")
     useJUnitPlatform()
     inputs.file("../docs/reference/SpaceTraders-2.3.0.json")
 }

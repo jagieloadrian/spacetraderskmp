@@ -13,9 +13,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Compare the vendored spec with the official one
+      - name: Compare the official spec with the tested one
         run: |
-          set -o pipefail
-          curl -fsSL --retry 3 https://spacetraders.io/SpaceTraders.json | jq -S . > official.json
-          jq -S . docs/reference/SpaceTraders-2.3.0.json > vendored.json
-          diff -u vendored.json official.json | tee -a "$GITHUB_STEP_SUMMARY"
+          tested=$(grep -oE '[0-9a-f]{64}' gradle/specification.gradle.kts)
+          curl -fsSL --retry 3 https://spacetraders.io/SpaceTraders.json -o official.json
+          echo "$tested  official.json" | sha256sum --check || {
+            echo "::error::The API specification has changed. Run the tests with the new file, then update the checksum in gradle/specification.gradle.kts"
+            exit 1
+          }

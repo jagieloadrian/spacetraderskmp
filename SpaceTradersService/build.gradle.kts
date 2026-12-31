@@ -16,6 +16,8 @@ plugins {
     alias(libs.plugins.ktlint)
 }
 
+apply(from = "../gradle/specification.gradle.kts")
+
 group = "com.anjo"
 version = "0.0.1-SNAPSHOT"
 
@@ -179,6 +181,7 @@ kotlin.sourceSets["main"].kotlin.srcDir(tasks.openApiGenerate.map { "$generatedR
 val adaptedSpec = layout.buildDirectory.file("specification/SpaceTraders.json")
 
 val adaptSpec by tasks.registering {
+    dependsOn("downloadSpec")
     val officialSpec = file("$rootDir/../docs/reference/SpaceTraders-2.3.0.json")
     val responseNames = file("$rootDir/specification/response-names.properties")
     inputs.files(officialSpec, responseNames)
