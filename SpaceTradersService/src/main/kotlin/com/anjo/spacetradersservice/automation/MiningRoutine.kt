@@ -12,7 +12,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 
 private val IDLE_WAIT = 1.hours
-private val ASTEROIDS = listOf(WaypointType.ENGINEERED_ASTEROID, WaypointType.ASTEROID, WaypointType.ASTEROID_FIELD)
+val ASTEROIDS = listOf(WaypointType.ENGINEERED_ASTEROID, WaypointType.ASTEROID, WaypointType.ASTEROID_FIELD)
 
 fun Ship.canExtract(): Boolean = cargo.capacity > 0 && mounts.any { it.symbol.value.startsWith("MOUNT_MINING_LASER") }
 

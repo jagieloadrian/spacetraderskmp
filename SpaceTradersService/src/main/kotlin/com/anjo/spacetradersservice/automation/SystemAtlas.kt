@@ -4,7 +4,9 @@ import com.anjo.spacetradersservice.generated.apis.SystemsApi
 import com.anjo.spacetradersservice.generated.models.Market
 import com.anjo.spacetradersservice.generated.models.Waypoint
 import com.anjo.spacetradersservice.generated.models.WaypointTraitSymbol
+import com.anjo.spacetradersservice.generated.models.WaypointType
 import com.anjo.spacetradersservice.utils.Constants.MAX_PAGE_SIZE
+import com.anjo.spacetradersservice.utils.systemOf
 import kotlinx.coroutines.reactor.awaitSingle
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -33,6 +35,13 @@ class SystemMap(
     val waypoints: List<Waypoint>,
     val posts: List<TradingPost>,
 ) {
+    val gate: Waypoint? = waypoints.firstOrNull { it.type == WaypointType.JUMP_GATE }
+
+    val uncharted: List<String> =
+        waypoints
+            .filter { it.type !in ASTEROIDS && it.traits.any { trait -> trait.symbol == WaypointTraitSymbol.UNCHARTED } }
+            .map { it.symbol }
+
     fun waypoint(symbol: String): Waypoint? = waypoints.firstOrNull { it.symbol == symbol }
 
     fun post(symbol: String): TradingPost? = posts.firstOrNull { it.waypoint.symbol == symbol }
@@ -64,6 +73,16 @@ class SystemAtlas(
             systems[systemSymbol]?.takeIf { it.createdAt.elapsedNow() < LIFETIME }?.map
                 ?: fetch(systemSymbol).also { systems[systemSymbol] = Entry(it, TimeSource.Monotonic.markNow()) }
         }
+
+    suspend fun connections(gate: String): List<String> =
+        systemsApi
+            .getJumpGate(systemOf(gate), gate)
+            .awaitSingle()
+            .data.connections
+
+    suspend fun forget(systemSymbol: String) {
+        loading.withLock { systems.remove(systemSymbol) }
+    }
 
     suspend fun clear() = loading.withLock { systems.clear() }
 

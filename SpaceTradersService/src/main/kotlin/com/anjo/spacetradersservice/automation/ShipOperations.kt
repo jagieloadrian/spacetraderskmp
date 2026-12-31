@@ -8,6 +8,7 @@ import com.anjo.spacetradersservice.generated.models.Contract
 import com.anjo.spacetradersservice.generated.models.DeliverContractRequest
 import com.anjo.spacetradersservice.generated.models.ExtractShipResponseData
 import com.anjo.spacetradersservice.generated.models.JettisonRequest
+import com.anjo.spacetradersservice.generated.models.JumpShipRequest
 import com.anjo.spacetradersservice.generated.models.Market
 import com.anjo.spacetradersservice.generated.models.NavigateShipRequest
 import com.anjo.spacetradersservice.generated.models.PatchShipNavRequest
@@ -17,9 +18,13 @@ import com.anjo.spacetradersservice.generated.models.SellCargoRequest
 import com.anjo.spacetradersservice.generated.models.Ship
 import com.anjo.spacetradersservice.generated.models.ShipNavFlightMode
 import com.anjo.spacetradersservice.generated.models.ShipNavStatus
+import com.anjo.spacetradersservice.generated.models.ShipRefineRequest
+import com.anjo.spacetradersservice.generated.models.ShipRefineResponseData
+import com.anjo.spacetradersservice.generated.models.SiphonShipResponseData
 import com.anjo.spacetradersservice.generated.models.Survey
 import com.anjo.spacetradersservice.generated.models.SurveyShipResponseData
 import com.anjo.spacetradersservice.generated.models.TradeSymbol
+import com.anjo.spacetradersservice.generated.models.TransferCargoRequest
 import com.anjo.spacetradersservice.service.SystemService
 import com.anjo.spacetradersservice.utils.Constants.MAX_PAGE_SIZE
 import com.anjo.spacetradersservice.utils.prepareToken
@@ -160,6 +165,53 @@ class ShipOperations(
     ): ExtractShipResponseData {
         val data = fleetApi.extractResourcesWithSurvey(ship.symbol, prepareToken(token), survey).awaitSingle().data
         return ExtractShipResponseData(data.cooldown, data.extraction, data.cargo, data.events)
+    }
+
+    suspend fun ships(token: String): List<Ship> {
+        val ships = mutableListOf<Ship>()
+        var page = 1
+        do {
+            val response = fleetApi.getMyShips(prepareToken(token), page++, MAX_PAGE_SIZE).awaitSingle()
+            ships += response.data
+        } while (response.data.isNotEmpty() && ships.size < response.meta.total)
+        return ships
+    }
+
+    suspend fun siphon(
+        ship: Ship,
+        token: String,
+    ): SiphonShipResponseData = fleetApi.siphonResources(ship.symbol, prepareToken(token)).awaitSingle().data
+
+    suspend fun refine(
+        ship: Ship,
+        product: ShipRefineRequest.Produce,
+        token: String,
+    ): ShipRefineResponseData = fleetApi.shipRefine(ship.symbol, prepareToken(token), ShipRefineRequest(product)).awaitSingle().data
+
+    suspend fun transfer(
+        from: Ship,
+        to: Ship,
+        good: String,
+        units: Int,
+        token: String,
+    ) {
+        val request = TransferCargoRequest(TradeSymbol.decode(good), units, to.symbol)
+        fleetApi.transferCargo(from.symbol, prepareToken(token), request).awaitSingle()
+    }
+
+    suspend fun jump(
+        ship: Ship,
+        gate: String,
+        token: String,
+    ) {
+        fleetApi.jumpShip(ship.symbol, prepareToken(token), JumpShipRequest(gate)).awaitSingle()
+    }
+
+    suspend fun chart(
+        ship: Ship,
+        token: String,
+    ) {
+        fleetApi.createChart(ship.symbol, prepareToken(token)).awaitSingle()
     }
 
     suspend fun contracts(token: String): List<Contract> {

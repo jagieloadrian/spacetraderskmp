@@ -6,6 +6,7 @@ import com.anjo.spacetradersservice.model.MarketPrice
 import com.anjo.spacetradersservice.service.MarketPriceService
 import org.springframework.stereotype.Component
 import java.time.Instant
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.toJavaDuration
@@ -34,31 +35,44 @@ class TradingRoutine(
         val known = prices.inSystem(ship.nav.systemSymbol)
         val here = ship.nav.waypointSymbol
         val budget = (operations.agent(token).credits / 2).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        val route = bestRoute(known, map, here, ship.freeSpace, budget) ?: return scout(ship, map, known, token)
-        if (route.from != here) return operations.travel(ship, route.from, token)
+        val route =
+            bestRoute(known, map, here, ship.freeSpace, budget)
+                ?: return visitOldest(ship, map, known, PRICE_LIFETIME, token)
+                    ?: BotStep("No profitable route, prices are current", SCOUT_WAIT)
+        return load(ship, route, token) { bestRoute(prices.inSystem(ship.nav.systemSymbol), map, here, ship.freeSpace, budget) }
+    }
 
+    suspend fun load(
+        ship: Ship,
+        route: TradeRoute,
+        token: String,
+        currentRoute: suspend () -> TradeRoute?,
+    ): BotStep {
+        val here = ship.nav.waypointSymbol
+        if (route.from != here) return operations.travel(ship, route.from, token)
         operations.dock(ship, token)
         operations.market(here, token)
-        val fresh = bestRoute(prices.inSystem(ship.nav.systemSymbol), map, here, ship.freeSpace, budget)
+        val fresh = currentRoute()
         if (fresh == null || fresh.from != here) return BotStep("The price at $here changed, looking for another route")
         val cost = operations.buy(ship, fresh.good, fresh.units, token)
         return BotStep("Bought ${fresh.units} ${fresh.good} for $cost credits to sell at ${fresh.to}")
     }
 
-    private suspend fun scout(
+    suspend fun visitOldest(
         ship: Ship,
         map: SystemMap,
         known: List<MarketPrice>,
+        lifetime: Duration,
         token: String,
-    ): BotStep {
+    ): BotStep? {
         val seen = known.groupBy { it.waypointSymbol }.mapValues { (_, offers) -> offers.maxOf { it.observedAt } }
         val here = ship.nav.waypointSymbol
         val target =
             map.posts
                 .map { it.waypoint.symbol }
-                .minWith(compareBy({ seen[it] ?: Instant.EPOCH }, { map.distance(here, it) }))
-        val fresh = Instant.now().minus(PRICE_LIFETIME.toJavaDuration())
-        if (seen[target]?.isAfter(fresh) == true) return BotStep("No profitable route, prices are current", SCOUT_WAIT)
+                .minWithOrNull(compareBy({ seen[it] ?: Instant.EPOCH }, { map.distance(here, it) }))
+        val fresh = Instant.now().minus(lifetime.toJavaDuration())
+        if (target == null || seen[target]?.isAfter(fresh) == true) return null
         if (target != here) return operations.travel(ship, target, token)
         operations.dock(ship, token)
         operations.market(here, token)

@@ -10,7 +10,7 @@ import jakarta.persistence.Id
 import java.time.Instant
 import java.util.UUID
 
-enum class BotTask { MINING, CONTRACTS, TRADING }
+enum class BotTask { MINING, CONTRACTS, TRADING, SIPHONING, REFINING, JUMP_TRADING }
 
 @Entity
 class ShipBot(

@@ -12,7 +12,7 @@ private val SIPHONED_GOODS = setOf("HYDROCARBON", "LIQUID_HYDROGEN", "LIQUID_NIT
 
 fun isExtracted(good: String): Boolean = good.endsWith("_ORE") || good in EXTRACTED_GOODS
 
-private fun isEquipment(good: String): Boolean = good.startsWith("MOUNT_") || good.startsWith("MODULE_")
+fun isEquipment(good: String): Boolean = good.startsWith("MOUNT_") || good.startsWith("MODULE_")
 
 @Component
 class CargoSeller(
