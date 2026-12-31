@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -15,16 +16,92 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [SpaceTradersService, SpaceTradersUI]
+        module: [SpaceTradersServer, SpaceTradersService, SpaceTradersUI]
     defaults:
       run:
         working-directory: ${{ matrix.module }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 17
-      # ponytail: runner has Docker preinstalled, so Testcontainers works without the GitLab dind service
-      - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew build
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew ktlintCheck
+      - run: ./gradlew build koverHtmlReport koverXmlReport koverLog
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: reports-${{ matrix.module }}
+          path: |
+            ${{ matrix.module }}/**/build/reports/
+            ${{ matrix.module }}/**/build/test-results/
+            ${{ matrix.module }}/composeApp/build/screenshots/
+          if-no-files-found: ignore
+
+  local-game:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: .devops/local-compose/build.sh
+      - name: Pack the game like a release and start it
+        run: |
+          .devops/local-compose/package.sh "" dev package
+          unzip -q package/space-traders-game.zip -d game
+          .devops/local-compose/smoke-test.sh game/space-traders
+
+  image:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, local-game]
+    uses: ./.github/workflows/image.yml
+    permissions:
+      contents: read
+      packages: write
+
+  pages:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.BACKEND_URL != ''
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency: pages
+    defaults:
+      run:
+        working-directory: SpaceTradersUI
+    env:
+      ORG_GRADLE_PROJECT_backendUrl: ${{ vars.BACKEND_URL }}
+      ORG_GRADLE_PROJECT_oidcIssuer: ${{ vars.OIDC_ISSUER }}
+      ORG_GRADLE_PROJECT_oidcClientId: ${{ vars.OIDC_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the repository variables
+        working-directory: .
+        run: |
+          for name in oidcIssuer oidcClientId; do
+            variable="ORG_GRADLE_PROJECT_$name"
+            if [ -z "${!variable}" ]; then
+              echo "::error::Set the repository variables OIDC_ISSUER and OIDC_CLIENT_ID, see docs/publishing.md"
+              exit 1
+            fi
+          done
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew :composeApp:wasmJsBrowserDistribution
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: SpaceTradersUI/composeApp/build/dist/wasmJs/productionExecutable
+      - id: deploy
+        uses: actions/deploy-pages@v5

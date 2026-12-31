@@ -1,15 +1,9 @@
 package com.anjo.spacetradersservice
 
-import org.junit.jupiter.api.Test
-import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.context.annotation.Import
+import kotlin.test.Test
 
-@Import(TestcontainersConfiguration::class)
-@SpringBootTest
-class SpaceTradersServiceApplicationTests {
-
+class SpaceTradersServiceApplicationTests : IntegrationTest() {
     @Test
     fun contextLoads() {
     }
-
 }

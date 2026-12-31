@@ -1,0 +1,30 @@
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directories:
+      - /SpaceTradersServer
+      - /SpaceTradersService
+      - /SpaceTradersUI
+    schedule:
+      interval: weekly
+    groups:
+      gradle:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker-compose
+    directories:
+      - /.devops/postgres
+      - /.devops/local-compose
+      - /.devops/stack-compose
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
+  - package-ecosystem: docker
+    directory: /SpaceTradersUI
+    schedule:
+      interval: weekly

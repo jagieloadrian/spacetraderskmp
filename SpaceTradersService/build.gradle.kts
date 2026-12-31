@@ -1,107 +1,259 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import org.springframework.boot.gradle.plugin.SpringBootPlugin
+import org.springframework.boot.gradle.tasks.run.BootRun
+import java.util.Properties
+
 plugins {
-    kotlin("jvm") version "2.0.21"
-    kotlin("plugin.jpa") version "2.0.21"
-    kotlin("plugin.spring") version "2.0.21"
-    id("org.springframework.boot") version "3.3.5"
-    id("io.spring.dependency-management") version "1.1.6"
-    id("org.springdoc.openapi-gradle-plugin") version "1.9.0"
-    id("org.openapi.generator") version "7.9.0"
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.jpa)
+    alias(libs.plugins.kotlin.spring)
+    alias(libs.plugins.spring.boot)
+    alias(libs.plugins.springdoc)
+    alias(libs.plugins.openapi.generator)
+    alias(libs.plugins.jib)
+    alias(libs.plugins.kover)
+    alias(libs.plugins.ktlint)
 }
+
+apply(from = "../gradle/specification.gradle.kts")
 
 group = "com.anjo"
 version = "0.0.1-SNAPSHOT"
-
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(17)
-    }
-}
 
 repositories {
     mavenCentral()
 }
 
+val local: SourceSet by sourceSets.creating {
+    compileClasspath += sourceSets.main.get().output
+    runtimeClasspath += sourceSets.main.get().output
+}
+configurations[local.implementationConfigurationName].extendsFrom(configurations.implementation.get())
+configurations[local.runtimeOnlyConfigurationName].extendsFrom(configurations.runtimeOnly.get())
+
 dependencies {
-    //spring
-    implementation("org.springframework.boot:spring-boot-starter-actuator")
-    implementation("org.springframework.boot:spring-boot-starter-data-jpa")
-    implementation("org.springframework.boot:spring-boot-starter-webflux")
+    implementation(platform(SpringBootPlugin.BOM_COORDINATES))
+    implementation(libs.spring.boot.starter.actuator)
+    implementation(libs.spring.boot.starter.data.jpa)
+    implementation(libs.spring.boot.starter.flyway)
+    implementation(libs.spring.boot.starter.oauth2.resource.server)
+    implementation(libs.spring.boot.starter.webclient)
+    implementation(libs.spring.boot.starter.webflux)
+    implementation(libs.springdoc.webflux.ui)
+    implementation(libs.jackson.module.kotlin)
+    implementation(libs.jackson2.module.kotlin)
+    implementation(libs.jackson2.datatype.jsr310)
+    implementation(libs.kotlin.reflect)
+    implementation(libs.kotlinx.coroutines.reactor)
+    runtimeOnly(libs.flyway.postgresql)
+    runtimeOnly(libs.micrometer.registry.prometheus)
+    runtimeOnly(libs.postgresql)
 
-    //swagger-ui
-    implementation("org.springdoc:springdoc-openapi-starter-common:2.6.0")
-    implementation("org.springdoc:springdoc-openapi-starter-webflux-ui:2.6.0")
-
-    //kotlin
-    implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
-    implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.18.1")
-
-    implementation("com.google.code.gson:gson:2.11.0")
-    implementation("org.jetbrains.kotlin:kotlin-reflect")
-    implementation("io.projectreactor.kotlin:reactor-kotlin-extensions")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-reactor")
-
-    //database
-    runtimeOnly("org.postgresql:postgresql")
-
-    //test - spring
-    testImplementation("org.springframework.boot:spring-boot-starter-test")
-    testImplementation("org.springframework.boot:spring-boot-testcontainers")
-
-    //test - kotlin
-    testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
-    testImplementation("com.ninja-squad:springmockk:4.0.2")
-    testImplementation("io.kotest:kotest-assertions-core:5.9.1")
-
-    //test-coroutines
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test")
-
-    //test - containers
-    testImplementation("org.testcontainers:junit-jupiter")
-    testImplementation("org.testcontainers:postgresql")
-    testImplementation("io.rest-assured:rest-assured")
-    testImplementation("org.testcontainers:mockserver")
-    testImplementation("org.mock-server:mockserver-netty:5.15.0")
-
-    //test - platform
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation(local.output)
+    testImplementation(libs.spring.boot.starter.test)
+    testImplementation(libs.spring.boot.testcontainers)
+    testImplementation(kotlin("test"))
+    testImplementation(libs.kotest.assertions)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.mockk)
+    testImplementation(libs.mockserver.client)
+    testImplementation(libs.rest.assured)
+    testRuntimeOnly(libs.rest.assured.gpath)
+    testImplementation(libs.testcontainers.junit)
+    testImplementation(libs.testcontainers.mockserver)
+    testImplementation(libs.testcontainers.postgresql)
+    testRuntimeOnly(libs.junit.platform.launcher)
 }
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    systemProperty("jdk.httpclient.allowRestrictedHeaders", "host")
+}
+
+tasks.register<BootRun>("runLocal") {
+    group = "application"
+    description = "Runs the service with a fixed local user instead of OIDC."
+    mainClass = "com.anjo.spacetradersservice.LocalApplicationKt"
+    classpath = local.runtimeClasspath
+    args(
+        "--spring.profiles.active=local",
+        "--spring.config.additional-location=file:$rootDir/../.devops/application-local.yaml",
+    )
+}
+
+listOf("jib", "jibDockerBuild").forEach { name ->
+    tasks.named(name) {
+        if (localImage) {
+            dependsOn(local.classesTaskName)
+            doFirst { check(webPage.resolve("index.html").exists()) { "Build the web UI first: :composeApp:wasmJsBrowserDistribution" } }
+        }
+    }
 }
 
 kotlin {
     compilerOptions {
         freeCompilerArgs.addAll("-Xjsr305=strict")
     }
-    jvmToolchain(17)
+    jvmToolchain(21)
 }
 
-tasks.compileKotlin {
-    dependsOn(tasks.openApiGenerate)
+ktlint {
+    version = libs.versions.ktlint.cli
+    filter {
+        exclude { "/build/" in it.file.path }
+    }
+}
+
+kover {
+    reports {
+        filters {
+            excludes {
+                packages("com.anjo.spacetradersservice.generated")
+            }
+        }
+    }
+}
+
+val webPage = file("$rootDir/../SpaceTradersUI/composeApp/build/dist/wasmJs/productionExecutable")
+val localImage = providers.gradleProperty("localImage").isPresent
+
+jib {
+    from {
+        image = "eclipse-temurin:21-jre"
+        platforms {
+            platform {
+                os = "linux"
+                architecture = "amd64"
+            }
+            platform {
+                os = "linux"
+                architecture = "arm64"
+            }
+        }
+    }
+    to {
+        image = providers.gradleProperty("image").getOrElse(if (localImage) "spacetraders-local:dev" else "spacetraders-service:local")
+    }
+    if (localImage) {
+        extraDirectories {
+            paths {
+                path {
+                    setFrom(layout.buildDirectory.dir("classes/kotlin/local"))
+                    into = "/app/classes"
+                }
+                path {
+                    setFrom(webPage)
+                    into = "/app/resources/static"
+                }
+                path {
+                    setFrom("src/local/image")
+                }
+            }
+            permissions = mapOf("/data" to "777")
+        }
+    }
+    container {
+        mainClass = "com.anjo.spacetradersservice." + if (localImage) "LocalApplicationKt" else "SpaceTradersServiceApplicationKt"
+        if (localImage) {
+            environment =
+                mapOf(
+                    "SPRING_PROFILES_ACTIVE" to "local",
+                    "SPRING_WEB_RESOURCES_CACHE_CACHECONTROL_NOCACHE" to "true",
+                    "SPRING_WEB_RESOURCES_CACHE_USELASTMODIFIED" to "false",
+                    "OIDC_ISSUER_URI" to "http://localhost/local",
+                    "OIDC_AUDIENCE" to "spacetraders",
+                    "LOCAL_USER_SUB" to "local-user",
+                    "LOCAL_USER_GROUPS" to "spacetraders-user",
+                    "LOCAL_TOKEN_KEY_FILE" to "/data/token-key",
+                    "APP_ACCOUNTTOKENFILE" to "/data/account-token",
+                )
+        }
+        user = "10001"
+        ports = listOf("8080")
+        jvmFlags = listOf("-XX:MaxRAMPercentage=75")
+    }
 }
 
 val generatedResourcesDir = "${layout.buildDirectory.get().asFile}/generated-resources"
-kotlin.sourceSets["main"].kotlin.srcDir("$generatedResourcesDir/src/main/kotlin")
+kotlin.sourceSets["main"].kotlin.srcDir(tasks.openApiGenerate.map { "$generatedResourcesDir/src/main/kotlin" })
+
+val adaptedSpec = layout.buildDirectory.file("specification/SpaceTraders.json")
+
+val adaptSpec by tasks.registering {
+    dependsOn("downloadSpec")
+    val officialSpec = file("$rootDir/../docs/reference/SpaceTraders-2.3.0.json")
+    val responseNames = file("$rootDir/specification/response-names.properties")
+    inputs.files(officialSpec, responseNames)
+    outputs.file(adaptedSpec)
+    doLast {
+        val names = Properties().apply { responseNames.inputStream().use(::load) }
+        adaptedSpec.get().asFile.writeText(adaptSpec(officialSpec.readText(), names))
+    }
+}
+
+@Suppress("UNCHECKED_CAST")
+fun adaptSpec(
+    officialSpec: String,
+    responseNames: Properties,
+): String {
+    val spec = JsonSlurper().parseText(officialSpec) as Map<String, Any>
+    (spec["paths"] as Map<String, MutableMap<String, Any>>).values.forEach { path ->
+        val pathParameters = path.remove("parameters") as List<Any>? ?: emptyList()
+        path.values.map { it as MutableMap<String, Any> }.forEach { operation ->
+            val id = operation["operationId"] as String
+            val security = operation["security"] as List<Map<String, Any>>?
+            val authorization =
+                mapOf(
+                    "name" to "Authorization",
+                    "in" to "header",
+                    "required" to (security == null || security.none { it.isEmpty() }),
+                    "schema" to mapOf("type" to "string"),
+                )
+            val operationParameters = operation["parameters"] as List<MutableMap<String, Any>>? ?: emptyList()
+            operationParameters.forEach { parameter ->
+                val variants = (parameter["schema"] as Map<String, Any>)["oneOf"] as List<Map<String, Any>>?
+                variants?.first { it["type"] == "array" }?.let { parameter["schema"] = it }
+            }
+            operation["parameters"] = pathParameters + operationParameters + authorization
+            val success =
+                (operation["responses"] as Map<String, Map<String, Any>>)
+                    .entries
+                    .first { it.key.startsWith("2") && "content" in it.value }
+                    .value
+            val content = success["content"] as Map<String, Map<String, Any>>
+            val schema = content.getValue("application/json")["schema"] as MutableMap<String, Any>
+            schema["title"] = checkNotNull(responseNames.getProperty(id)) { "No response name for operation $id" }
+        }
+    }
+    return JsonOutput.toJson(spec)
+}
+
+tasks.openApiGenerate {
+    dependsOn(adaptSpec)
+}
 
 openApiGenerate {
     id = "SpaceTradersService"
-    inputSpec = "$rootDir/src/main/resources/specification/SpaceTraders.yml"
-    outputDir = generatedResourcesDir
+    inputSpec = adaptedSpec
+    outputDir = layout.buildDirectory.dir("generated-resources")
     generatorName = "kotlin"
     packageName = "com.anjo.spacetradersservice.generated"
     configOptions.putAll(
-            mapOf(
-                    "serializationLibrary" to "jackson",
-                    "useSpringBoot3" to "true",
-                    "library" to "jvm-spring-webclient",
-                    "dateLibrary" to "java8",
-                    "reactive" to "true"
-            )
+        mapOf(
+            "serializationLibrary" to "jackson",
+            "useSpringBoot3" to "true",
+            "library" to "jvm-spring-webclient",
+            "dateLibrary" to "java8",
+            "reactive" to "true",
+        ),
     )
 }
 
 openApi {
     apiDocsUrl.set("http://localhost:8080/v3/api-docs.yaml")
     outputFileName.set("openapi.yaml")
+    customBootRun {
+        args.set(listOf("--spring.config.additional-location=file:$rootDir/../.devops/application-local.yaml"))
+    }
 }

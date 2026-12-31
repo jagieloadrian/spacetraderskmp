@@ -1,0 +1,64 @@
+package com.anjo.spacetradersservice.automation
+
+import com.anjo.spacetradersservice.model.BotTask
+import com.anjo.spacetradersservice.model.ShipBot
+import com.anjo.spacetradersservice.repository.ShipBotRepository
+import io.kotest.assertions.nondeterministic.continually
+import io.kotest.assertions.nondeterministic.eventually
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.springframework.transaction.CannotCreateTransactionException
+import java.time.Instant
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+class BotServiceTest {
+    private val bot = ShipBot("owner", "SHIP-1", BotTask.MINING, active = true, "", Instant.now())
+    private val repository = mockk<ShipBotRepository>()
+    private val runner = mockk<BotRunner>()
+    private val service = BotService(repository, runner, mockk(relaxed = true))
+
+    init {
+        every { repository.findByOwnerSubAndShipSymbol("owner", "SHIP-1") } returns bot
+        every { repository.findByActiveTrue() } returns listOf(bot)
+        every { repository.save(any()) } answers { firstArg() }
+    }
+
+    @AfterEach
+    fun stopBots() = service.destroy()
+
+    @Test
+    fun `should run one loop per ship when a bot is started before the others resume`() =
+        runTest {
+            // given
+            coEvery { runner.step("owner", "SHIP-1", BotTask.MINING) } returns BotStep("mining", 1.hours)
+            service.start("owner", "SHIP-1", BotTask.MINING)
+
+            // when
+            service.resume()
+
+            // then
+            eventually(5.seconds) { coVerify(atLeast = 1) { runner.step("owner", "SHIP-1", BotTask.MINING) } }
+            continually(300.milliseconds) { coVerify(atMost = 1) { runner.step("owner", "SHIP-1", BotTask.MINING) } }
+        }
+
+    @Test
+    fun `should keep running when the database is not available`() =
+        runTest {
+            // given
+            coEvery { runner.step("owner", "SHIP-1", BotTask.MINING) } returns BotStep("mining")
+            service.start("owner", "SHIP-1", BotTask.MINING)
+
+            // when
+            every { repository.save(any()) } throws CannotCreateTransactionException("no connection")
+
+            // then
+            eventually(5.seconds) { coVerify(atLeast = 3) { runner.step("owner", "SHIP-1", BotTask.MINING) } }
+        }
+}

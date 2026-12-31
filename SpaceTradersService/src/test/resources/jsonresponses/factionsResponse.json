@@ -13,6 +13,19 @@
         }
       ],
       "isRecruiting": true
+    },
+    {
+      "symbol": "VOID",
+      "name": "string",
+      "description": "string",
+      "traits": [
+        {
+          "symbol": "BUREAUCRATIC",
+          "name": "string",
+          "description": "string"
+        }
+      ],
+      "isRecruiting": true
     }
   ],
   "meta": {

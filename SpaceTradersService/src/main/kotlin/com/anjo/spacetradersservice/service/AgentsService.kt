@@ -9,22 +9,23 @@ import kotlinx.coroutines.reactor.awaitSingle
 import org.springframework.stereotype.Service
 
 @Service
-class AgentsService(private val agentsApi: AgentsApi) {
+class AgentsService(
+    private val agentsApi: AgentsApi,
+) {
+    suspend fun getAgents(page: Int): AgentsResponse =
+        agentsApi
+            .getAgents(page, 20)
+            .awaitFirst()
 
-    suspend fun getAgents(page: Int): AgentsResponse {
-        return agentsApi.getAgents(page, 20)
-                .awaitFirst()
-    }
+    suspend fun getExternalAgent(agentId: String): Agent =
+        agentsApi
+            .getAgent(agentId)
+            .awaitSingle()
+            .data
 
-    suspend fun getExternalAgent(agentId: String): Agent {
-        return agentsApi.getAgent(agentId)
-                .awaitSingle()
-                .data
-    }
-
-    suspend fun getMyAgent(token: String): Agent {
-        return agentsApi.getMyAgent(prepareToken(token))
-                .awaitSingle()
-                .data
-    }
+    suspend fun getMyAgent(token: String): Agent =
+        agentsApi
+            .getMyAgent(prepareToken(token))
+            .awaitSingle()
+            .data
 }

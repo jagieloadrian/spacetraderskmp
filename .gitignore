@@ -2,3 +2,6 @@
 *.iws
 *.iml
 *.ipr
+.env
+/docs/reference/SpaceTraders-2.3.0.json
+/docs/reference/*.part

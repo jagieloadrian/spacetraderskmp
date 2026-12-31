@@ -1,0 +1,60 @@
+name: spacetraders-local
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: spacetraders
+      POSTGRES_USER: spacetraders
+      POSTGRES_PASSWORD: spacetraders
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U spacetraders -d spacetraders"]
+      interval: 2s
+      retries: 30
+
+  server:
+    image: spacetraders-server:dev
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/spacetraders
+      DB_USERNAME: spacetraders
+      DB_PASSWORD: spacetraders
+      ST_ACCOUNT_TOKEN: local-account
+      ST_ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+      ST_SEED: ${SEED:-1}
+      ST_TIME_SCALE: ${TIME_SCALE:-10}
+      ST_RESET_DAYS: 365
+
+  game:
+    image: spacetraders-local:dev
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      server:
+        condition: service_started
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/spacetraders
+      DB_USERNAME: spacetraders
+      DB_PASSWORD: spacetraders
+      APP_BASEURL: http://server:8080/v2
+      APP_REQUESTSPERSECOND: 20
+      SPACETRADERS_ACCOUNT_TOKEN: local-account
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/health/ready"]
+      interval: 5s
+      retries: 60
+    ports:
+      - "127.0.0.1:${PORT:-8080}:8080"
+    volumes:
+      - game-data:/data
+
+volumes:
+  postgres-data:
+  game-data:

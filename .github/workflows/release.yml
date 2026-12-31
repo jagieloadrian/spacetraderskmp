@@ -1,0 +1,121 @@
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    permissions:
+      contents: read
+      packages: write
+      pages: write
+      id-token: write
+
+  image:
+    needs: build
+    uses: ./.github/workflows/image.yml
+    permissions:
+      contents: read
+      packages: write
+
+  local:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew :composeApp:wasmJsBrowserDistribution -PbackendUrl=
+        working-directory: SpaceTradersUI
+      - name: Publish to GHCR
+        env:
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          version="${GITHUB_REF_NAME#v}"
+          auth=(-Djib.to.auth.username="$REGISTRY_USER" -Djib.to.auth.password="$REGISTRY_TOKEN")
+          (cd SpaceTradersServer && ./gradlew jib -Pimage="$registry/spacetraders-server:$version" "${auth[@]}")
+          (cd SpaceTradersService && ./gradlew jib -PlocalImage -Pimage="$registry/spacetraders-local:$version" "${auth[@]}")
+          .devops/local-compose/package.sh "$registry/" "$version" compose
+          ! grep -F ":dev" compose/*.yaml
+      - uses: actions/upload-artifact@v7
+        with:
+          name: compose
+          path: compose/
+
+  desktop:
+    name: desktop (${{ matrix.os }})
+    needs: build
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: SpaceTradersUI
+    env:
+      ORG_GRADLE_PROJECT_backendUrl: ${{ vars.BACKEND_URL || 'http://localhost:8080' }}
+      ORG_GRADLE_PROJECT_oidcIssuer: ${{ vars.OIDC_ISSUER }}
+      ORG_GRADLE_PROJECT_oidcClientId: ${{ vars.OIDC_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew :composeApp:packageDistributionForCurrentOS -PappVersion="${GITHUB_REF_NAME#v}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-${{ matrix.os }}
+          path: |
+            SpaceTradersUI/composeApp/build/compose/binaries/main/*/*.deb
+            SpaceTradersUI/composeApp/build/compose/binaries/main/*/*.dmg
+            SpaceTradersUI/composeApp/build/compose/binaries/main/*/*.msi
+          if-no-files-found: error
+
+  release:
+    needs: [image, local, desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: packages
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          find packages -type f -exec
+          gh release create "$GITHUB_REF_NAME" --notes-file .devops/release/notes.md --generate-notes {} +
+
+  quickstart:
+    needs: release
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: gh release download "$GITHUB_REF_NAME" --pattern space-traders-game.zip && unzip -q space-traders-game.zip
+      - name: Pull the images without signing in
+        run: |
+          docker compose -f space-traders/compose.yaml pull || {
+            echo "::error::Make the packages spacetraders-local and spacetraders-server public, then run this job again"
+            exit 1
+          }
+      - run: .devops/local-compose/smoke-test.sh space-traders

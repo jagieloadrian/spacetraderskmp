@@ -4,7 +4,7 @@
     "symbol": "string",
     "headquarters": "string",
     "credits": 0,
-    "startingFaction": "string",
+    "startingFaction": "COSMIC",
     "shipCount": 0
   }
 }

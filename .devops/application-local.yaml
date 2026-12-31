@@ -1,0 +1,26 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/space_trader_db
+    username: space_trader_admin
+    password: password
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost/local
+          audiences: spacetraders
+
+logging:
+  structured:
+    format:
+      console: ""
+
+app:
+  tokenKey: bG9jYWwtZGV2ZWxvcG1lbnQta2V5LTMyLWJ5dGVzISE=
+  accountTokenFile: build/account-token
+  allowedOrigins: http://localhost:8080,http://localhost:8081
+
+local:
+  user:
+    sub: local-user
+    groups: spacetraders-user

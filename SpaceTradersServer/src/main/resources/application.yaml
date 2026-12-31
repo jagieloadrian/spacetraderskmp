@@ -1,0 +1,21 @@
+ktor:
+  application:
+    modules:
+      - com.anjo.spacetradersserver.ApplicationKt.main
+  deployment:
+    port: "$PORT:8080"
+    shutdownGracePeriod: 2000
+    shutdownTimeout: 10000
+
+database:
+  url: "$DB_URL:"
+  username: "$DB_USERNAME:"
+  password: "$DB_PASSWORD:"
+
+game:
+  seed: "$ST_SEED:1"
+  systems: "$ST_SYSTEMS:50"
+  timeScale: "$ST_TIME_SCALE:1"
+  resetDays: "$ST_RESET_DAYS:7"
+  accountToken: "$ST_ACCOUNT_TOKEN:"
+  adminToken: "$ST_ADMIN_TOKEN:"

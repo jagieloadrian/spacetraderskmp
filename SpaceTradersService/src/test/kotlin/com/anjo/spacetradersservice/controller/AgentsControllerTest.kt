@@ -1,138 +1,105 @@
 package com.anjo.spacetradersservice.controller
 
-import com.anjo.spacetradersservice.TestcontainersConfiguration
+import com.anjo.spacetradersservice.IntegrationTest
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.GET
+import com.anjo.spacetradersservice.testutils.mockExternalError
 import com.anjo.spacetradersservice.testutils.mockExternalQuery
 import com.anjo.spacetradersservice.testutils.mockExternalQueryWithAuth
 import com.anjo.spacetradersservice.testutils.verifyMockServerRequest
-import io.restassured.RestAssured
 import io.restassured.RestAssured.given
 import io.restassured.http.ContentType
 import org.hamcrest.CoreMatchers.`is`
 import org.hamcrest.CoreMatchers.notNullValue
-import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.BeforeEach
-import org.mockserver.client.MockServerClient
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase
-import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.boot.test.web.server.LocalServerPort
-import org.springframework.context.annotation.Import
-import org.springframework.test.context.ActiveProfiles
-import org.springframework.test.context.DynamicPropertyRegistry
-import org.springframework.test.context.DynamicPropertySource
-import org.testcontainers.containers.MockServerContainer
-import org.testcontainers.junit.jupiter.Container
-import org.testcontainers.junit.jupiter.Testcontainers
-import org.testcontainers.utility.DockerImageName
-import java.util.UUID
 import kotlin.test.Test
 
-@Testcontainers
-@ActiveProfiles("test")
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(TestcontainersConfiguration::class)
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-class AgentsControllerTest {
-    @LocalServerPort
-    val port: Int = 0
-    private lateinit var mockServerClient: MockServerClient
-
-    companion object {
-        @Container
-        val mockServerContainer = MockServerContainer(DockerImageName.parse("mockserver/mockserver:5.15.0"))
-
-        @JvmStatic
-        @DynamicPropertySource
-        fun dataSourceProperties(registry: DynamicPropertyRegistry) {
-            registry.add("app.baseUrl") { mockServerContainer.endpoint }
-        }
-    }
-
-    @BeforeEach
-    fun setUp() {
-        RestAssured.port = port
-        mockServerClient = MockServerClient(mockServerContainer.host, mockServerContainer.serverPort)
-    }
-
-    @AfterEach
-    fun tearDown() {
-        mockServerClient.reset()
-    }
-
+class AgentsControllerTest : IntegrationTest() {
     @Test
     fun `given mockAgent when ask about specific agent then return response`() {
-        //given
+        // given
         val path = "/agents/string"
         val jsonPath = "/jsonresponses/agentResponse.json"
 
         mockExternalQuery(mockServerClient, GET, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .get("/api/agents/{agentId}", "string")
-                .then()
-                .statusCode(200)
-                .body("symbol", `is`("string"))
+            .contentType(ContentType.JSON)
+            .get("/api/agents/{agentId}", "string")
+            .then()
+            .statusCode(200)
+            .body("symbol", `is`("string"))
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(GET.name, "/agents/string", 1)
     }
 
     @Test
     fun `given mockAgent when ask about myAgent then return response`() {
-        //given
-        val token = UUID.randomUUID().toString()
+        // given
+        val token = testAgents.signIn()
         val path = "/my/agent"
         val jsonPath = "/jsonresponses/agentResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .get("/api/agents/me")
-                .then()
-                .statusCode(200)
-                .body("symbol", `is`("string"))
+            .contentType(ContentType.JSON)
+            .get("/api/agents/me")
+            .then()
+            .statusCode(200)
+            .body("symbol", `is`("string"))
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(GET.name, "/my/agent", 1)
     }
 
     @Test
     fun `given mockAgents when ask about agents then return response`() {
-        //given
+        // given
         val path = "/agents"
         val jsonPath = "/jsonresponses/agentsResponse.json"
 
         mockExternalQuery(mockServerClient, GET, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .get("/api/agents")
-                .then()
-                .statusCode(200)
-                .body("data", notNullValue())
-                .body("meta", notNullValue())
+            .contentType(ContentType.JSON)
+            .get("/api/agents")
+            .then()
+            .statusCode(200)
+            .body("data", notNullValue())
+            .body("meta", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(GET.name, "/agents", 1)
     }
 
     @Test
     fun `given mockAgents when ask about agents then return 404`() {
-        //given and when
-        given()
-                .contentType(ContentType.JSON)
-                .get("/api/agents")
-                .then()
-                .statusCode(404)
-                .body("errorMessage", notNullValue())
+        // given
+        mockExternalError(mockServerClient, GET, "/agents", 404, "")
 
-        //then
+        // when
+        given()
+            .contentType(ContentType.JSON)
+            .get("/api/agents")
+            .then()
+            .statusCode(404)
+            .body("errorMessage", notNullValue())
+
+        // then
         mockServerClient.verifyMockServerRequest(GET.name, "/agents", 1)
+    }
+
+    @Test
+    fun `should report no agent when the server was reset earlier than announced`() {
+        // given
+        testAgents.signIn()
+        mockExternalError(mockServerClient, GET, "/my/agent", 401, """{"error":{"code":4113,"message":"Old token"}}""")
+        mockExternalQuery(mockServerClient, GET, "/", "/jsonresponses/statusResponse.json")
+
+        // when & then
+        given().get("/api/agents/me").then().statusCode(404)
     }
 }

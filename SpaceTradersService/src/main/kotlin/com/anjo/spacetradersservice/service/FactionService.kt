@@ -8,16 +8,20 @@ import kotlinx.coroutines.reactor.awaitSingle
 import org.springframework.stereotype.Service
 
 @Service
-class FactionService(private val factionsApi: FactionsApi) {
+class FactionService(
+    private val factionsApi: FactionsApi,
+) {
+    suspend fun getAllFactions(page: Int): FactionsResponse =
+        factionsApi
+            .getFactions(page)
+            .awaitSingle()
 
-    suspend fun getAllFactions(page: Int): FactionsResponse {
-        return factionsApi.getFactions(page)
-                .awaitSingle()
-    }
-
-    suspend fun getFaction(factionId: String, token: String): Faction {
-        return factionsApi.getFaction(factionId, prepareToken(token))
-                .awaitSingle()
-                .data
-    }
+    suspend fun getFaction(
+        factionId: String,
+        token: String,
+    ): Faction =
+        factionsApi
+            .getFaction(factionId, prepareToken(token))
+            .awaitSingle()
+            .data
 }

@@ -1,6 +1,6 @@
 package com.anjo.spacetradersservice.controller
 
-import com.anjo.spacetradersservice.TestcontainersConfiguration
+import com.anjo.spacetradersservice.IntegrationTest
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.GET
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.PATCH
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.POST
@@ -23,403 +23,333 @@ import com.anjo.spacetradersservice.generated.models.SurveyDeposit
 import com.anjo.spacetradersservice.generated.models.TradeSymbol
 import com.anjo.spacetradersservice.generated.models.TransferCargoRequest
 import com.anjo.spacetradersservice.testutils.Mapper
+import com.anjo.spacetradersservice.testutils.mockExternalError
 import com.anjo.spacetradersservice.testutils.mockExternalQuery
 import com.anjo.spacetradersservice.testutils.mockExternalQueryWithAuth
+import com.anjo.spacetradersservice.testutils.readJson
 import com.anjo.spacetradersservice.testutils.verifyMockServerRequest
-import io.restassured.RestAssured
 import io.restassured.RestAssured.given
 import io.restassured.http.ContentType
 import org.hamcrest.CoreMatchers.`is`
 import org.hamcrest.CoreMatchers.notNullValue
-import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.BeforeEach
-import org.mockserver.client.MockServerClient
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase
-import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.boot.test.web.server.LocalServerPort
-import org.springframework.context.annotation.Import
-import org.springframework.test.context.ActiveProfiles
-import org.springframework.test.context.DynamicPropertyRegistry
-import org.springframework.test.context.DynamicPropertySource
-import org.testcontainers.containers.MockServerContainer
-import org.testcontainers.junit.jupiter.Container
-import org.testcontainers.junit.jupiter.Testcontainers
-import org.testcontainers.utility.DockerImageName
+import java.time.Duration
 import java.time.OffsetDateTime
-import java.util.UUID
 import kotlin.test.Test
 
-@Testcontainers
-@ActiveProfiles("test")
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(TestcontainersConfiguration::class)
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-class FleetControllerTest {
-    @LocalServerPort
-    val port: Int = 0
-    private lateinit var mockServerClient: MockServerClient
-
-    companion object {
-        @Container
-        val mockServerContainer = MockServerContainer(DockerImageName.parse("mockserver/mockserver:5.15.0"))
-
-        @JvmStatic
-        @DynamicPropertySource
-        fun dataSourceProperties(registry: DynamicPropertyRegistry) {
-            registry.add("app.baseUrl") { mockServerContainer.endpoint }
-        }
-    }
-
-    @BeforeEach
-    fun setUp() {
-        RestAssured.port = port
-        mockServerClient = MockServerClient(mockServerContainer.host, mockServerContainer.serverPort)
-    }
-
-    @AfterEach
-    fun tearDown() {
-        mockServerClient.reset()
-    }
-
+class FleetControllerTest : IntegrationTest() {
     @Test
     fun `given mock response when getMyShips then return response`() {
-        //given
-        val token = UUID.randomUUID().toString()
+        // given
+        val token = testAgents.signIn()
         val path = "/my/ships"
         val jsonPath = "/jsonresponses/fleet/shipsResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .get("/api/fleet")
-                .then()
-                .statusCode(200)
-                .body("data", notNullValue())
-                .body("meta", notNullValue())
+            .contentType(ContentType.JSON)
+            .get("/api/fleet")
+            .then()
+            .statusCode(200)
+            .body("data", notNullValue())
+            .body("meta", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(GET.name, "/my/ships", 1)
     }
 
     @Test
     fun `given mock response when getMyShip then return response`() {
-        //given
-        val token = UUID.randomUUID().toString()
+        // given
+        val token = testAgents.signIn()
         val path = "/my/ships/string"
         val jsonPath = "/jsonresponses/fleet/shipResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .get("/api/fleet/string")
-                .then()
-                .statusCode(200)
-                .body("symbol", `is`(notNullValue()))
+            .contentType(ContentType.JSON)
+            .get("/api/fleet/string")
+            .then()
+            .statusCode(200)
+            .body("symbol", `is`(notNullValue()))
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/string", 1)
     }
 
     @Test
     fun `given mock response when purchaseShip then return response`() {
-        //given
-        val token = UUID.randomUUID().toString()
-        val requestBody = PurchaseShipRequest(shipType = ShipType.SURVEYOR, waypointSymbol = "Waypoint")
+        // given
+        val token = testAgents.signIn()
+        val requestBody = PurchaseShipRequest(shipType = ShipType.SHIP_SURVEYOR, waypointSymbol = "Waypoint")
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships"
         val jsonPath = "/jsonresponses/fleet/purchaseShipResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .body(jsonRequestBody)
-                .post("/api/fleet")
-                .then()
-                .statusCode(200)
-                .body("ship", notNullValue())
-                .body("agent", notNullValue())
-                .body("transaction", notNullValue())
+            .contentType(ContentType.JSON)
+            .body(jsonRequestBody)
+            .post("/api/fleet")
+            .then()
+            .statusCode(200)
+            .body("ship", notNullValue())
+            .body("agent", notNullValue())
+            .body("transaction", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships", 1)
     }
 
     @Test
     fun `given mock response when orbitMyShip then return response`() {
-        //given
-        val token = UUID.randomUUID().toString()
+        // given
+        val token = testAgents.signIn()
         val path = "/my/ships/string/orbit"
         val jsonPath = "/jsonresponses/fleet/shipNavResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .post("/api/fleet/string/orbit")
-                .then()
-                .statusCode(200)
-                .body("systemSymbol", `is`(notNullValue()))
+            .contentType(ContentType.JSON)
+            .post("/api/fleet/string/orbit")
+            .then()
+            .statusCode(200)
+            .body("systemSymbol", `is`(notNullValue()))
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/string/orbit", 1)
     }
 
     @Test
     fun `given mock response when refineOnShip then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = ShipRefineRequest(ShipRefineRequest.Produce.FUEL)
         val jsonRequestBody = Mapper.writeAsString(requestBody)
-        val path = "/my/ships/$shipId"
-        val jsonPath = "/jsonresponses/fleet/shipResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
         val refinePath = "/my/ships/$shipId/refine"
         val refineJsonPath = "/jsonresponses/fleet/shipRefineResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, refinePath, refineJsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .body(jsonRequestBody)
-                .post("/api/fleet/$shipId/refine-on-ship")
-                .then()
-                .statusCode(200)
-                .body("cargo", notNullValue())
-                .body("cooldown", notNullValue())
-                .body("produced", notNullValue())
-                .body("consumed", notNullValue())
+            .contentType(ContentType.JSON)
+            .body(jsonRequestBody)
+            .post("/api/fleet/$shipId/refine-on-ship")
+            .then()
+            .statusCode(200)
+            .body("cargo", notNullValue())
+            .body("cooldown", notNullValue())
+            .body("produced", notNullValue())
+            .body("consumed", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/refine", 1)
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
     }
 
     @Test
     fun `given mock response when createChart then return response`() {
-        //given
-        val token = UUID.randomUUID().toString()
+        // given
+        val token = testAgents.signIn()
         val path = "/my/ships/string/chart"
         val jsonPath = "/jsonresponses/fleet/shipChartResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .post("/api/fleet/string/create-chart")
-                .then()
-                .statusCode(200)
-                .body("chart", notNullValue())
-                .body("waypoint", notNullValue())
+            .contentType(ContentType.JSON)
+            .post("/api/fleet/string/create-chart")
+            .then()
+            .statusCode(200)
+            .body("chart", notNullValue())
+            .body("waypoint", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/string/chart", 1)
     }
 
     @Test
+    fun `should return no content when the ship has no cooldown`() {
+        // given
+        testAgents.signIn()
+        mockExternalError(mockServerClient, GET, "/my/ships/string/cooldown", 204, "")
+
+        // when & then
+        given().get("/api/fleet/string/cooldown").then().statusCode(204)
+    }
+
+    @Test
     fun `given mock response when getShipCooldown then return response`() {
-        //given
-        val token = UUID.randomUUID().toString()
+        // given
+        val token = testAgents.signIn()
         val path = "/my/ships/string/cooldown"
         val jsonPath = "/jsonresponses/fleet/cooldownResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .get("/api/fleet/string/cooldown")
-                .then()
-                .statusCode(200)
-                .body("shipSymbol", notNullValue())
-                .body("totalSeconds", notNullValue())
-                .body("remainingSeconds", notNullValue())
-                .body("expiration", notNullValue())
+            .contentType(ContentType.JSON)
+            .get("/api/fleet/string/cooldown")
+            .then()
+            .statusCode(200)
+            .body("shipSymbol", notNullValue())
+            .body("totalSeconds", notNullValue())
+            .body("remainingSeconds", notNullValue())
+            .body("expiration", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/string/cooldown", 1)
     }
 
     @Test
     fun `given mock response when dockShip then return response`() {
-        //given
-        val token = UUID.randomUUID().toString()
+        // given
+        val token = testAgents.signIn()
         val path = "/my/ships/string/dock"
         val jsonPath = "/jsonresponses/fleet/shipNavResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .post("/api/fleet/string/dock")
-                .then()
-                .statusCode(200)
-                .body("waypointSymbol", notNullValue())
-                .body("systemSymbol", notNullValue())
-                .body("route", notNullValue())
-                .body("status", notNullValue())
-                .body("flightMode", notNullValue())
+            .contentType(ContentType.JSON)
+            .post("/api/fleet/string/dock")
+            .then()
+            .statusCode(200)
+            .body("waypointSymbol", notNullValue())
+            .body("systemSymbol", notNullValue())
+            .body("route", notNullValue())
+            .body("status", notNullValue())
+            .body("flightMode", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/string/dock", 1)
     }
 
     @Test
     fun `given mock response when createSurvey then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
-        val path = "/my/ships/$shipId"
-        val jsonPath = "/jsonresponses/fleet/shipResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
+        val token = testAgents.signIn()
         val surveyPath = "/my/ships/$shipId/survey"
         val surveyJsonPath = "/jsonresponses/fleet/surveyShipResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, surveyPath, surveyJsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .post("/api/fleet/$shipId/create-survey")
-                .then()
-                .statusCode(200)
-                .body("cooldown", notNullValue())
-                .body("surveys", notNullValue())
+            .contentType(ContentType.JSON)
+            .post("/api/fleet/$shipId/create-survey")
+            .then()
+            .statusCode(200)
+            .body("cooldown", notNullValue())
+            .body("surveys", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/survey", 1)
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
     }
 
     @Test
     fun `given mock response when extractResource then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
-        val path = "/my/ships/$shipId"
-        val jsonPath = "/jsonresponses/fleet/shipResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
-        val extractPath ="/my/ships/$shipId/extract"
+        val token = testAgents.signIn()
+        val extractPath = "/my/ships/$shipId/extract"
         val extractJsonPath = "/jsonresponses/fleet/extractShipResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, extractPath, extractJsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .post("/api/fleet/$shipId/extract-resource")
-                .then()
-                .statusCode(200)
-                .body("cooldown", notNullValue())
-                .body("extraction", notNullValue())
-                .body("cargo", notNullValue())
-                .body("events", notNullValue())
+            .contentType(ContentType.JSON)
+            .post("/api/fleet/$shipId/extract-resource")
+            .then()
+            .statusCode(200)
+            .body("cooldown", notNullValue())
+            .body("extraction", notNullValue())
+            .body("cargo", notNullValue())
+            .body("events", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/extract", 1)
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
     }
 
     @Test
     fun `given mock response when extractGas then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
-        val path = "/my/ships/$shipId"
-        val jsonPath = "/jsonresponses/fleet/shipResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
-        val siphonPath ="/my/ships/$shipId/siphon"
+        val token = testAgents.signIn()
+        val siphonPath = "/my/ships/$shipId/siphon"
         val siphonJsonPath = "/jsonresponses/fleet/siphonShipResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, siphonPath, siphonJsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .post("/api/fleet/$shipId/extract-gas")
-                .then()
-                .statusCode(200)
-                .body("cooldown", notNullValue())
-                .body("siphon", notNullValue())
-                .body("cargo", notNullValue())
-                .body("events", notNullValue())
+            .contentType(ContentType.JSON)
+            .post("/api/fleet/$shipId/extract-gas")
+            .then()
+            .statusCode(200)
+            .body("cooldown", notNullValue())
+            .body("siphon", notNullValue())
+            .body("cargo", notNullValue())
+            .body("events", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/siphon", 1)
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
     }
 
     @Test
     fun `given mock response when extractFromWaypoint then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
-        val survey = Survey("signature", "symbol", listOf(SurveyDeposit("symbol")),
-                OffsetDateTime.now(), Survey.PropertySize.LARGE)
+        val token = testAgents.signIn()
+        val survey =
+            Survey(
+                "signature",
+                "symbol",
+                listOf(SurveyDeposit("symbol")),
+                OffsetDateTime.now(),
+                Survey.PropertySize.LARGE,
+            )
         val requestBody = ExtractResourcesRequest(survey)
         val jsonRequestBody = Mapper.writeAsString(requestBody)
-        val path = "/my/ships/$shipId"
-        val jsonPath = "/jsonresponses/fleet/shipResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
-        val extractPath ="/my/ships/$shipId/extract/survey"
+        val extractPath = "/my/ships/$shipId/extract/survey"
         val extractJsonPath = "/jsonresponses/fleet/extractShipResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, extractPath, extractJsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .body(jsonRequestBody)
-                .post("/api/fleet/$shipId/extract-from-waypoint")
-                .then()
-                .statusCode(200)
-                .body("cooldown", notNullValue())
-                .body("extraction", notNullValue())
-                .body("cargo", notNullValue())
-                .body("events", notNullValue())
+            .contentType(ContentType.JSON)
+            .body(jsonRequestBody)
+            .post("/api/fleet/$shipId/extract-from-waypoint")
+            .then()
+            .statusCode(200)
+            .body("cooldown", notNullValue())
+            .body("extraction", notNullValue())
+            .body("cargo", notNullValue())
+            .body("events", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/extract/survey", 1)
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
     }
 
     @Test
     fun `given mock response when throwAwayResources then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = JettisonRequest(TradeSymbol.FUEL, 1)
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId/jettison"
@@ -427,62 +357,54 @@ class FleetControllerTest {
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .body(jsonRequestBody)
-                .post("/api/fleet/$shipId/jettison-resources")
-                .then()
-                .statusCode(200)
-                .body("capacity", notNullValue())
-                .body("units", notNullValue())
-                .body("inventory", notNullValue())
+            .contentType(ContentType.JSON)
+            .body(jsonRequestBody)
+            .post("/api/fleet/$shipId/jettison-resources")
+            .then()
+            .statusCode(200)
+            .body("capacity", notNullValue())
+            .body("units", notNullValue())
+            .body("inventory", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/jettison", 1)
     }
 
     @Test
     fun `given mock response when jumpByShip then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = JumpShipRequest("waypoint")
         val jsonRequestBody = Mapper.writeAsString(requestBody)
-        val path = "/my/ships/$shipId"
-        val jsonPath = "/jsonresponses/fleet/shipResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
         val jumpPath = "/my/ships/$shipId/jump"
         val jumpJsonPath = "/jsonresponses/fleet/jumpShipResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, jumpPath, jumpJsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .body(jsonRequestBody)
-                .post("/api/fleet/$shipId/jump")
-                .then()
-                .statusCode(200)
-                .body("nav", notNullValue())
-                .body("cooldown", notNullValue())
-                .body("transaction", notNullValue())
-                .body("agent", notNullValue())
+            .contentType(ContentType.JSON)
+            .body(jsonRequestBody)
+            .post("/api/fleet/$shipId/jump")
+            .then()
+            .statusCode(200)
+            .body("nav", notNullValue())
+            .body("cooldown", notNullValue())
+            .body("transaction", notNullValue())
+            .body("agent", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/jump", 1)
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
     }
 
     @Test
     fun `given mock response when navigate then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = NavigateShipRequest("waypoint")
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val navigatePath = "/my/ships/$shipId/navigate"
@@ -490,58 +412,54 @@ class FleetControllerTest {
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, navigatePath, navigateJsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .body(jsonRequestBody)
-                .post("/api/fleet/$shipId/navigate")
-                .then()
-                .statusCode(200)
-                .body("nav", notNullValue())
-                .body("fuel", notNullValue())
-                .body("events", notNullValue())
+            .contentType(ContentType.JSON)
+            .body(jsonRequestBody)
+            .post("/api/fleet/$shipId/navigate")
+            .then()
+            .statusCode(200)
+            .body("nav", notNullValue())
+            .body("fuel", notNullValue())
+            .body("events", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/navigate", 1)
     }
 
     @Test
     fun `given mock response when changeFlightMode then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = PatchShipNavRequest(ShipNavFlightMode.STEALTH)
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId/nav"
-        val jsonPath = "/jsonresponses/fleet/shipNavigationResponse.json"
+        val jsonPath = "/jsonresponses/fleet/patchShipNavResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, PATCH, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .body(jsonRequestBody)
-                .`when`()
-                .patch("/api/fleet/$shipId/flight-mode")
-                .then()
-                .statusCode(200)
-                .body("systemSymbol", notNullValue())
-                .body("waypointSymbol", notNullValue())
-                .body("route", notNullValue())
-                .body("status", notNullValue())
-                .body("flightMode", notNullValue())
+            .contentType(ContentType.JSON)
+            .body(jsonRequestBody)
+            .`when`()
+            .patch("/api/fleet/$shipId/flight-mode")
+            .then()
+            .statusCode(200)
+            .body("nav.flightMode", `is`("STEALTH"))
+            .body("fuel.current", `is`(90))
+            .body("events.size()", `is`(0))
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(PATCH.name, "/my/ships/$shipId/nav", 1)
     }
 
     @Test
     fun `given mock response when getNavigation then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = PatchShipNavRequest(ShipNavFlightMode.STEALTH)
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId/nav"
@@ -549,192 +467,150 @@ class FleetControllerTest {
 
         mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .body(jsonRequestBody)
-                .get("/api/fleet/$shipId/navigation")
-                .then()
-                .statusCode(200)
-                .body("systemSymbol", notNullValue())
-                .body("waypointSymbol", notNullValue())
-                .body("route", notNullValue())
-                .body("status", notNullValue())
-                .body("flightMode", notNullValue())
+            .contentType(ContentType.JSON)
+            .body(jsonRequestBody)
+            .get("/api/fleet/$shipId/navigation")
+            .then()
+            .statusCode(200)
+            .body("systemSymbol", notNullValue())
+            .body("waypointSymbol", notNullValue())
+            .body("route", notNullValue())
+            .body("status", notNullValue())
+            .body("flightMode", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId/nav", 1)
     }
 
     @Test
     fun `given mock response when warpShip then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = NavigateShipRequest("waypoint")
         val jsonRequestBody = Mapper.writeAsString(requestBody)
-        val path = "/my/ships/$shipId"
-        val jsonPath = "/jsonresponses/fleet/shipResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
         val warpPath = "/my/ships/$shipId/warp"
         val warpJsonPath = "/jsonresponses/fleet/warpShipResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, warpPath, warpJsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .body(jsonRequestBody)
-                .post("/api/fleet/$shipId/warp")
-                .then()
-                .statusCode(200)
-                .body("nav", notNullValue())
-                .body("fuel", notNullValue())
+            .contentType(ContentType.JSON)
+            .body(jsonRequestBody)
+            .post("/api/fleet/$shipId/warp")
+            .then()
+            .statusCode(200)
+            .body("nav", notNullValue())
+            .body("fuel", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/warp", 1)
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
     }
 
     @Test
     fun `given mock response when sellCargo then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = SellCargoRequest(TradeSymbol.FUEL, 1)
         val jsonRequestBody = Mapper.writeAsString(requestBody)
-        val path = "/my/ships/$shipId"
-        val jsonPath = "/jsonresponses/fleet/dockedShipResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
-        val waypointPath = "/systems/string/waypoints/string"
-        val waypointJsonPath = "/jsonresponses/system/systemWaypointResponse.json"
-
-        mockExternalQuery(mockServerClient, GET, waypointPath, waypointJsonPath)
-
         val sellPath = "/my/ships/$shipId/sell"
         val sellJsonPath = "/jsonresponses/fleet/sellShipResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, sellPath, sellJsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .body(jsonRequestBody)
-                .post("/api/fleet/$shipId/sell-cargo")
-                .then()
-                .statusCode(200)
-                .body("agent", notNullValue())
-                .body("cargo", notNullValue())
-                .body("transaction", notNullValue())
+            .contentType(ContentType.JSON)
+            .body(jsonRequestBody)
+            .post("/api/fleet/$shipId/sell-cargo")
+            .then()
+            .statusCode(200)
+            .body("agent", notNullValue())
+            .body("cargo", notNullValue())
+            .body("transaction", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/sell", 1)
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
-        mockServerClient.verifyMockServerRequest(GET.name, "/systems/string/waypoints/string", 1)
     }
 
     @Test
     fun `given mock response when scanSystem then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
-        val path = "/my/ships/$shipId"
-        val jsonPath = "/jsonresponses/fleet/shipResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
+        val token = testAgents.signIn()
         val scanPath = "/my/ships/$shipId/scan/systems"
         val scanJsonPath = "/jsonresponses/fleet/scanSystemResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, scanPath, scanJsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .post("/api/fleet/$shipId/scan-system")
-                .then()
-                .statusCode(200)
-                .body("cooldown", notNullValue())
-                .body("systems", notNullValue())
+            .contentType(ContentType.JSON)
+            .post("/api/fleet/$shipId/scan-system")
+            .then()
+            .statusCode(200)
+            .body("cooldown", notNullValue())
+            .body("systems", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/scan/systems", 1)
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
     }
 
     @Test
     fun `given mock response when scanWaypoints then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
-        val path = "/my/ships/$shipId"
-        val jsonPath = "/jsonresponses/fleet/shipResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
+        val token = testAgents.signIn()
         val scanPath = "/my/ships/$shipId/scan/waypoints"
         val scanJsonPath = "/jsonresponses/fleet/scanWaypointsResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, scanPath, scanJsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .post("/api/fleet/$shipId/scan-waypoints")
-                .then()
-                .statusCode(200)
-                .body("cooldown", notNullValue())
-                .body("waypoints", notNullValue())
+            .contentType(ContentType.JSON)
+            .post("/api/fleet/$shipId/scan-waypoints")
+            .then()
+            .statusCode(200)
+            .body("cooldown", notNullValue())
+            .body("waypoints", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/scan/waypoints", 1)
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
     }
 
     @Test
     fun `given mock response when scanShips then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
-        val path = "/my/ships/$shipId"
-        val jsonPath = "/jsonresponses/fleet/shipResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
+        val token = testAgents.signIn()
         val scanPath = "/my/ships/$shipId/scan/ships"
         val scanJsonPath = "/jsonresponses/fleet/scanShipsResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, scanPath, scanJsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .post("/api/fleet/$shipId/scan-ships")
-                .then()
-                .statusCode(200)
-                .body("cooldown", notNullValue())
-                .body("ships", notNullValue())
+            .contentType(ContentType.JSON)
+            .post("/api/fleet/$shipId/scan-ships")
+            .then()
+            .statusCode(200)
+            .body("cooldown", notNullValue())
+            .body("ships", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/scan/ships", 1)
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
     }
 
     @Test
     fun `given mock response when refuelShip then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = RefuelShipRequest(2, true)
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId/refuel"
@@ -742,27 +618,26 @@ class FleetControllerTest {
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .body(jsonRequestBody)
-                .post("/api/fleet/$shipId/refuel-ship")
-                .then()
-                .statusCode(200)
-                .body("agent", notNullValue())
-                .body("fuel", notNullValue())
-                .body("transaction", notNullValue())
+            .contentType(ContentType.JSON)
+            .body(jsonRequestBody)
+            .post("/api/fleet/$shipId/refuel-ship")
+            .then()
+            .statusCode(200)
+            .body("agent", notNullValue())
+            .body("fuel", notNullValue())
+            .body("transaction", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/refuel", 1)
     }
 
     @Test
     fun `given mock response when purchaseCargo then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = PurchaseCargoRequest(TradeSymbol.FOOD, 2)
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId/purchase"
@@ -770,27 +645,26 @@ class FleetControllerTest {
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .body(jsonRequestBody)
-                .post("/api/fleet/$shipId/purchase-cargo")
-                .then()
-                .statusCode(200)
-                .body("agent", notNullValue())
-                .body("cargo", notNullValue())
-                .body("transaction", notNullValue())
+            .contentType(ContentType.JSON)
+            .body(jsonRequestBody)
+            .post("/api/fleet/$shipId/purchase-cargo")
+            .then()
+            .statusCode(200)
+            .body("agent", notNullValue())
+            .body("cargo", notNullValue())
+            .body("transaction", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/purchase", 1)
     }
 
     @Test
     fun `given mock response when transferCargo then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = TransferCargoRequest(TradeSymbol.FOOD, 2, shipId)
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId/transfer"
@@ -798,80 +672,77 @@ class FleetControllerTest {
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .body(jsonRequestBody)
-                .post("/api/fleet/$shipId/transfer-cargo")
-                .then()
-                .statusCode(200)
-                .body("capacity", notNullValue())
-                .body("units", notNullValue())
-                .body("inventory", notNullValue())
+            .contentType(ContentType.JSON)
+            .body(jsonRequestBody)
+            .post("/api/fleet/$shipId/transfer-cargo")
+            .then()
+            .statusCode(200)
+            .body("capacity", notNullValue())
+            .body("units", notNullValue())
+            .body("inventory", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/transfer", 1)
     }
 
     @Test
     fun `given mock response when negotiateContract then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId/negotiate/contract"
         val jsonPath = "/jsonresponses/contract/negotiateContractResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .post("/api/fleet/$shipId/negotiate-contract")
-                .then()
-                .statusCode(200)
-                .body("id", notNullValue())
-                .body("factionSymbol", notNullValue())
-                .body("type", notNullValue())
-                .body("terms", notNullValue())
-                .body("accepted", notNullValue())
-                .body("fulfilled", notNullValue())
-                .body("expiration", notNullValue())
-                .body("deadlineToAccept", notNullValue())
+            .contentType(ContentType.JSON)
+            .post("/api/fleet/$shipId/negotiate-contract")
+            .then()
+            .statusCode(200)
+            .body("id", notNullValue())
+            .body("factionSymbol", notNullValue())
+            .body("type", notNullValue())
+            .body("terms", notNullValue())
+            .body("accepted", notNullValue())
+            .body("fulfilled", notNullValue())
+            .body("expiration", notNullValue())
+            .body("deadlineToAccept", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/negotiate/contract", 1)
     }
 
     @Test
     fun `given mock response when getShipMounts then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId/mounts"
         val jsonPath = "/jsonresponses/fleet/mountShipResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .get("/api/fleet/$shipId/mount")
-                .then()
-                .statusCode(200)
-                .body( "size()", `is`(1))
+            .contentType(ContentType.JSON)
+            .get("/api/fleet/$shipId/mount")
+            .then()
+            .statusCode(200)
+            .body("size()", `is`(1))
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId/mounts", 1)
     }
 
     @Test
     fun `given mock response when installMount then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = InstallMountRequest("FUEL")
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId/mounts/install"
@@ -879,28 +750,27 @@ class FleetControllerTest {
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .body(jsonRequestBody)
-                .post("/api/fleet/$shipId/mount")
-                .then()
-                .statusCode(200)
-                .body("agent", notNullValue())
-                .body("mounts", notNullValue())
-                .body("cargo", notNullValue())
-                .body("transaction", notNullValue())
+            .contentType(ContentType.JSON)
+            .body(jsonRequestBody)
+            .post("/api/fleet/$shipId/mount")
+            .then()
+            .statusCode(200)
+            .body("agent", notNullValue())
+            .body("mounts", notNullValue())
+            .body("cargo", notNullValue())
+            .body("transaction", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/mounts/install", 1)
     }
 
     @Test
     fun `given mock response when removeMount then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = RemoveMountRequest("FUEL")
         val jsonRequestBody = Mapper.writeAsString(requestBody)
         val path = "/my/ships/$shipId/mounts/remove"
@@ -908,429 +778,291 @@ class FleetControllerTest {
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .body(jsonRequestBody)
-                .delete("/api/fleet/$shipId/mount")
-                .then()
-                .statusCode(200)
-                .body("agent", notNullValue())
-                .body("mounts", notNullValue())
-                .body("cargo", notNullValue())
-                .body("transaction", notNullValue())
+            .contentType(ContentType.JSON)
+            .body(jsonRequestBody)
+            .delete("/api/fleet/$shipId/mount")
+            .then()
+            .statusCode(200)
+            .body("agent", notNullValue())
+            .body("mounts", notNullValue())
+            .body("cargo", notNullValue())
+            .body("transaction", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/mounts/remove", 1)
     }
 
     @Test
     fun `given mock response when getPossibleValueFromScrapShip then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId/scrap"
         val jsonPath = "/jsonresponses/fleet/scrapTransactionResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .get("/api/fleet/$shipId/scrap")
-                .then()
-                .statusCode(200)
-                .body("waypointSymbol", notNullValue())
-                .body("shipSymbol", notNullValue())
-                .body("totalPrice", notNullValue())
-                .body("timestamp", notNullValue())
+            .contentType(ContentType.JSON)
+            .get("/api/fleet/$shipId/scrap")
+            .then()
+            .statusCode(200)
+            .body("waypointSymbol", notNullValue())
+            .body("shipSymbol", notNullValue())
+            .body("totalPrice", notNullValue())
+            .body("timestamp", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId/scrap", 1)
     }
 
     @Test
     fun `given mock response when scrapShip then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId/scrap"
         val jsonPath = "/jsonresponses/fleet/scrapShipResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .post("/api/fleet/$shipId/scrap")
-                .then()
-                .statusCode(200)
-                .body("agent", notNullValue())
-                .body("transaction", notNullValue())
+            .contentType(ContentType.JSON)
+            .post("/api/fleet/$shipId/scrap")
+            .then()
+            .statusCode(200)
+            .body("agent", notNullValue())
+            .body("transaction", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/scrap", 1)
     }
 
     @Test
     fun `given mock response when getCostOfRepair then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId/repair"
         val jsonPath = "/jsonresponses/fleet/scrapTransactionResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .get("/api/fleet/$shipId/repair")
-                .then()
-                .statusCode(200)
-                .body("waypointSymbol", notNullValue())
-                .body("shipSymbol", notNullValue())
-                .body("totalPrice", notNullValue())
-                .body("timestamp", notNullValue())
+            .contentType(ContentType.JSON)
+            .get("/api/fleet/$shipId/repair")
+            .then()
+            .statusCode(200)
+            .body("waypointSymbol", notNullValue())
+            .body("shipSymbol", notNullValue())
+            .body("totalPrice", notNullValue())
+            .body("timestamp", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId/repair", 1)
     }
 
     @Test
     fun `given mock response when repairShip then return response`() {
-        //given
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val path = "/my/ships/$shipId/repair"
         val jsonPath = "/jsonresponses/fleet/repairShipResponse.json"
 
         mockExternalQueryWithAuth(mockServerClient, token, POST, path, jsonPath)
 
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .post("/api/fleet/$shipId/repair")
-                .then()
-                .statusCode(200)
-                .body("agent", notNullValue())
-                .body("transaction", notNullValue())
+            .contentType(ContentType.JSON)
+            .post("/api/fleet/$shipId/repair")
+            .then()
+            .statusCode(200)
+            .body("agent", notNullValue())
+            .body("transaction", notNullValue())
 
-        //then
+        // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/repair", 1)
     }
 
     @Test
-    fun `given mock response when refineOnShip then throw error`() {
-        //given
-        val errorMessage = "This ship does not have required modules"
-        val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
-        val requestBody = ShipRefineRequest(ShipRefineRequest.Produce.FUEL)
-        val jsonRequestBody = Mapper.writeAsString(requestBody)
-        val path = "/my/ships/$shipId"
-        val jsonPath = "/jsonresponses/fleet/nonValidShipResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
-        //when
-        given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .body(jsonRequestBody)
-                .post("/api/fleet/$shipId/refine-on-ship")
-                .then()
-                .statusCode(400)
-                .body("errorMessage", `is`(errorMessage))
-
-        //then
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
-    }
-
-    @Test
-    fun `given mock response when createSurvey then throw error`() {
-        //given
-        val errorMessage = "This ship does not have required mounts"
-        val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
-        val path = "/my/ships/$shipId"
-        val jsonPath = "/jsonresponses/fleet/nonValidShipResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
-        //when
-        given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .post("/api/fleet/$shipId/create-survey")
-                .then()
-                .statusCode(400)
-                .body("errorMessage", `is`(errorMessage))
-
-        //then
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
-    }
-
-    @Test
-    fun `given mock response when extractGas then throw error`() {
-        //given
-        val errorMessage = "This ship does not have required mounts/modules"
-        val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
-        val path = "/my/ships/$shipId"
-        val jsonPath = "/jsonresponses/fleet/nonValidShipResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
-        //when
-        given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .post("/api/fleet/$shipId/extract-gas")
-                .then()
-                .statusCode(400)
-                .body("errorMessage", `is`(errorMessage))
-
-        //then
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
-    }
-
-    @Test
     fun `given mock response and nonValid request when extractFromWaypoint then throw error`() {
-        //given
+        // given
         val errorMessage = "This endpoint required properly request body"
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
+        val token = testAgents.signIn()
         val requestBody = ExtractResourcesRequest(null)
         val jsonRequestBody = Mapper.writeAsString(requestBody)
-        val path = "/my/ships/$shipId"
-        val jsonPath = "/jsonresponses/fleet/shipResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .body(jsonRequestBody)
-                .post("/api/fleet/$shipId/extract-from-waypoint")
-                .then()
-                .statusCode(400)
-                .body("errorMessage", `is`(errorMessage))
-
-        //then
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
+            .contentType(ContentType.JSON)
+            .body(jsonRequestBody)
+            .post("/api/fleet/$shipId/extract-from-waypoint")
+            .then()
+            .statusCode(400)
+            .body("errorMessage", `is`(errorMessage))
     }
 
     @Test
-    fun `given mock response and valid request when extractFromWaypoint then throw error`() {
-        //given
-        val errorMessage = "This ship does not have required mounts"
+    fun `should return modules when getShipModules is called`() {
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
-        val survey = Survey("signature", "symbol", listOf(SurveyDeposit("symbol")),
-                OffsetDateTime.now(), Survey.PropertySize.LARGE)
-        val requestBody = ExtractResourcesRequest(survey)
-        val jsonRequestBody = Mapper.writeAsString(requestBody)
-        val path = "/my/ships/$shipId"
-        val jsonPath = "/jsonresponses/fleet/nonValidShipResponse.json"
+        val token = testAgents.signIn()
+        mockExternalQueryWithAuth(
+            mockServerClient,
+            token,
+            GET,
+            "/my/ships/$shipId/modules",
+            "/jsonresponses/fleet/shipModulesResponse.json",
+        )
 
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .body(jsonRequestBody)
-                .post("/api/fleet/$shipId/extract-from-waypoint")
-                .then()
-                .statusCode(400)
-                .body("errorMessage", `is`(errorMessage))
+            .contentType(ContentType.JSON)
+            .get("/api/fleet/$shipId/module")
+            .then()
+            .statusCode(200)
+            .body("size()", `is`(1))
 
-        //then
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
+        // then
+        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId/modules", 1)
     }
 
     @Test
-    fun `given mock response when jumpByShip then throw error`() {
-        //given
-        val errorMessage = "This ship isn't in orbit state"
+    fun `should install module when it is in the cargo`() {
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
-        val requestBody = JumpShipRequest("waypoint")
-        val jsonRequestBody = Mapper.writeAsString(requestBody)
-        val path = "/my/ships/$shipId"
-        val jsonPath = "/jsonresponses/fleet/nonValidShipResponse.json"
+        val token = testAgents.signIn()
+        mockExternalQueryWithAuth(
+            mockServerClient,
+            token,
+            POST,
+            "/my/ships/$shipId/modules/install",
+            "/jsonresponses/fleet/installModuleResponse.json",
+        )
 
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .body(jsonRequestBody)
-                .post("/api/fleet/$shipId/jump")
-                .then()
-                .statusCode(400)
-                .body("errorMessage", `is`(errorMessage))
+            .contentType(ContentType.JSON)
+            .body("""{"symbol": "MODULE_CARGO_HOLD_I"}""")
+            .post("/api/fleet/$shipId/module")
+            .then()
+            .statusCode(200)
+            .body("agent", notNullValue())
+            .body("modules.size()", `is`(1))
+            .body("cargo", notNullValue())
+            .body("transaction", notNullValue())
 
-        //then
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
+        // then
+        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/modules/install", 1)
     }
 
     @Test
-    fun `given mock response when warpShip then throw error`() {
-        //given
-        val errorMessage = "This ship does not have required modules"
+    fun `should remove module when it is installed`() {
+        // given
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
-        val requestBody = NavigateShipRequest("waypoint")
-        val jsonRequestBody = Mapper.writeAsString(requestBody)
-        val path = "/my/ships/$shipId"
-        val jsonPath = "/jsonresponses/fleet/nonValidShipResponse.json"
+        val token = testAgents.signIn()
+        mockExternalQueryWithAuth(
+            mockServerClient,
+            token,
+            POST,
+            "/my/ships/$shipId/modules/remove",
+            "/jsonresponses/fleet/installModuleResponse.json",
+        )
 
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
-        //when
+        // when
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .body(jsonRequestBody)
-                .post("/api/fleet/$shipId/warp")
-                .then()
-                .statusCode(400)
-                .body("errorMessage", `is`(errorMessage))
+            .contentType(ContentType.JSON)
+            .body("""{"symbol": "MODULE_WARP_DRIVE_I"}""")
+            .delete("/api/fleet/$shipId/module")
+            .then()
+            .statusCode(200)
+            .body("agent", notNullValue())
+            .body("modules.size()", `is`(1))
+            .body("cargo", notNullValue())
+            .body("transaction", notNullValue())
 
-        //then
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
+        // then
+        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/modules/remove", 1)
     }
 
     @Test
-    fun `given mock response when sellCargo then throw error`() {
-        //given
-        val errorMessage = "This ship is not in marketplace waypoint"
+    fun `should return game error code when the game rejects the action`() {
+        // given
+        testAgents.signIn()
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
-        val requestBody = SellCargoRequest(TradeSymbol.FUEL, 1)
-        val jsonRequestBody = Mapper.writeAsString(requestBody)
-        val path = "/my/ships/$shipId"
-        val jsonPath = "/jsonresponses/fleet/shipResponse.json"
+        mockExternalError(mockServerClient, GET, "/my/ships/$shipId/mounts", 422, readJson("/jsonresponses/gameErrorResponse.json"))
 
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
-        //when
+        // when & then
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .body(jsonRequestBody)
-                .post("/api/fleet/$shipId/sell-cargo")
-                .then()
-                .statusCode(400)
-                .body("errorMessage", `is`(errorMessage))
-
-        //then
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
+            .get("/api/fleet/$shipId/mount")
+            .then()
+            .statusCode(422)
+            .body("errorMessage", `is`("Ship module slots exceeded."))
+            .body("httpStatusCode", `is`(422))
+            .body("gameErrorCode", `is`(4266))
     }
 
     @Test
-    fun `given mock response when scanSystem then throw error`() {
-        //given
-        val errorMessage = "This ship does not have required mounts"
+    fun `should keep the status when the game error has no JSON body`() {
+        // given
+        testAgents.signIn()
         val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
-        val path = "/my/ships/$shipId"
-        val jsonPath = "/jsonresponses/fleet/nonValidShipResponse.json"
+        mockExternalError(mockServerClient, GET, "/my/ships/$shipId/mounts", 502, "<html>Bad Gateway</html>")
 
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
-        //when
+        // when & then
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .post("/api/fleet/$shipId/scan-system")
-                .then()
-                .statusCode(400)
-                .body("errorMessage", `is`(errorMessage))
-
-        //then
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
+            .get("/api/fleet/$shipId/mount")
+            .then()
+            .statusCode(502)
+            .body("errorMessage", notNullValue())
+            .body("httpStatusCode", `is`(502))
     }
 
     @Test
-    fun `given mock response when scanWaypoints then throw error`() {
-        //given
-        val errorMessage = "This ship does not have required mounts"
-        val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
-        val path = "/my/ships/$shipId"
-        val jsonPath = "/jsonresponses/fleet/nonValidShipResponse.json"
+    fun `should return 404 when the user has no agent`() {
+        // given
+        testAgents.signInWithoutAgent()
 
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
-        //when
+        // when & then
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .post("/api/fleet/$shipId/scan-waypoints")
-                .then()
-                .statusCode(400)
-                .body("errorMessage", `is`(errorMessage))
-
-        //then
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
-    }
-
-
-    @Test
-    fun `given mock response when scanShips then throw error`() {
-        //given
-        val errorMessage = "This ship does not have required mounts"
-        val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
-        val path = "/my/ships/$shipId"
-        val jsonPath = "/jsonresponses/fleet/nonValidShipResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
-        //when
-        given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .post("/api/fleet/$shipId/scan-ships")
-                .then()
-                .statusCode(400)
-                .body("errorMessage", `is`(errorMessage))
-
-        //then
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
+            .get("/api/fleet")
+            .then()
+            .statusCode(404)
+            .body("errorMessage", `is`("You have no agent in the current server reset"))
+        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships", 0)
     }
 
     @Test
-    fun `given mock response when extractResource then throw error`() {
-        //given
-        val errorMessage = "This ship does not have required mounts"
-        val shipId = "shipId"
-        val token = UUID.randomUUID().toString()
-        val path = "/my/ships/$shipId"
-        val jsonPath = "/jsonresponses/fleet/nonValidShipResponse.json"
+    fun `should return 404 when the agent belongs to a previous reset`() {
+        // given
+        testAgents.signIn(resetIn = Duration.ofSeconds(-1))
 
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
-        //when
+        // when & then
         given()
-                .contentType(ContentType.JSON)
-                .header("token", token)
-                .post("/api/fleet/$shipId/extract-resource")
-                .then()
-                .statusCode(400)
-                .body("errorMessage", `is`(errorMessage))
+            .get("/api/fleet")
+            .then()
+            .statusCode(404)
+        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships", 0)
+    }
 
-        //then
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId", 1)
+    @Test
+    fun `should return 502 when the game rejects the agent token`() {
+        // given
+        testAgents.signIn()
+        mockExternalError(mockServerClient, GET, "/my/ships", 401, """{"error": {"message": "Token expired", "code": 4100}}""")
+
+        // when & then
+        given()
+            .get("/api/fleet")
+            .then()
+            .statusCode(502)
+            .body("errorMessage", `is`("Token expired"))
+            .body("gameErrorCode", `is`(4100))
     }
 }
