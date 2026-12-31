@@ -305,3 +305,9 @@ The service writes JSON logs in the ECS format; `runLocal` writes plain text. Pr
 1. [roadmap.md](roadmap.md): planned work by phase.
 2. [PROJECT-STATUS.md](PROJECT-STATUS.md): completed work, decisions and next steps.
 3. [docs/local-server-plan.md](docs/local-server-plan.md): plan of the self-hosted game server.
+
+## License
+
+The code is available under the [MIT license](LICENSE). It does not cover the work of others in this repository: the font
+`TRQuicksilverITCNormal.ttf`, the picture `spaceship.svg` from [SVG Repo](https://www.svgrepo.com) and the API specification of
+SpaceTraders in `docs/reference`.

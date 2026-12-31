@@ -8,6 +8,8 @@
 - Checked here on Linux: the packed game, and the server and the backend from sources without an account.
   Not checked: `start.bat` on Windows, `start.sh` on macOS and the workflows on GitHub.
 - Decision: the zip has no images, so the GHCR packages must be made public once, see `docs/publishing.md`.
+- The code has the MIT license. Commits of this branch use the GitHub noreply address.
+- Open: the font `TRQuicksilverITCNormal.ttf` looks commercial. Check the right to distribute it or replace it before the release.
 
 ## Completed (2026-12-31, living scenes, branch `feature-14/roadmap`)
 
