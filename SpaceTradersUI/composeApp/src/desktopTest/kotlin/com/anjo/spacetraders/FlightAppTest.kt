@@ -22,9 +22,13 @@ import com.anjo.spacetraders.api.ExtractRequest
 import com.anjo.spacetraders.api.ExtractResult
 import com.anjo.spacetraders.api.Extraction
 import com.anjo.spacetraders.api.RouteWaypoint
+import com.anjo.spacetraders.api.ShipCargo
+import com.anjo.spacetraders.api.ShipPart
 import com.anjo.spacetraders.api.SurveyResult
 import com.anjo.spacetraders.api.TradeResult
 import com.anjo.spacetraders.api.Transaction
+import com.anjo.spacetraders.presentation.botTasks
+import com.anjo.spacetraders.ui.credits
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import kotlinx.serialization.json.Json
@@ -73,6 +77,60 @@ class FlightAppTest : StartedAppTest() {
             waitForText("Extracted 7 units of iron ore")
             sent("POST /api/fleet/ORION-1/extract-from-waypoint") shouldBe listOf(Json.encodeToString(ExtractRequest(survey)))
         }
+    }
+
+    @Test
+    fun `should repair the ship when the price is accepted`() {
+        backend
+            .on("GET /api/fleet/ORION-1", Samples.wornShip)
+            .on("GET /api/fleet/ORION-1/repair", Transaction(1_250))
+            .on("POST /api/fleet/ORION-1/repair", "{}")
+            .on("GET /api/solar-system/X1-UA6/waypoints/X1-UA6-A1", Samples.waypoint)
+        startedApp {
+            openShip()
+            click("Repair")
+            waitForText("The repair costs ${credits(1_250)}.")
+            sent("POST /api/fleet/ORION-1/repair") shouldHaveSize 0
+            runOnUiThread { onAllNodesWithText("Repair")[1].performClick() }
+
+            // then
+            waitForText("ORION-1 is repaired")
+            sent("POST /api/fleet/ORION-1/repair") shouldHaveSize 1
+        }
+    }
+
+    @Test
+    fun `should leave the ship screen when the ship is scrapped`() {
+        backend
+            .on("GET /api/fleet/ORION-1", Samples.wornShip)
+            .on("GET /api/fleet/ORION-1/scrap", Transaction(9_000))
+            .on("POST /api/fleet/ORION-1/scrap", "{}")
+            .on("DELETE /api/automation/bots/ORION-1", "")
+            .on("GET /api/solar-system/X1-UA6/waypoints/X1-UA6-A1", Samples.waypoint)
+        startedApp {
+            openShip()
+            click("Scrap the ship")
+            waitForText("gone for good")
+            sent("POST /api/fleet/ORION-1/scrap") shouldHaveSize 0
+            runOnUiThread { onAllNodesWithText("Scrap the ship")[1].performClick() }
+
+            // then
+            waitForText("Choose a ship to fly it")
+            sent("POST /api/fleet/ORION-1/scrap") shouldHaveSize 1
+        }
+    }
+
+    @Test
+    fun `should offer only the tasks the ship can do`() {
+        // given
+        val siphon = ShipPart("MOUNT_GAS_SIPHON_I", "Gas Siphon I")
+        val probe = Samples.ship.copy(cargo = ShipCargo(0, 0, emptyList()), mounts = emptyList())
+
+        // then
+        botTasks(probe).map { it.symbol } shouldBe listOf("TRADING")
+        botTasks(Samples.ship).map { it.symbol } shouldBe listOf("CONTRACTS", "MINING", "TRADING", "JUMP_TRADING")
+        botTasks(Samples.ship.copy(mounts = listOf(siphon), cargo = ShipCargo(160, 0, emptyList()))).map { it.symbol } shouldBe
+            listOf("CONTRACTS", "SIPHONING", "REFINING", "TRADING", "JUMP_TRADING")
     }
 
     @Test

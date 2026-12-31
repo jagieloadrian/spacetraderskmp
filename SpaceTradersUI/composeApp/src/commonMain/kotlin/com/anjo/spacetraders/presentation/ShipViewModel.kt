@@ -6,6 +6,8 @@ import com.anjo.spacetraders.api.GameApi
 import com.anjo.spacetraders.api.Ship
 import com.anjo.spacetraders.api.Survey
 import com.anjo.spacetraders.api.SystemWaypoint
+import com.anjo.spacetraders.api.Trait
+import com.anjo.spacetraders.api.Transaction
 import com.anjo.spacetraders.ui.Loadable
 import com.anjo.spacetraders.ui.credits
 import com.anjo.spacetraders.ui.readable
@@ -20,6 +22,12 @@ data class ShipState(
     val ship: Ship,
     val surveys: List<Survey> = emptyList(),
     val bot: Bot? = null,
+    val atShipyard: Boolean = false,
+)
+
+data class ServiceOffer(
+    val isScrap: Boolean,
+    val price: Long,
 )
 
 class ShipViewModel(
@@ -32,6 +40,11 @@ class ShipViewModel(
     private var surveys = emptyList<Survey>()
 
     val state: StateFlow<Loadable<ShipState>> = mutableState.asStateFlow()
+    private val mutableOffer = MutableStateFlow<ServiceOffer?>(null)
+    private val mutableScrapped = MutableStateFlow(false)
+
+    val offer: StateFlow<ServiceOffer?> = mutableOffer.asStateFlow()
+    val scrapped: StateFlow<Boolean> = mutableScrapped.asStateFlow()
     val jumps: StateFlow<List<String>> = mutableJumps.asStateFlow()
 
     fun refresh() = load(mutableState, ::fetch)
@@ -45,6 +58,33 @@ class ShipViewModel(
 
     fun closeJumps() {
         mutableJumps.value = emptyList()
+    }
+
+    fun askForRepair() = ask(isScrap = false) { api.repairPrice(symbol) }
+
+    fun askForScrap() = ask(isScrap = true) { api.scrapPrice(symbol) }
+
+    fun closeOffer() {
+        mutableOffer.value = null
+    }
+
+    fun repair() = change(tr("{0} is repaired", symbol)) { docked { api.repair(symbol) } }
+
+    fun scrap() =
+        perform {
+            api.stopBot(symbol)
+            docked { api.scrap(symbol) }
+            mutableScrapped.value = true
+            null
+        }
+
+    private fun ask(
+        isScrap: Boolean,
+        price: suspend () -> Transaction,
+    ) = perform {
+        mutableOffer.value = ServiceOffer(isScrap, docked { price() }.totalPrice)
+        refresh()
+        null
     }
 
     fun warp(waypoint: String) = change(tr("Warping to {0}", waypoint)) { inOrbit { api.warp(symbol, waypoint) } }
@@ -126,7 +166,8 @@ class ShipViewModel(
     private suspend fun fetch(): ShipState {
         val ship = api.ship(symbol)
         surveys = surveys.filter { it.expiration > clock.now() && it.symbol == ship.nav.waypointSymbol }
-        return ShipState(ship, surveys, api.bots().firstOrNull { it.shipSymbol == symbol })
+        val bot = api.bots().firstOrNull { it.shipSymbol == symbol }
+        return ShipState(ship, surveys, bot, !ship.nav.isInTransit && api.waypoint(ship.nav.waypointSymbol).hasTrait(Trait.SHIPYARD))
     }
 
     companion object {

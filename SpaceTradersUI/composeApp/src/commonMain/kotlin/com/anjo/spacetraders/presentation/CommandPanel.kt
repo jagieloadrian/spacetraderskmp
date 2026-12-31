@@ -60,6 +60,7 @@ import spacetradersui.composeapp.generated.resources.ic_fleet
 import kotlin.time.Clock
 
 const val CONTRACT_TASK = "CONTRACTS"
+private const val REFINING_BATCH = 100
 private const val FLYING_STEP = 3
 private const val LISTED_SHIPS = 6
 private val PANEL_WIDTH = 304.dp
@@ -224,7 +225,7 @@ fun NextStepSection(
                 var choosing by remember { mutableStateOf(false) }
                 Text(tr("{0} waits for orders. A bot can earn credits with it.", step.ship.symbol))
                 Button(onClick = { choosing = true }) { Text(tr("Choose a bot for {0}", step.ship.symbol)) }
-                if (choosing) BotDialog(step.ship.symbol, { actions.startBot(step.ship.symbol, it) }) { choosing = false }
+                if (choosing) BotDialog(step.ship, { actions.startBot(step.ship.symbol, it) }) { choosing = false }
             }
 
             is NextStep.BuyShip -> {
@@ -300,32 +301,48 @@ private fun BotOffer(
 
 @Composable
 fun BotDialog(
-    ship: String,
+    ship: Ship,
     onChoose: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     ChoiceDialog(
-        tr("Choose a task for {0}", ship),
-        listOf(
-            Choice(
-                CONTRACT_TASK,
-                tr("Contracts"),
-                tr("Accepts contracts, buys or mines the goods and delivers them. Needs a cargo hold."),
-            ),
-            Choice(
-                "MINING",
-                tr("Mining"),
-                tr("Extracts ore, delivers it to a contract or sells it. Needs a mining laser and a cargo hold."),
-            ),
-            Choice(
-                "TRADING",
-                tr("Trading"),
-                tr("Buys goods where they are cheap and sells them for more. A ship without a cargo hold records prices."),
-            ),
-        ),
+        tr("Choose a task for {0}", ship.symbol),
+        botTasks(ship),
         tr("No task matches the filter"),
         onChoose,
         onDismiss,
+    )
+}
+
+fun botTasks(ship: Ship): List<Choice> {
+    val hasHold = ship.cargo.capacity > 0
+    val hasRefinery = ship.modules.any { "REFINERY" in it.symbol } && ship.cargo.capacity >= REFINING_BATCH
+    val hasSiphon = hasHold && ship.mounts.any { it.symbol.startsWith("MOUNT_GAS_SIPHON") }
+    return listOfNotNull(
+        Choice(CONTRACT_TASK, tr("Contracts"), tr("Accepts contracts, buys or mines the goods and delivers them.")).takeIf { hasHold },
+        Choice("MINING", tr("Mining"), tr("Extracts ore, delivers it to a contract or sells it.")).takeIf { hasHold && ship.canExtract },
+        Choice("SIPHONING", tr("Siphoning"), tr("Collects gas at a gas giant and sells it.")).takeIf { hasSiphon },
+        Choice(
+            "REFINING",
+            tr("Refining"),
+            tr("Takes ore from your mining ships and makes 10 units of metal from 100. Ore alone usually sells for more."),
+        ).takeIf { hasRefinery },
+        Choice(
+            "TRADING",
+            tr("Trading"),
+            if (hasHold) {
+                tr(
+                    "Buys goods where they are cheap and sells them for more.",
+                )
+            } else {
+                tr("Records the prices of all markets in this system.")
+            },
+        ),
+        Choice(
+            "JUMP_TRADING",
+            tr("Trading between systems"),
+            tr("Trades through jump gates and describes new places. A jump costs about 11 000 credits and needs an open gate."),
+        ).takeIf { hasHold },
     )
 }
 

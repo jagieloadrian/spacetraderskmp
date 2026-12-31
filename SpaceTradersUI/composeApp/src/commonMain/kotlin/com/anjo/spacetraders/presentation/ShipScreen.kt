@@ -21,6 +21,7 @@ import com.anjo.spacetraders.ui.Accent
 import com.anjo.spacetraders.ui.ActionRow
 import com.anjo.spacetraders.ui.Choice
 import com.anjo.spacetraders.ui.ChoiceDialog
+import com.anjo.spacetraders.ui.ConfirmDialog
 import com.anjo.spacetraders.ui.ItemRow
 import com.anjo.spacetraders.ui.Loadable
 import com.anjo.spacetraders.ui.LoadableContent
@@ -32,6 +33,7 @@ import com.anjo.spacetraders.ui.StatusTag
 import com.anjo.spacetraders.ui.SymbolDialog
 import com.anjo.spacetraders.ui.UnitsDialog
 import com.anjo.spacetraders.ui.WaypointKind
+import com.anjo.spacetraders.ui.credits
 import com.anjo.spacetraders.ui.formatRemaining
 import com.anjo.spacetraders.ui.nameOf
 import com.anjo.spacetraders.ui.readable
@@ -44,6 +46,8 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 private val FLIGHT_MODES = listOf("DRIFT", "STEALTH", "CRUISE", "BURN")
+private const val PERCENT = 100
+private const val LOW_CONDITION = 50
 private val REFINED_GOODS =
     listOf("IRON", "COPPER", "SILVER", "GOLD", "ALUMINUM", "PLATINUM", "URANITE", "MERITIUM", "FUEL")
 
@@ -55,7 +59,7 @@ fun ShipContent(
     onOpenMap: () -> Unit,
     clock: Clock = Clock.System,
 ) {
-    LoadableContent(state, actions::refresh) { (ship, surveys, bot) ->
+    LoadableContent(state, actions::refresh) { (ship, surveys, bot, atShipyard) ->
         val arrival = ship.nav.route.arrival
         if (ship.nav.isInTransit) {
             LaunchedEffect(arrival) {
@@ -66,9 +70,10 @@ fun ShipContent(
         ScreenColumn {
             NavigationSection(ship, actions, onOpenWaypoint, onOpenMap, clock)
             CargoSection(ship, actions)
-            BotSection(ship.symbol, bot, actions)
+            BotSection(ship, bot, actions)
             if (!ship.nav.isInTransit) WorkSection(ship, surveys, actions, clock)
             EquipmentSection(ship, actions::remove)
+            ServiceSection(ship, atShipyard, actions)
         }
     }
 }
@@ -212,7 +217,7 @@ private fun WorkSection(
 
 @Composable
 private fun BotSection(
-    ship: String,
+    ship: Ship,
     bot: Bot?,
     actions: ShipViewModel,
 ) {
@@ -230,6 +235,58 @@ private fun BotSection(
         }
     }
     if (choosing) BotDialog(ship, actions::startBot) { choosing = false }
+}
+
+@Composable
+private fun ServiceSection(
+    ship: Ship,
+    atShipyard: Boolean,
+    actions: ShipViewModel,
+) {
+    Section(tr("Technical state")) {
+        ConditionMeter(tr("Frame"), ship.frame.condition)
+        ConditionMeter(tr("Reactor"), ship.reactor.condition)
+        ConditionMeter(tr("Engine"), ship.engine.condition)
+        if (atShipyard) {
+            ActionRow {
+                if (ship.isWorn) FilledTonalButton(onClick = actions::askForRepair) { Text(tr("Repair")) }
+                OutlinedButton(onClick = actions::askForScrap) { Text(tr("Scrap the ship")) }
+            }
+            if (!ship.isWorn) Note(tr("The ship needs no repair."))
+        } else {
+            Note(tr("Fly to a shipyard to repair or scrap the ship."))
+        }
+    }
+}
+
+@Composable
+private fun ConditionMeter(
+    label: String,
+    condition: Double,
+) {
+    val percent = (condition * PERCENT).toInt()
+    Meter(label, percent, PERCENT, if (percent < LOW_CONDITION) Accent.red else Accent.green)
+}
+
+private val Ship.isWorn get() = listOf(frame, reactor, engine).any { it.condition < 1 }
+
+@Composable
+fun ServiceDialog(
+    ship: String,
+    offer: ServiceOffer,
+    actions: ShipViewModel,
+) {
+    ConfirmDialog(
+        if (offer.isScrap) tr("Scrap {0}?", ship) else tr("Repair {0}?", ship),
+        if (offer.isScrap) {
+            tr("You get {0}. The ship and its cargo are gone for good.", credits(offer.price))
+        } else {
+            tr("The repair costs {0}.", credits(offer.price))
+        },
+        if (offer.isScrap) tr("Scrap the ship") else tr("Repair"),
+        if (offer.isScrap) actions::scrap else actions::repair,
+        actions::closeOffer,
+    )
 }
 
 @Composable

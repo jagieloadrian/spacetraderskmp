@@ -46,6 +46,7 @@ import com.anjo.spacetraders.presentation.HomeContent
 import com.anjo.spacetraders.presentation.HomeViewModel
 import com.anjo.spacetraders.presentation.JumpDialog
 import com.anjo.spacetraders.presentation.MapFilter
+import com.anjo.spacetraders.presentation.ServiceDialog
 import com.anjo.spacetraders.presentation.ShipContent
 import com.anjo.spacetraders.presentation.ShipViewModel
 import com.anjo.spacetraders.presentation.SystemContent
@@ -246,6 +247,15 @@ private fun Screens(
                 val model = viewModel { ShipViewModel(api, symbol) }
                 val state by model.state.collectAsStateWithLifecycle()
                 val jumps by model.jumps.collectAsStateWithLifecycle()
+                val offer by model.offer.collectAsStateWithLifecycle()
+                val scrapped by model.scrapped.collectAsStateWithLifecycle()
+                val shell = LocalShell.current
+                LaunchedEffect(scrapped) {
+                    if (scrapped) {
+                        shell.command.reload()
+                        shell.onBack?.invoke()
+                    }
+                }
                 ModelScreen(symbol, model, model::refresh) {
                     ShipContent(
                         state,
@@ -253,6 +263,7 @@ private fun Screens(
                         ::openWaypoint,
                         onOpenMap = { navigation.navigate(SystemRoute(state.systemOfShip() ?: return@ShipContent, symbol)) },
                     )
+                    offer?.let { ServiceDialog(symbol, it, model) }
                     if (jumps.isNotEmpty()) JumpDialog(jumps, model::jump, model::closeJumps)
                 }
             }

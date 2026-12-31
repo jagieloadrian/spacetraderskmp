@@ -2,6 +2,52 @@ package com.anjo.spacetraders.ui
 
 val POLISH_MESSAGES =
     mapOf(
+        "Technical state" to
+            "Stan techniczny",
+        "Frame" to
+            "Kadłub",
+        "Reactor" to
+            "Reaktor",
+        "Engine" to
+            "Silnik",
+        "Repair" to
+            "Napraw",
+        "Scrap the ship" to
+            "Zezłomuj statek",
+        "The ship needs no repair." to
+            "Statek nie wymaga naprawy.",
+        "Fly to a shipyard to repair or scrap the ship." to
+            "Leć do stoczni, żeby naprawić albo zezłomować statek.",
+        "Repair {0}?" to
+            "Naprawić {0}?",
+        "Scrap {0}?" to
+            "Zezłomować {0}?",
+        "You get {0}. The ship and its cargo are gone for good." to
+            "Dostaniesz {0}. Statek i jego ładunek znikną na zawsze.",
+        "The repair costs {0}." to
+            "Naprawa kosztuje {0}.",
+        "{0} is repaired" to
+            "{0} naprawiony",
+        "Accepts contracts, buys or mines the goods and delivers them." to
+            "Przyjmuje kontrakty, kupuje lub wydobywa towar i go dostarcza.",
+        "Extracts ore, delivers it to a contract or sells it." to
+            "Wydobywa rudę, dostarcza ją do kontraktu albo sprzedaje.",
+        "Siphoning" to
+            "Zbieranie gazu",
+        "Collects gas at a gas giant and sells it." to
+            "Zbiera gaz przy gazowym olbrzymie i go sprzedaje.",
+        "Refining" to
+            "Rafinacja",
+        "Takes ore from your mining ships and makes 10 units of metal from 100. Ore alone usually sells for more." to
+            "Bierze rudę od twoich statków górniczych i ze 100 jednostek robi 10 metalu. Sama ruda zwykle daje większy zysk.",
+        "Buys goods where they are cheap and sells them for more." to
+            "Kupuje towary tam, gdzie są tanie, i sprzedaje drożej.",
+        "Records the prices of all markets in this system." to
+            "Zapisuje ceny na wszystkich rynkach układu.",
+        "Trading between systems" to
+            "Handel między układami",
+        "Trades through jump gates and describes new places. A jump costs about 11 000 credits and needs an open gate." to
+            "Handluje przez wrota skokowe i opisuje nowe miejsca. Skok kosztuje około 11 000 kredytów i wymaga otwartych wrót.",
         "{0} is on its way." to "{0} jest w drodze.",
         "Signed in. You can close this tab and return to Space Traders." to
             "Zalogowano. Możesz zamknąć tę kartę i wrócić do Space Traders.",
@@ -106,8 +152,6 @@ val POLISH_MESSAGES =
         "A ship that is here can jump to these places. Open its screen to jump." to
             "Statek, który tu jest, może skoczyć do tych miejsc. Skok uruchomisz na ekranie statku.",
         "Accept contract" to "Przyjmij kontrakt",
-        "Accepts contracts, buys or mines the goods and delivers them. Needs a cargo hold." to
-            "Przyjmuje kontrakty, kupuje lub wydobywa towar i go dostarcza. Statek musi mieć ładownię.",
         "Account token" to "Token konta",
         "Agent {0}" to "Firma {0}",
         "Agent {0} is registered" to "Firma {0} jest zarejestrowana",
@@ -123,8 +167,6 @@ val POLISH_MESSAGES =
         "Buy ship" to "Kup statek",
         "Buy ships and change their equipment." to "Kupisz statki i zmienisz ich wyposażenie.",
         "Buy {0}?" to "Kupić: {0}?",
-        "Buys goods where they are cheap and sells them for more. A ship without a cargo hold records prices." to
-            "Kupuje towary tam, gdzie są tanie, i sprzedaje drożej. Statek bez ładowni zapisuje ceny.",
         "Cancel" to "Anuluj",
         "Cargo" to "Ładunek",
         "Cargo of {0}" to "Ładunek statku {0}",
@@ -181,8 +223,6 @@ val POLISH_MESSAGES =
         "Extracted {0} units of {1}" to "Wydobyto: {1}, {0} szt.",
         "Extraction" to "Wydobycie",
         "Extracts ore from asteroids." to "Wydobywa rudę z asteroid.",
-        "Extracts ore, delivers it to a contract or sells it. Needs a mining laser and a cargo hold." to
-            "Wydobywa rudę, dostarcza ją do kontraktu lub sprzedaje. Statek musi mieć laser górniczy i ładownię.",
         "Faction" to "Frakcja",
         "Filter" to "Filtr",
         "Finds the best deposits for mining ships." to "Szuka najlepszych złóż dla statków górniczych.",
@@ -379,6 +419,18 @@ val POLISH_GAME_MESSAGES =
         "Sold cargo at {0} for {1}" to "Sprzedano ładunek w {0} za {1}",
         "No market in this system buys {0}" to "Żaden rynek w tym układzie nie skupuje towaru: {0}",
         "Dropped {0}, no market in this system buys it" to "Wyrzucono towar, którego żaden rynek tu nie skupuje: {0}",
+        "The ship needs a gas siphon and a cargo hold" to "Statek potrzebuje zbieracza gazu i ładowni",
+        "This system has no gas giant" to "W tym układzie nie ma gazowego olbrzyma",
+        "Siphoned {0} {1}, cargo {2} of {3}" to "Zebrano: {1}, {0} szt., ładunek {2} z {3}",
+        "The ship needs a refinery and a hold for {0} units" to "Statek potrzebuje rafinerii i ładowni na {0} jednostek",
+        "Refined {0} {1} from {2} {3}" to "Przerobiono: {3}, {2} szt., na towar: {1}, {0} szt.",
+        "Waiting for goods to refine from your mining ships" to "Czeka na surowiec od twoich statków górniczych",
+        "Took {0} {1} from {2}" to "Przejęto: {1}, {0} szt., od {2}",
+        "This system has no jump gate" to "W tym układzie nie ma wrót skokowych",
+        "No open jump gate is connected to {0}" to "Z {0} nie łączą się żadne otwarte wrota",
+        "Jumped to {0}" to "Skok do układu {0}",
+        "Not enough credits for a jump" to "Za mało kredytów na skok",
+        "Charted {0}" to "Opisano miejsce {0}",
         "The ship needs a mining laser and a cargo hold" to "Statek potrzebuje lasera górniczego i ładowni",
         "This system has no asteroid to mine" to "W tym układzie nie ma asteroidy do wydobycia",
         "The hold is full of equipment" to "Ładownia jest pełna wyposażenia",
@@ -433,6 +485,9 @@ val POLISH_SYMBOLS =
         "CONTRACTS" to "Kontrakty",
         "MINING" to "Wydobycie",
         "TRADING" to "Handel",
+        "SIPHONING" to "Zbieranie gazu",
+        "REFINING" to "Rafinacja",
+        "JUMP_TRADING" to "Handel między układami",
         "PROCUREMENT" to "Dostawa",
         "TRANSPORT" to "Transport",
         "SHUTTLE" to "Przewóz",

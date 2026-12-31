@@ -113,6 +113,14 @@ class GameApi(
 
     suspend fun refuel(ship: String): TradeResult = call(HttpMethod.Post, "fleet", ship, "refuel-ship") { json(JsonObject(emptyMap())) }
 
+    suspend fun repairPrice(ship: String): Transaction = call(HttpMethod.Get, "fleet", ship, "repair")
+
+    suspend fun repair(ship: String) = shipAction(ship, "repair")
+
+    suspend fun scrapPrice(ship: String): Transaction = call(HttpMethod.Get, "fleet", ship, "scrap")
+
+    suspend fun scrap(ship: String) = shipAction(ship, "scrap")
+
     suspend fun jettison(
         ship: String,
         cargo: CargoRequest,

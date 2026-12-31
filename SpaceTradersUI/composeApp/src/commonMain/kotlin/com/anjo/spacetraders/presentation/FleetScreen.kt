@@ -58,15 +58,15 @@ fun FleetContent(
         }
     }
     LoadableContent(state, actions::refresh) { fleet ->
-        var starting by remember { mutableStateOf<String?>(null) }
+        var starting by remember { mutableStateOf<Ship?>(null) }
         if (fleet.ships.isEmpty()) {
             MessageState(tr("No ships"), tr("Buy a ship at a shipyard. The map can show the shipyards."))
         } else {
             ScreenList(fleet.duties, { it.ship.symbol }, header = lostBots(fleet, actions::stop)) { duty ->
-                ShipCard(duty, clock, { onOpenShip(duty.ship.symbol) }, { starting = duty.ship.symbol }, { actions.stop(duty.ship.symbol) })
+                ShipCard(duty, clock, { onOpenShip(duty.ship.symbol) }, { starting = duty.ship }, { actions.stop(duty.ship.symbol) })
             }
         }
-        starting?.let { ship -> BotDialog(ship, { actions.start(ship, it) }) { starting = null } }
+        starting?.let { ship -> BotDialog(ship, { actions.start(ship.symbol, it) }) { starting = null } }
     }
 }
 

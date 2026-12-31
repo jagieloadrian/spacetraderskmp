@@ -106,8 +106,14 @@ private fun home(player: Player): @Composable () -> Unit =
 private val fleetScreen: @Composable () -> Unit =
     { FleetContent(Loadable.Ready(FleetState(fleet, Samples.bots)), FleetViewModel(unusedApi), {}, Samples.clock) }
 
-private fun ship(ship: Ship): @Composable () -> Unit =
-    { ShipContent(Loadable.Ready(ShipState(ship, listOf(Samples.survey))), shipModel, {}, {}, Samples.clock) }
+private fun ship(
+    ship: Ship,
+    atShipyard: Boolean = false,
+): @Composable () -> Unit =
+    {
+        val state = ShipState(ship, listOf(Samples.survey), atShipyard = atShipyard)
+        ShipContent(Loadable.Ready(state), shipModel, {}, {}, Samples.clock)
+    }
 
 private fun system(selected: String?): @Composable () -> Unit =
     {
@@ -139,6 +145,7 @@ private val SCREENS: Map<String, @Composable () -> Unit> =
         "ship" to ship(Samples.ship),
         "ship-docked" to ship(Samples.dockedShip),
         "ship-mining" to ship(Samples.miningShip),
+        "ship-worn" to ship(Samples.wornShip, atShipyard = true),
         "ship-flying" to ship(Samples.flyingShip),
         "systems" to { GalaxyContent(Loadable.Ready(GalaxyState(Samples.galaxy, 8_498, listOf(Samples.ship))), {}, {}, {}) },
         "system" to system(null),

@@ -111,6 +111,15 @@ data class Ship(
     val mounts: List<ShipPart>,
     val cargo: ShipCargo,
     val fuel: ShipFuel,
+    val frame: ShipComponent = ShipComponent(),
+    val reactor: ShipComponent = ShipComponent(),
+    val engine: ShipComponent = ShipComponent(),
+)
+
+@Serializable
+data class ShipComponent(
+    val condition: Double = 1.0,
+    val integrity: Double = 1.0,
 )
 
 @Serializable

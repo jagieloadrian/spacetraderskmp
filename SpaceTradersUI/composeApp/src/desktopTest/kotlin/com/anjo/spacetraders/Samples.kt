@@ -19,6 +19,7 @@ import com.anjo.spacetraders.api.ServerResets
 import com.anjo.spacetraders.api.ServerStatus
 import com.anjo.spacetraders.api.Ship
 import com.anjo.spacetraders.api.ShipCargo
+import com.anjo.spacetraders.api.ShipComponent
 import com.anjo.spacetraders.api.ShipFuel
 import com.anjo.spacetraders.api.ShipNav
 import com.anjo.spacetraders.api.ShipOffer
@@ -160,6 +161,8 @@ object Samples {
         emptyShip.copy(
             nav = emptyShip.nav.copy(route = emptyShip.nav.route.copy(destination = RouteWaypoint("X1-UA6-H50", "ASTEROID", 40, 0))),
         )
+
+    val wornShip = miningShip.copy(frame = ShipComponent(0.86), engine = ShipComponent(0.42))
 
     val bots =
         listOf(
