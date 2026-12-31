@@ -1,5 +1,13 @@
 # Project status
 
+## Completed (2026-12-31, publication jobs and new bots, branch `feature-14/roadmap`)
+
+- Every pull request builds the local edition, starts it, registers an agent and runs a bot (`smoke-test.sh`).
+- A release checks that `compose.yaml` from the release starts without signing in to the registry.
+- `docs/publishing.md` lists the steps that need the owner of the repository.
+- New bots: `SIPHONING`, `REFINING` and `JUMP_TRADING`. The choice of a task shows only what the ship can do.
+- The ship screen shows the technical state and, at a shipyard, repairs or scraps the ship after a confirmation with the price.
+
 ## Completed (2026-12-31, player flow, branch `feature-14/roadmap`)
 
 - The player flow is drawn in `docs/ux-flow.svg`; `docs/ux-flow.md` lists the review findings and the deliberate deviations.
@@ -137,7 +145,10 @@
 - GitHub Pages is published only when the variable `BACKEND_URL` is set, because the page is useless without a service.
 - The web image is not published, because the OIDC settings are built into it.
 - A bot step looks at the ship and does the next action, so bots keep no progress of their own and continue after a restart.
-- Bots stay inside one system and never buy ships, modules or mounts.
+- Bots never buy ships, modules or mounts. Only `JUMP_TRADING` leaves the system.
+- `JUMP_TRADING` uses only prices of markets the atlas knows. A price of an uncharted place made it jump back and forth.
+- `JUMP_TRADING` goes scouting only when no known route is profitable, because every jump costs one antimatter.
+- `REFINING` takes ore from own mining ships, because a refining freighter has no laser. 10 units of metal usually earn less than 100 units of ore.
 - A trading bot spends at most half of the credits on one purchase.
 - Goods are dropped only when they were extracted and no market in the system buys them.
 - An optional `@AgentToken` is `null` when the user has no agent, a required one answers 404.
@@ -173,11 +184,8 @@
 ## Next steps
 
 - Version 2.4.0 is announced on the staging site. Compare again when the official server runs it.
-- The quick start works for others after the first release tag, when the GHCR packages `spacetraders-local` and `spacetraders-server` are public.
-- Set the repository variables and the Pages source before the first push to `main` that should publish the web UI.
+- Publish: follow `docs/publishing.md` (push, pull request, variables, tag, public packages). Nothing has been pushed yet.
 - A HelmRelease for the homelab cluster does not exist.
-- Trade routes between systems, siphoning and refining have no bot.
-- Scrapping and repairing ships have endpoints but no screen.
 - Register an agent with a real `AccountToken` once. The spec defines `ships` in the response but lists `ship` as required, so the real field name is unconfirmed.
 - Create the Authentik provider in the infra repository: group `spacetraders-user`, `groups` in the access token.
 - First workflow run on GitHub has not been observed yet — check Actions tab after push.

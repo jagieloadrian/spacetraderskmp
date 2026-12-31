@@ -200,6 +200,8 @@ The probes are `/health/live` and `/health/ready`.
 
 ### GitHub Actions
 
+The steps for the first publication are in [docs/publishing.md](docs/publishing.md).
+
 | Trigger | Result |
 |---------|--------|
 | Push to `main` | Image `ghcr.io/<owner>/spacetraders-service:main-<time>-<commit>`. |
@@ -219,9 +221,13 @@ The service can play for a ship. The "Start bot" button of a ship or `/api/autom
 |------|-----------|------|
 | `CONTRACTS` | Accepts or negotiates a contract, buys or mines the goods, delivers them and collects the payment. | Cargo hold; a mining laser when no market sells the good. |
 | `MINING` | Surveys when the ship has a surveyor, extracts, delivers to an active contract and sells the rest. | Mining laser and cargo hold. |
+| `SIPHONING` | Collects gas at the nearest gas giant, delivers it to an active contract and sells the rest. | Gas siphon and cargo hold. |
+| `REFINING` | Makes 10 units of metal or fuel from 100 units of ore or hydrocarbon and sells them. Extracts by itself or takes the ore from your mining ships in the same system. | Refinery and a hold for 100 units. |
 | `TRADING` | Buys and sells on the most profitable known route within the system, using at most half of the credits. | Cargo hold. A ship without one records market prices. |
+| `JUMP_TRADING` | Trades also with the systems behind the jump gate when the profit pays for the jump (one antimatter, about 11 000 credits). Visits a new system, charts it and records its prices only when no route at home is profitable. | Cargo hold and a finished jump gate. |
 
-Bots work in the system where the ship is, continue after a restart of the service and share the request limit with
+Refining rarely pays: 100 units of ore usually sell for more than 10 units of metal. All bots except `JUMP_TRADING` stay in
+the system where the ship is. Bots continue after a restart of the service and share the request limit with
 the UI. The screen also turns on automatic registration, which registers the same callsign after a server reset.
 
 ## Tokens
