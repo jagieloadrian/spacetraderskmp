@@ -1,6 +1,6 @@
 package com.anjo.spacetradersservice.automation
 
-import com.anjo.spacetradersservice.exception.parseGameError
+import com.anjo.spacetradersservice.exception.gameMessageOf
 import com.anjo.spacetradersservice.generated.models.ShipNavStatus
 import com.anjo.spacetradersservice.model.BotTask
 import com.anjo.spacetradersservice.service.RegisteredAgentService
@@ -91,7 +91,7 @@ class BotRunner(
             }
 
             else -> {
-                BotStep("The game refused: ${parseGameError(response, objectMapper).message}", RETRY_WAIT)
+                BotStep("The game refused: ${gameMessageOf(response, objectMapper)}", RETRY_WAIT)
             }
         }
 }

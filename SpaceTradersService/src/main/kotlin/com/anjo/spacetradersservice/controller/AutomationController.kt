@@ -3,8 +3,10 @@ package com.anjo.spacetradersservice.controller
 import com.anjo.spacetradersservice.automation.BotService
 import com.anjo.spacetradersservice.automation.ResetService
 import com.anjo.spacetradersservice.configuration.AgentToken
-import com.anjo.spacetradersservice.model.BotTask
-import com.anjo.spacetradersservice.model.ShipBot
+import com.anjo.spacetradersservice.model.dto.BotRequest
+import com.anjo.spacetradersservice.model.dto.BotResponse
+import com.anjo.spacetradersservice.model.dto.RegistrationSettings
+import com.anjo.spacetradersservice.model.dto.toResponse
 import com.anjo.spacetradersservice.service.AgentsService
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -16,25 +18,6 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import java.security.Principal
-import java.time.Instant
-
-data class BotRequest(
-    val task: BotTask,
-)
-
-data class BotResponse(
-    val shipSymbol: String,
-    val task: BotTask,
-    val active: Boolean,
-    val status: String,
-    val updatedAt: Instant,
-)
-
-data class RegistrationSettings(
-    val enabled: Boolean,
-    val symbol: String? = null,
-    val faction: String? = null,
-)
 
 @RestController
 @RequestMapping("/api/automation")
@@ -82,6 +65,4 @@ class AutomationController(
     suspend fun disableRegistration(principal: Principal) {
         resetService.disable(principal.name)
     }
-
-    private fun ShipBot.toResponse() = BotResponse(shipSymbol, task, active, status, updatedAt)
 }

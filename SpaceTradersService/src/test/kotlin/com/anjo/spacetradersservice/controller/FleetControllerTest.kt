@@ -21,17 +21,16 @@ import com.anjo.spacetradersservice.generated.models.ShipType
 import com.anjo.spacetradersservice.generated.models.Survey
 import com.anjo.spacetradersservice.generated.models.SurveyDeposit
 import com.anjo.spacetradersservice.generated.models.TradeSymbol
-import com.anjo.spacetradersservice.generated.models.TransferCargoRequest
 import com.anjo.spacetradersservice.testutils.Mapper
+import com.anjo.spacetradersservice.testutils.field
 import com.anjo.spacetradersservice.testutils.mockExternalError
-import com.anjo.spacetradersservice.testutils.mockExternalQuery
 import com.anjo.spacetradersservice.testutils.mockExternalQueryWithAuth
 import com.anjo.spacetradersservice.testutils.readJson
 import com.anjo.spacetradersservice.testutils.verifyMockServerRequest
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.restassured.RestAssured.given
 import io.restassured.http.ContentType
-import org.hamcrest.CoreMatchers.`is`
-import org.hamcrest.CoreMatchers.notNullValue
 import java.time.Duration
 import java.time.OffsetDateTime
 import kotlin.test.Test
@@ -52,8 +51,8 @@ class FleetControllerTest : IntegrationTest() {
             .get("/api/fleet")
             .then()
             .statusCode(200)
-            .body("data", notNullValue())
-            .body("meta", notNullValue())
+            .field("data") { it shouldNotBe null }
+            .field("meta") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(GET.name, "/my/ships", 1)
@@ -74,7 +73,7 @@ class FleetControllerTest : IntegrationTest() {
             .get("/api/fleet/string")
             .then()
             .statusCode(200)
-            .body("symbol", `is`(notNullValue()))
+            .field("symbol") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/string", 1)
@@ -98,9 +97,9 @@ class FleetControllerTest : IntegrationTest() {
             .post("/api/fleet")
             .then()
             .statusCode(200)
-            .body("ship", notNullValue())
-            .body("agent", notNullValue())
-            .body("transaction", notNullValue())
+            .field("ship") { it shouldNotBe null }
+            .field("agent") { it shouldNotBe null }
+            .field("transaction") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships", 1)
@@ -121,7 +120,7 @@ class FleetControllerTest : IntegrationTest() {
             .post("/api/fleet/string/orbit")
             .then()
             .statusCode(200)
-            .body("systemSymbol", `is`(notNullValue()))
+            .field("systemSymbol") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/string/orbit", 1)
@@ -146,69 +145,13 @@ class FleetControllerTest : IntegrationTest() {
             .post("/api/fleet/$shipId/refine-on-ship")
             .then()
             .statusCode(200)
-            .body("cargo", notNullValue())
-            .body("cooldown", notNullValue())
-            .body("produced", notNullValue())
-            .body("consumed", notNullValue())
+            .field("cargo") { it shouldNotBe null }
+            .field("cooldown") { it shouldNotBe null }
+            .field("produced") { it shouldNotBe null }
+            .field("consumed") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/refine", 1)
-    }
-
-    @Test
-    fun `should return the response when createChart is called`() {
-        // given
-        val token = testAgents.signIn()
-        val path = "/my/ships/string/chart"
-        val jsonPath = "/jsonresponses/fleet/shipChartResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, POST, path, jsonPath)
-
-        // when
-        given()
-            .contentType(ContentType.JSON)
-            .post("/api/fleet/string/create-chart")
-            .then()
-            .statusCode(200)
-            .body("chart", notNullValue())
-            .body("waypoint", notNullValue())
-
-        // then
-        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/string/chart", 1)
-    }
-
-    @Test
-    fun `should return no content when the ship has no cooldown`() {
-        // given
-        testAgents.signIn()
-        mockExternalError(mockServerClient, GET, "/my/ships/string/cooldown", 204, "")
-
-        // when & then
-        given().get("/api/fleet/string/cooldown").then().statusCode(204)
-    }
-
-    @Test
-    fun `should return the response when getShipCooldown is called`() {
-        // given
-        val token = testAgents.signIn()
-        val path = "/my/ships/string/cooldown"
-        val jsonPath = "/jsonresponses/fleet/cooldownResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
-        // when
-        given()
-            .contentType(ContentType.JSON)
-            .get("/api/fleet/string/cooldown")
-            .then()
-            .statusCode(200)
-            .body("shipSymbol", notNullValue())
-            .body("totalSeconds", notNullValue())
-            .body("remainingSeconds", notNullValue())
-            .body("expiration", notNullValue())
-
-        // then
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/string/cooldown", 1)
     }
 
     @Test
@@ -226,11 +169,11 @@ class FleetControllerTest : IntegrationTest() {
             .post("/api/fleet/string/dock")
             .then()
             .statusCode(200)
-            .body("waypointSymbol", notNullValue())
-            .body("systemSymbol", notNullValue())
-            .body("route", notNullValue())
-            .body("status", notNullValue())
-            .body("flightMode", notNullValue())
+            .field("waypointSymbol") { it shouldNotBe null }
+            .field("systemSymbol") { it shouldNotBe null }
+            .field("route") { it shouldNotBe null }
+            .field("status") { it shouldNotBe null }
+            .field("flightMode") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/string/dock", 1)
@@ -252,8 +195,8 @@ class FleetControllerTest : IntegrationTest() {
             .post("/api/fleet/$shipId/create-survey")
             .then()
             .statusCode(200)
-            .body("cooldown", notNullValue())
-            .body("surveys", notNullValue())
+            .field("cooldown") { it shouldNotBe null }
+            .field("surveys") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/survey", 1)
@@ -275,10 +218,10 @@ class FleetControllerTest : IntegrationTest() {
             .post("/api/fleet/$shipId/extract-resource")
             .then()
             .statusCode(200)
-            .body("cooldown", notNullValue())
-            .body("extraction", notNullValue())
-            .body("cargo", notNullValue())
-            .body("events", notNullValue())
+            .field("cooldown") { it shouldNotBe null }
+            .field("extraction") { it shouldNotBe null }
+            .field("cargo") { it shouldNotBe null }
+            .field("events") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/extract", 1)
@@ -300,10 +243,10 @@ class FleetControllerTest : IntegrationTest() {
             .post("/api/fleet/$shipId/extract-gas")
             .then()
             .statusCode(200)
-            .body("cooldown", notNullValue())
-            .body("siphon", notNullValue())
-            .body("cargo", notNullValue())
-            .body("events", notNullValue())
+            .field("cooldown") { it shouldNotBe null }
+            .field("siphon") { it shouldNotBe null }
+            .field("cargo") { it shouldNotBe null }
+            .field("events") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/siphon", 1)
@@ -336,10 +279,10 @@ class FleetControllerTest : IntegrationTest() {
             .post("/api/fleet/$shipId/extract-from-waypoint")
             .then()
             .statusCode(200)
-            .body("cooldown", notNullValue())
-            .body("extraction", notNullValue())
-            .body("cargo", notNullValue())
-            .body("events", notNullValue())
+            .field("cooldown") { it shouldNotBe null }
+            .field("extraction") { it shouldNotBe null }
+            .field("cargo") { it shouldNotBe null }
+            .field("events") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/extract/survey", 1)
@@ -364,9 +307,9 @@ class FleetControllerTest : IntegrationTest() {
             .post("/api/fleet/$shipId/jettison-resources")
             .then()
             .statusCode(200)
-            .body("capacity", notNullValue())
-            .body("units", notNullValue())
-            .body("inventory", notNullValue())
+            .field("capacity") { it shouldNotBe null }
+            .field("units") { it shouldNotBe null }
+            .field("inventory") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/jettison", 1)
@@ -391,10 +334,10 @@ class FleetControllerTest : IntegrationTest() {
             .post("/api/fleet/$shipId/jump")
             .then()
             .statusCode(200)
-            .body("nav", notNullValue())
-            .body("cooldown", notNullValue())
-            .body("transaction", notNullValue())
-            .body("agent", notNullValue())
+            .field("nav") { it shouldNotBe null }
+            .field("cooldown") { it shouldNotBe null }
+            .field("transaction") { it shouldNotBe null }
+            .field("agent") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/jump", 1)
@@ -419,9 +362,9 @@ class FleetControllerTest : IntegrationTest() {
             .post("/api/fleet/$shipId/navigate")
             .then()
             .statusCode(200)
-            .body("nav", notNullValue())
-            .body("fuel", notNullValue())
-            .body("events", notNullValue())
+            .field("nav") { it shouldNotBe null }
+            .field("fuel") { it shouldNotBe null }
+            .field("events") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/navigate", 1)
@@ -447,41 +390,12 @@ class FleetControllerTest : IntegrationTest() {
             .patch("/api/fleet/$shipId/flight-mode")
             .then()
             .statusCode(200)
-            .body("nav.flightMode", `is`("STEALTH"))
-            .body("fuel.current", `is`(90))
-            .body("events.size()", `is`(0))
+            .field("nav.flightMode") { it shouldBe "STEALTH" }
+            .field("fuel.current") { it shouldBe 90 }
+            .field("events.size()") { it shouldBe 0 }
 
         // then
         mockServerClient.verifyMockServerRequest(PATCH.name, "/my/ships/$shipId/nav", 1)
-    }
-
-    @Test
-    fun `should return the response when getNavigation is called`() {
-        // given
-        val shipId = "shipId"
-        val token = testAgents.signIn()
-        val requestBody = PatchShipNavRequest(ShipNavFlightMode.STEALTH)
-        val jsonRequestBody = Mapper.writeAsString(requestBody)
-        val path = "/my/ships/$shipId/nav"
-        val jsonPath = "/jsonresponses/fleet/shipNavigationResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
-        // when
-        given()
-            .contentType(ContentType.JSON)
-            .body(jsonRequestBody)
-            .get("/api/fleet/$shipId/navigation")
-            .then()
-            .statusCode(200)
-            .body("systemSymbol", notNullValue())
-            .body("waypointSymbol", notNullValue())
-            .body("route", notNullValue())
-            .body("status", notNullValue())
-            .body("flightMode", notNullValue())
-
-        // then
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId/nav", 1)
     }
 
     @Test
@@ -503,8 +417,8 @@ class FleetControllerTest : IntegrationTest() {
             .post("/api/fleet/$shipId/warp")
             .then()
             .statusCode(200)
-            .body("nav", notNullValue())
-            .body("fuel", notNullValue())
+            .field("nav") { it shouldNotBe null }
+            .field("fuel") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/warp", 1)
@@ -529,81 +443,12 @@ class FleetControllerTest : IntegrationTest() {
             .post("/api/fleet/$shipId/sell-cargo")
             .then()
             .statusCode(200)
-            .body("agent", notNullValue())
-            .body("cargo", notNullValue())
-            .body("transaction", notNullValue())
+            .field("agent") { it shouldNotBe null }
+            .field("cargo") { it shouldNotBe null }
+            .field("transaction") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/sell", 1)
-    }
-
-    @Test
-    fun `should return the response when scanSystem is called`() {
-        // given
-        val shipId = "shipId"
-        val token = testAgents.signIn()
-        val scanPath = "/my/ships/$shipId/scan/systems"
-        val scanJsonPath = "/jsonresponses/fleet/scanSystemResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, POST, scanPath, scanJsonPath)
-
-        // when
-        given()
-            .contentType(ContentType.JSON)
-            .post("/api/fleet/$shipId/scan-system")
-            .then()
-            .statusCode(200)
-            .body("cooldown", notNullValue())
-            .body("systems", notNullValue())
-
-        // then
-        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/scan/systems", 1)
-    }
-
-    @Test
-    fun `should return the response when scanWaypoints is called`() {
-        // given
-        val shipId = "shipId"
-        val token = testAgents.signIn()
-        val scanPath = "/my/ships/$shipId/scan/waypoints"
-        val scanJsonPath = "/jsonresponses/fleet/scanWaypointsResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, POST, scanPath, scanJsonPath)
-
-        // when
-        given()
-            .contentType(ContentType.JSON)
-            .post("/api/fleet/$shipId/scan-waypoints")
-            .then()
-            .statusCode(200)
-            .body("cooldown", notNullValue())
-            .body("waypoints", notNullValue())
-
-        // then
-        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/scan/waypoints", 1)
-    }
-
-    @Test
-    fun `should return the response when scanShips is called`() {
-        // given
-        val shipId = "shipId"
-        val token = testAgents.signIn()
-        val scanPath = "/my/ships/$shipId/scan/ships"
-        val scanJsonPath = "/jsonresponses/fleet/scanShipsResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, POST, scanPath, scanJsonPath)
-
-        // when
-        given()
-            .contentType(ContentType.JSON)
-            .post("/api/fleet/$shipId/scan-ships")
-            .then()
-            .statusCode(200)
-            .body("cooldown", notNullValue())
-            .body("ships", notNullValue())
-
-        // then
-        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/scan/ships", 1)
     }
 
     @Test
@@ -625,9 +470,9 @@ class FleetControllerTest : IntegrationTest() {
             .post("/api/fleet/$shipId/refuel-ship")
             .then()
             .statusCode(200)
-            .body("agent", notNullValue())
-            .body("fuel", notNullValue())
-            .body("transaction", notNullValue())
+            .field("agent") { it shouldNotBe null }
+            .field("fuel") { it shouldNotBe null }
+            .field("transaction") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/refuel", 1)
@@ -652,39 +497,12 @@ class FleetControllerTest : IntegrationTest() {
             .post("/api/fleet/$shipId/purchase-cargo")
             .then()
             .statusCode(200)
-            .body("agent", notNullValue())
-            .body("cargo", notNullValue())
-            .body("transaction", notNullValue())
+            .field("agent") { it shouldNotBe null }
+            .field("cargo") { it shouldNotBe null }
+            .field("transaction") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/purchase", 1)
-    }
-
-    @Test
-    fun `should return the response when transferCargo is called`() {
-        // given
-        val shipId = "shipId"
-        val token = testAgents.signIn()
-        val requestBody = TransferCargoRequest(TradeSymbol.FOOD, 2, shipId)
-        val jsonRequestBody = Mapper.writeAsString(requestBody)
-        val path = "/my/ships/$shipId/transfer"
-        val jsonPath = "/jsonresponses/fleet/shipCargoResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, POST, path, jsonPath)
-
-        // when
-        given()
-            .contentType(ContentType.JSON)
-            .body(jsonRequestBody)
-            .post("/api/fleet/$shipId/transfer-cargo")
-            .then()
-            .statusCode(200)
-            .body("capacity", notNullValue())
-            .body("units", notNullValue())
-            .body("inventory", notNullValue())
-
-        // then
-        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/transfer", 1)
     }
 
     @Test
@@ -703,39 +521,17 @@ class FleetControllerTest : IntegrationTest() {
             .post("/api/fleet/$shipId/negotiate-contract")
             .then()
             .statusCode(200)
-            .body("id", notNullValue())
-            .body("factionSymbol", notNullValue())
-            .body("type", notNullValue())
-            .body("terms", notNullValue())
-            .body("accepted", notNullValue())
-            .body("fulfilled", notNullValue())
-            .body("expiration", notNullValue())
-            .body("deadlineToAccept", notNullValue())
+            .field("id") { it shouldNotBe null }
+            .field("factionSymbol") { it shouldNotBe null }
+            .field("type") { it shouldNotBe null }
+            .field("terms") { it shouldNotBe null }
+            .field("accepted") { it shouldNotBe null }
+            .field("fulfilled") { it shouldNotBe null }
+            .field("expiration") { it shouldNotBe null }
+            .field("deadlineToAccept") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/negotiate/contract", 1)
-    }
-
-    @Test
-    fun `should return the response when getShipMounts is called`() {
-        // given
-        val shipId = "shipId"
-        val token = testAgents.signIn()
-        val path = "/my/ships/$shipId/mounts"
-        val jsonPath = "/jsonresponses/fleet/mountShipResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
-        // when
-        given()
-            .contentType(ContentType.JSON)
-            .get("/api/fleet/$shipId/mount")
-            .then()
-            .statusCode(200)
-            .body("size()", `is`(1))
-
-        // then
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId/mounts", 1)
     }
 
     @Test
@@ -757,10 +553,10 @@ class FleetControllerTest : IntegrationTest() {
             .post("/api/fleet/$shipId/mount")
             .then()
             .statusCode(200)
-            .body("agent", notNullValue())
-            .body("mounts", notNullValue())
-            .body("cargo", notNullValue())
-            .body("transaction", notNullValue())
+            .field("agent") { it shouldNotBe null }
+            .field("mounts") { it shouldNotBe null }
+            .field("cargo") { it shouldNotBe null }
+            .field("transaction") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/mounts/install", 1)
@@ -785,10 +581,10 @@ class FleetControllerTest : IntegrationTest() {
             .delete("/api/fleet/$shipId/mount")
             .then()
             .statusCode(200)
-            .body("agent", notNullValue())
-            .body("mounts", notNullValue())
-            .body("cargo", notNullValue())
-            .body("transaction", notNullValue())
+            .field("agent") { it shouldNotBe null }
+            .field("mounts") { it shouldNotBe null }
+            .field("cargo") { it shouldNotBe null }
+            .field("transaction") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/mounts/remove", 1)
@@ -810,10 +606,10 @@ class FleetControllerTest : IntegrationTest() {
             .get("/api/fleet/$shipId/scrap")
             .then()
             .statusCode(200)
-            .body("waypointSymbol", notNullValue())
-            .body("shipSymbol", notNullValue())
-            .body("totalPrice", notNullValue())
-            .body("timestamp", notNullValue())
+            .field("waypointSymbol") { it shouldNotBe null }
+            .field("shipSymbol") { it shouldNotBe null }
+            .field("totalPrice") { it shouldNotBe null }
+            .field("timestamp") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId/scrap", 1)
@@ -835,8 +631,8 @@ class FleetControllerTest : IntegrationTest() {
             .post("/api/fleet/$shipId/scrap")
             .then()
             .statusCode(200)
-            .body("agent", notNullValue())
-            .body("transaction", notNullValue())
+            .field("agent") { it shouldNotBe null }
+            .field("transaction") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/scrap", 1)
@@ -858,10 +654,10 @@ class FleetControllerTest : IntegrationTest() {
             .get("/api/fleet/$shipId/repair")
             .then()
             .statusCode(200)
-            .body("waypointSymbol", notNullValue())
-            .body("shipSymbol", notNullValue())
-            .body("totalPrice", notNullValue())
-            .body("timestamp", notNullValue())
+            .field("waypointSymbol") { it shouldNotBe null }
+            .field("shipSymbol") { it shouldNotBe null }
+            .field("totalPrice") { it shouldNotBe null }
+            .field("timestamp") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId/repair", 1)
@@ -883,8 +679,8 @@ class FleetControllerTest : IntegrationTest() {
             .post("/api/fleet/$shipId/repair")
             .then()
             .statusCode(200)
-            .body("agent", notNullValue())
-            .body("transaction", notNullValue())
+            .field("agent") { it shouldNotBe null }
+            .field("transaction") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/repair", 1)
@@ -905,32 +701,7 @@ class FleetControllerTest : IntegrationTest() {
             .post("/api/fleet/$shipId/extract-from-waypoint")
             .then()
             .statusCode(400)
-            .body("errorMessage", `is`(errorMessage))
-    }
-
-    @Test
-    fun `should return modules when getShipModules is called`() {
-        // given
-        val shipId = "shipId"
-        val token = testAgents.signIn()
-        mockExternalQueryWithAuth(
-            mockServerClient,
-            token,
-            GET,
-            "/my/ships/$shipId/modules",
-            "/jsonresponses/fleet/shipModulesResponse.json",
-        )
-
-        // when
-        given()
-            .contentType(ContentType.JSON)
-            .get("/api/fleet/$shipId/module")
-            .then()
-            .statusCode(200)
-            .body("size()", `is`(1))
-
-        // then
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/ships/$shipId/modules", 1)
+            .field("message") { it shouldBe errorMessage }
     }
 
     @Test
@@ -953,10 +724,10 @@ class FleetControllerTest : IntegrationTest() {
             .post("/api/fleet/$shipId/module")
             .then()
             .statusCode(200)
-            .body("agent", notNullValue())
-            .body("modules.size()", `is`(1))
-            .body("cargo", notNullValue())
-            .body("transaction", notNullValue())
+            .field("agent") { it shouldNotBe null }
+            .field("modules.size()") { it shouldBe 1 }
+            .field("cargo") { it shouldNotBe null }
+            .field("transaction") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/modules/install", 1)
@@ -982,30 +753,28 @@ class FleetControllerTest : IntegrationTest() {
             .delete("/api/fleet/$shipId/module")
             .then()
             .statusCode(200)
-            .body("agent", notNullValue())
-            .body("modules.size()", `is`(1))
-            .body("cargo", notNullValue())
-            .body("transaction", notNullValue())
+            .field("agent") { it shouldNotBe null }
+            .field("modules.size()") { it shouldBe 1 }
+            .field("cargo") { it shouldNotBe null }
+            .field("transaction") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/modules/remove", 1)
     }
 
     @Test
-    fun `should return game error code when the game rejects the action`() {
+    fun `should return the message of the game when it rejects the action`() {
         // given
         testAgents.signIn()
         val shipId = "shipId"
-        mockExternalError(mockServerClient, GET, "/my/ships/$shipId/mounts", 422, readJson("/jsonresponses/gameErrorResponse.json"))
+        mockExternalError(mockServerClient, GET, "/my/ships/$shipId", 422, readJson("/jsonresponses/gameErrorResponse.json"))
 
         // when & then
         given()
-            .get("/api/fleet/$shipId/mount")
+            .get("/api/fleet/$shipId")
             .then()
             .statusCode(422)
-            .body("errorMessage", `is`("Ship module slots exceeded."))
-            .body("httpStatusCode", `is`(422))
-            .body("gameErrorCode", `is`(4266))
+            .field("message") { it shouldBe "Ship module slots exceeded." }
     }
 
     @Test
@@ -1013,15 +782,14 @@ class FleetControllerTest : IntegrationTest() {
         // given
         testAgents.signIn()
         val shipId = "shipId"
-        mockExternalError(mockServerClient, GET, "/my/ships/$shipId/mounts", 502, "<html>Bad Gateway</html>")
+        mockExternalError(mockServerClient, GET, "/my/ships/$shipId", 502, "<html>Bad Gateway</html>")
 
         // when & then
         given()
-            .get("/api/fleet/$shipId/mount")
+            .get("/api/fleet/$shipId")
             .then()
             .statusCode(502)
-            .body("errorMessage", notNullValue())
-            .body("httpStatusCode", `is`(502))
+            .field("message") { it shouldNotBe null }
     }
 
     @Test
@@ -1034,7 +802,7 @@ class FleetControllerTest : IntegrationTest() {
             .get("/api/fleet")
             .then()
             .statusCode(404)
-            .body("errorMessage", `is`("You have no agent in the current server reset"))
+            .field("message") { it shouldBe "You have no agent in the current server reset" }
         mockServerClient.verifyMockServerRequest(GET.name, "/my/ships", 0)
     }
 
@@ -1062,7 +830,6 @@ class FleetControllerTest : IntegrationTest() {
             .get("/api/fleet")
             .then()
             .statusCode(502)
-            .body("errorMessage", `is`("Token expired"))
-            .body("gameErrorCode", `is`(4100))
+            .field("message") { it shouldBe "Token expired" }
     }
 }

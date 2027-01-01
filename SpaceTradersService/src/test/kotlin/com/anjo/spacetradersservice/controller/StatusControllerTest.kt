@@ -2,12 +2,13 @@ package com.anjo.spacetradersservice.controller
 
 import com.anjo.spacetradersservice.IntegrationTest
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.GET
+import com.anjo.spacetradersservice.testutils.field
 import com.anjo.spacetradersservice.testutils.mockExternalQuery
 import com.anjo.spacetradersservice.testutils.verifyMockServerRequest
+import io.kotest.matchers.shouldBe
 import io.restassured.RestAssured.given
 import io.restassured.http.ContentType
 import kotlinx.coroutines.test.runTest
-import org.hamcrest.CoreMatchers.`is`
 import kotlin.test.Test
 
 class StatusControllerTest : IntegrationTest() {
@@ -24,7 +25,7 @@ class StatusControllerTest : IntegrationTest() {
                 .get("/api/status")
                 .then()
                 .statusCode(200)
-                .body("status", `is`("string"))
+                .field("status") { it shouldBe "string" }
 
             // then
             mockServerClient.verifyMockServerRequest(GET.name, "/", 1)

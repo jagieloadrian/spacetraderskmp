@@ -48,7 +48,7 @@ class FakeBackend {
         route: String,
         status: Int,
         message: String,
-    ) = on(route, """{"errorMessage":"$message","httpStatusCode":$status}""", HttpStatusCode.fromValue(status))
+    ) = on(route, """{"error":"$status","message":"$message","details":[]}""", HttpStatusCode.fromValue(status))
 
     fun services(): AppServices {
         val engine =
@@ -64,7 +64,7 @@ class FakeBackend {
                     )
                 val (status, body) =
                     responses["${request.method.value} $path"]
-                        ?: (HttpStatusCode.NotFound to """{"errorMessage":"No stub for $path","httpStatusCode":404}""")
+                        ?: (HttpStatusCode.NotFound to """{"error":"404","message":"No stub for $path","details":[]}""")
                 respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
             }
         val session = Session(null, UnusedBrowser)

@@ -1,7 +1,10 @@
 package com.anjo.spacetradersservice.exception.handler
 
+import com.anjo.spacetradersservice.model.dto.ErrorBody
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.netty.handler.timeout.ReadTimeoutException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
@@ -27,6 +30,24 @@ class ExceptionControllerAdviceTest {
         runTest {
             // when & then
             advice.handleGameUnavailable(requestException(ConnectException())).statusCode shouldBe HttpStatus.BAD_GATEWAY
+        }
+
+    @Test
+    fun `should hide the reason when the failure is unexpected`() =
+        runTest {
+            // when
+            val response = advice.handleUnexpected(IllegalStateException("password in the database"))
+
+            // then
+            response.statusCode shouldBe HttpStatus.INTERNAL_SERVER_ERROR
+            response.body shouldBe ErrorBody("Internal Server Error", "The service failed to handle the request")
+        }
+
+    @Test
+    fun `should pass the cancellation on when the client is gone`() =
+        runTest {
+            // when & then
+            shouldThrow<CancellationException> { advice.handleUnexpected(CancellationException("gone")) }
         }
 
     private fun requestException(cause: Throwable) = WebClientRequestException(cause, HttpMethod.GET, URI("http://game"), HttpHeaders())

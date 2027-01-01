@@ -10,7 +10,6 @@ import com.anjo.spacetradersservice.generated.models.RegisterRequest
 import com.anjo.spacetradersservice.generated.models.RegisterResponse
 import com.anjo.spacetradersservice.testutils.readJson
 import io.kotest.assertions.throwables.shouldThrow
-import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.mockk.coEvery
 import io.mockk.coVerify

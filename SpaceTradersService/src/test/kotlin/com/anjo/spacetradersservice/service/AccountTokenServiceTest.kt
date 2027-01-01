@@ -55,15 +55,6 @@ class AccountTokenServiceTest {
             service.find() shouldBe null
         }
 
-    @ParameterizedTest
-    @ValueSource(strings = ["", "two words", "line\nbreak"])
-    fun `should refuse the token when it has other characters than a token`(token: String) =
-        runTest {
-            // when & then
-            shouldThrow<NonValidActionException> { service().save(token) }
-            service().find() shouldBe null
-        }
-
     @Test
     fun `should accept a token written by hand when it ends with a new line`() =
         runTest {

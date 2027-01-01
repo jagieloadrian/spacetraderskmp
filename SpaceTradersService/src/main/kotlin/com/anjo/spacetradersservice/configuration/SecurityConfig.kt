@@ -1,6 +1,7 @@
 package com.anjo.spacetradersservice.configuration
 
-import com.anjo.spacetradersservice.exception.handler.ErrorMessageModel
+import com.anjo.spacetradersservice.exception.handler.titleOf
+import com.anjo.spacetradersservice.model.dto.ErrorBody
 import io.swagger.v3.oas.annotations.OpenAPIDefinition
 import io.swagger.v3.oas.annotations.enums.SecuritySchemeType
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
@@ -32,7 +33,7 @@ private const val USER_ROLE = "spacetraders-user"
 private val ALLOWED_METHODS = listOf(HttpMethod.GET, HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH, HttpMethod.DELETE)
 private const val BEARER_SCHEME = "bearer"
 private val PUBLIC_PATHS =
-    listOf("/actuator/health", "/actuator/prometheus", "/health/*", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**", "/webjars/**")
+    listOf("/metrics", "/health", "/health/*", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**", "/webjars/**")
 
 @Configuration
 @EnableWebFluxSecurity
@@ -108,7 +109,7 @@ class SecurityConfig(
         val response = exchange.response
         response.statusCode = status
         response.headers.contentType = MediaType.APPLICATION_JSON
-        val body = objectMapper.writeValueAsBytes(ErrorMessageModel(message, status.value()))
+        val body = objectMapper.writeValueAsBytes(ErrorBody(titleOf(status), message))
         return response.writeWith(Mono.just(response.bufferFactory().wrap(body)))
     }
 }

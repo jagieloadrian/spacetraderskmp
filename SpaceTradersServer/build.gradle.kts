@@ -81,6 +81,6 @@ jib {
     container {
         user = "10001"
         ports = listOf("8080")
-        jvmFlags = listOf("-XX:MaxRAMPercentage=75")
+        jvmFlags = listOf("-XX:MaxRAMPercentage=75", "-Dkotlin-logging.logStartupMessage=false")
     }
 }

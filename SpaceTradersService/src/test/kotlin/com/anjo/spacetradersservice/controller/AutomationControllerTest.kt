@@ -7,6 +7,7 @@ import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.POST
 import com.anjo.spacetradersservice.repository.AutomaticRegistrationRepository
 import com.anjo.spacetradersservice.repository.MarketPriceRepository
 import com.anjo.spacetradersservice.repository.RegisteredAgentRepository
+import com.anjo.spacetradersservice.testutils.field
 import com.anjo.spacetradersservice.testutils.mockExternalError
 import com.anjo.spacetradersservice.testutils.mockExternalQuery
 import io.kotest.assertions.nondeterministic.eventually
@@ -18,9 +19,6 @@ import io.restassured.RestAssured.get
 import io.restassured.RestAssured.given
 import io.restassured.http.ContentType
 import kotlinx.coroutines.test.runTest
-import org.hamcrest.Matchers.contains
-import org.hamcrest.Matchers.empty
-import org.hamcrest.Matchers.equalTo
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -56,16 +54,16 @@ class AutomationControllerTest : IntegrationTest() {
         startBot("SHIP-1", "MINING")
             .then()
             .statusCode(200)
-            .body("task", equalTo("MINING"))
-            .body("active", equalTo(true))
+            .field("task") { it shouldBe "MINING" }
+            .field("active") { it shouldBe true }
 
         // then
-        get("/api/automation/bots").then().body("shipSymbol", contains("SHIP-1"))
+        get("/api/automation/bots").then().field("shipSymbol") { it shouldBe listOf("SHIP-1") }
         given().delete("/api/automation/bots/SHIP-1").then().statusCode(204)
-        get("/api/automation/bots").then().body("", empty<Any>())
+        get("/api/automation/bots").then().field("") { it shouldBe emptyList<Any>() }
         startBot("SHIP-1", "TRADING").then().statusCode(200)
         testAgents.signIn()
-        get("/api/automation/bots").then().body("", empty<Any>())
+        get("/api/automation/bots").then().field("") { it shouldBe emptyList<Any>() }
     }
 
     @Test
@@ -106,7 +104,7 @@ class AutomationControllerTest : IntegrationTest() {
                 .put("/api/automation/registration")
                 .then()
                 .statusCode(200)
-                .body("enabled", equalTo(true))
+                .field("enabled") { it shouldBe true }
             val owner = registrations.findAll().single().ownerSub
 
             // when
@@ -121,7 +119,7 @@ class AutomationControllerTest : IntegrationTest() {
             afterReset.id shouldNotBe beforeReset.id
             agents.findAll().single { it.ownerSub == owner }.id shouldBe afterReset.id
             given().delete("/api/automation/registration").then().statusCode(204)
-            get("/api/automation/registration").then().body("enabled", equalTo(false))
+            get("/api/automation/registration").then().field("enabled") { it shouldBe false }
         }
 
     @Test

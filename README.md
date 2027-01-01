@@ -299,7 +299,7 @@ The service reads the `AccountToken` from the `SPACETRADERS_ACCOUNT_TOKEN` envir
 ## Monitoring
 
 The service writes JSON logs in the ECS format; `runLocal` writes plain text. Prometheus reads
-`/actuator/prometheus`, which needs no sign-in and is not reachable through the nginx of the Compose stack:
+`/metrics`, which needs no sign-in and is not reachable through the nginx of the Compose stack:
 
 | Metric | Meaning |
 |--------|---------|

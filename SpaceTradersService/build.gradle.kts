@@ -38,6 +38,7 @@ dependencies {
     implementation(libs.spring.boot.starter.data.jpa)
     implementation(libs.spring.boot.starter.flyway)
     implementation(libs.spring.boot.starter.oauth2.resource.server)
+    implementation(libs.spring.boot.starter.validation)
     implementation(libs.spring.boot.starter.webclient)
     implementation(libs.spring.boot.starter.webflux)
     implementation(libs.springdoc.webflux.ui)
@@ -173,7 +174,7 @@ jib {
         }
         user = "10001"
         ports = listOf("8080")
-        jvmFlags = listOf("-XX:MaxRAMPercentage=75")
+        jvmFlags = listOf("-XX:MaxRAMPercentage=75", "-Dkotlin-logging.logStartupMessage=false")
     }
 }
 

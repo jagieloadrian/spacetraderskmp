@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test
 class ResetServiceTest {
     private val registrations = mockk<AutomaticRegistrationRepository>()
     private val registerService = mockk<RegisterService>(relaxed = true)
-    private val service = ResetService(registrations, mockk(), registerService)
+    private val service = ResetService(registrations, mockk(), registerService, mockk())
 
     @Test
     fun `should register the other users when one of them fails`() =

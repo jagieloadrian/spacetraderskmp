@@ -21,15 +21,6 @@ class ContractsService(
             .getContracts(prepareToken(token), page, MAX_PAGE_SIZE)
             .awaitSingle()
 
-    suspend fun getMyContract(
-        contractId: String,
-        token: String,
-    ): Contract =
-        contractsApi
-            .getContract(contractId, prepareToken(token))
-            .awaitSingle()
-            .data
-
     suspend fun acceptNewContract(
         contractId: String,
         token: String,

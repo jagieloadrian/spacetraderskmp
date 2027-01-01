@@ -8,8 +8,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.springframework.stereotype.Service
 
-private val TOKEN = Regex("[A-Za-z0-9._-]+")
-
 @Service
 class AccountTokenService(
     private val properties: AppProperties,
@@ -25,7 +23,6 @@ class AccountTokenService(
 
     suspend fun save(token: String) {
         if (file == null || !editable) throw NonValidActionException("The account token is set in the configuration of the service")
-        if (!TOKEN.matches(token)) throw NonValidActionException("This is not an account token")
         withContext(Dispatchers.IO) { file.writeSecret(token) }
     }
 }

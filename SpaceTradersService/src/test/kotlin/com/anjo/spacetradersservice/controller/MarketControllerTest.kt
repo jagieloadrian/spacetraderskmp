@@ -2,10 +2,11 @@ package com.anjo.spacetradersservice.controller
 
 import com.anjo.spacetradersservice.IntegrationTest
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.GET
+import com.anjo.spacetradersservice.testutils.field
 import com.anjo.spacetradersservice.testutils.mockExternalQueryWithAuth
 import com.anjo.spacetradersservice.testutils.verifyMockServerRequest
+import io.kotest.matchers.shouldBe
 import io.restassured.RestAssured.given
-import org.hamcrest.CoreMatchers.`is`
 import kotlin.test.Test
 
 class MarketControllerTest : IntegrationTest() {
@@ -21,7 +22,7 @@ class MarketControllerTest : IntegrationTest() {
             .get("/api/market/supply-chain")
             .then()
             .statusCode(200)
-            .body("LIQUID_HYDROGEN[0]", `is`("MACHINERY"))
+            .field("LIQUID_HYDROGEN[0]") { it shouldBe "MACHINERY" }
 
         // then
         mockServerClient.verifyMockServerRequest(GET.name, path, 1)

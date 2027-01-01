@@ -5,12 +5,13 @@ import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.GET
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.POST
 import com.anjo.spacetradersservice.generated.models.DeliverContractRequest
 import com.anjo.spacetradersservice.generated.models.TradeSymbol
+import com.anjo.spacetradersservice.testutils.field
 import com.anjo.spacetradersservice.testutils.mockExternalQueryWithAuth
 import com.anjo.spacetradersservice.testutils.verifyMockServerRequest
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.restassured.RestAssured.given
 import io.restassured.http.ContentType
-import org.hamcrest.CoreMatchers.`is`
-import org.hamcrest.CoreMatchers.notNullValue
 import java.util.UUID
 import kotlin.test.Test
 
@@ -30,33 +31,11 @@ class ContractsControllerTest : IntegrationTest() {
             .get("/api/contracts")
             .then()
             .statusCode(200)
-            .body("data", notNullValue())
-            .body("meta", notNullValue())
+            .field("data") { it shouldNotBe null }
+            .field("meta") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(GET.name, "/my/contracts", 1)
-    }
-
-    @Test
-    fun `should return the response when getMyContract is called`() {
-        // given
-        val token = testAgents.signIn()
-        val contractId = UUID.randomUUID().toString()
-        val path = "/my/contracts/$contractId"
-        val jsonPath = "/jsonresponses/contract/contractResponse.json"
-
-        mockExternalQueryWithAuth(mockServerClient, token, GET, path, jsonPath)
-
-        // when
-        given()
-            .contentType(ContentType.JSON)
-            .get("/api/contracts/$contractId")
-            .then()
-            .statusCode(200)
-            .body("id", `is`("string"))
-
-        // then
-        mockServerClient.verifyMockServerRequest(GET.name, "/my/contracts/$contractId", 1)
     }
 
     @Test
@@ -75,7 +54,7 @@ class ContractsControllerTest : IntegrationTest() {
             .post("/api/contracts/$contractId/accept")
             .then()
             .statusCode(200)
-            .body("id", `is`("string"))
+            .field("id") { it shouldBe "string" }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/contracts/$contractId/accept", 1)
@@ -99,7 +78,7 @@ class ContractsControllerTest : IntegrationTest() {
             .post("/api/contracts/$contractId/deliver-cargo")
             .then()
             .statusCode(200)
-            .body("id", `is`("string"))
+            .field("id") { it shouldBe "string" }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/contracts/$contractId/deliver", 1)
@@ -128,7 +107,7 @@ class ContractsControllerTest : IntegrationTest() {
             .post("/api/contracts/$contractId/deliver-cargo")
             .then()
             .statusCode(200)
-            .body("id", `is`("string"))
+            .field("id") { it shouldBe "string" }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/contracts/$contractId/deliver", 1)
@@ -153,7 +132,7 @@ class ContractsControllerTest : IntegrationTest() {
             .post("/api/contracts/$contractId/deliver-cargo")
             .then()
             .statusCode(200)
-            .body("id", `is`("string"))
+            .field("id") { it shouldBe "string" }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, "/my/contracts/$contractId/deliver", 1)
@@ -171,6 +150,6 @@ class ContractsControllerTest : IntegrationTest() {
             .post("/api/contracts/contract-1/fulfill")
             .then()
             .statusCode(200)
-            .body("id", `is`("string"))
+            .field("id") { it shouldBe "string" }
     }
 }

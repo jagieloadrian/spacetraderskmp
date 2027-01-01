@@ -28,9 +28,8 @@ data class Agent(
 
 @Serializable
 data class ApiError(
-    val errorMessage: String,
-    val httpStatusCode: Int,
-    val gameErrorCode: Int? = null,
+    val message: String,
+    val details: List<String> = emptyList(),
 )
 
 @Serializable

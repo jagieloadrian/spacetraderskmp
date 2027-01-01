@@ -1,10 +1,12 @@
 package com.anjo.spacetradersservice.automation
 
 import com.anjo.spacetradersservice.exception.SpaceTraderException
+import com.anjo.spacetradersservice.generated.models.Agent
 import com.anjo.spacetradersservice.generated.models.FactionSymbol
 import com.anjo.spacetradersservice.generated.models.RegisterRequest
 import com.anjo.spacetradersservice.model.AutomaticRegistration
 import com.anjo.spacetradersservice.repository.AutomaticRegistrationRepository
+import com.anjo.spacetradersservice.service.AgentsService
 import com.anjo.spacetradersservice.service.RegisterService
 import com.anjo.spacetradersservice.service.RegisteredAgentService
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -14,6 +16,7 @@ import kotlinx.coroutines.withContext
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.web.reactive.function.client.WebClientException
+import org.springframework.web.reactive.function.client.WebClientResponseException
 
 private val logger = KotlinLogging.logger {}
 
@@ -22,6 +25,7 @@ class ResetService(
     private val registrations: AutomaticRegistrationRepository,
     private val registeredAgents: RegisteredAgentService,
     private val registerService: RegisterService,
+    private val agentsService: AgentsService,
 ) {
     suspend fun find(ownerSub: String): AutomaticRegistration? = withContext(Dispatchers.IO) { registrations.findByIdOrNull(ownerSub) }
 
@@ -48,6 +52,17 @@ class ResetService(
             registerMissingAgents()
         }
     }
+
+    suspend fun getCurrentAgent(
+        ownerSub: String,
+        token: String,
+    ): Agent =
+        try {
+            agentsService.getMyAgent(token)
+        } catch (_: WebClientResponseException.Unauthorized) {
+            handleRejectedToken(ownerSub)
+            agentsService.getMyAgent(registeredAgents.getActiveToken(ownerSub))
+        }
 
     suspend fun registerMissingAgents() {
         withContext(Dispatchers.IO) { registrations.findAll().toList() }

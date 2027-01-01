@@ -34,7 +34,6 @@ import kotlinx.serialization.json.JsonObject
 class ApiException(
     message: String,
     val status: Int? = null,
-    val gameErrorCode: Int? = null,
 ) : Exception(message)
 
 fun HttpClientConfig<*>.jsonDefaults() {
@@ -297,8 +296,8 @@ class GameApi(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                ApiError(tr("The server answered with status {0}", status.value), status.value)
+                ApiError(tr("The server answered with status {0}", status.value))
             }
-        return ApiException(trGame(error.errorMessage), status.value, error.gameErrorCode)
+        return ApiException((listOf(error.message) + error.details).joinToString(": ", transform = ::trGame), status.value)
     }
 }

@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @RequestMapping("/api/solar-system")
 class SystemController(
-    val systemService: SystemService,
+    private val systemService: SystemService,
 ) {
     @GetMapping
     suspend fun getAllSystems(

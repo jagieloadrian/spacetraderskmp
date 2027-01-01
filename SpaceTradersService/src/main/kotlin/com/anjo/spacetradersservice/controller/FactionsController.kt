@@ -1,11 +1,8 @@
 package com.anjo.spacetradersservice.controller
 
-import com.anjo.spacetradersservice.configuration.AgentToken
-import com.anjo.spacetradersservice.generated.models.Faction
 import com.anjo.spacetradersservice.generated.models.FactionsResponse
 import com.anjo.spacetradersservice.service.FactionService
 import org.springframework.web.bind.annotation.GetMapping
-import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
@@ -13,16 +10,10 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @RequestMapping("/api/factions")
 class FactionsController(
-    val factionService: FactionService,
+    private val factionService: FactionService,
 ) {
     @GetMapping
     suspend fun getAllFactions(
         @RequestParam(required = false) page: Int = 1,
     ): FactionsResponse = factionService.getAllFactions(page)
-
-    @GetMapping("/{factionId}")
-    suspend fun getFaction(
-        @PathVariable factionId: String,
-        @AgentToken token: String,
-    ): Faction = factionService.getFaction(factionId, token)
 }

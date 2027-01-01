@@ -54,7 +54,7 @@ class LocalSignInConfiguration {
     @Order(Ordered.HIGHEST_PRECEDENCE)
     fun webPageFilterChain(http: ServerHttpSecurity): SecurityWebFilterChain =
         http {
-            securityMatcher(NegatedServerWebExchangeMatcher(pathMatchers("/api/**", "/actuator/**")))
+            securityMatcher(NegatedServerWebExchangeMatcher(pathMatchers("/api/**")))
             csrf { disable() }
             authorizeExchange { authorize(anyExchange, permitAll) }
         }

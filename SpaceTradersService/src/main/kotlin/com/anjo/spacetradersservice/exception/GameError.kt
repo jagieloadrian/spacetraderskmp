@@ -4,23 +4,15 @@ import org.springframework.web.reactive.function.client.WebClientResponseExcepti
 import tools.jackson.core.JacksonException
 import tools.jackson.databind.ObjectMapper
 
-data class GameError(
-    val message: String,
-    val code: Int?,
-)
-
-fun parseGameError(
+fun gameMessageOf(
     response: WebClientResponseException,
     objectMapper: ObjectMapper,
-): GameError {
+): String {
     val error =
         try {
             objectMapper.readTree(response.responseBodyAsString)?.path("error")
         } catch (_: JacksonException) {
             null
         }
-    return GameError(
-        message = error?.path("message")?.takeIf { it.isString }?.stringValue() ?: response.message,
-        code = error?.path("code")?.takeIf { it.isInt }?.intValue(),
-    )
+    return error?.path("message")?.takeIf { it.isString }?.stringValue() ?: response.message
 }

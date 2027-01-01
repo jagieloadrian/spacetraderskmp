@@ -5,13 +5,14 @@ import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.GET
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.POST
 import com.anjo.spacetradersservice.generated.models.SupplyConstructionRequest
 import com.anjo.spacetradersservice.generated.models.WaypointType
+import com.anjo.spacetradersservice.testutils.field
 import com.anjo.spacetradersservice.testutils.mockExternalQuery
 import com.anjo.spacetradersservice.testutils.mockExternalQueryWithAuth
 import com.anjo.spacetradersservice.testutils.verifyMockServerRequest
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.shouldNotBe
 import io.restassured.RestAssured.given
 import io.restassured.http.ContentType
-import org.hamcrest.CoreMatchers.`is`
-import org.hamcrest.CoreMatchers.notNullValue
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.mockserver.model.HttpRequest.request
@@ -33,8 +34,8 @@ class SystemControllerTest : IntegrationTest() {
             .get("/api/solar-system")
             .then()
             .statusCode(200)
-            .body("data", notNullValue())
-            .body("meta", notNullValue())
+            .field("data") { it shouldNotBe null }
+            .field("meta") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(GET.name, "/systems", 1)
@@ -54,7 +55,7 @@ class SystemControllerTest : IntegrationTest() {
             .get("/api/solar-system/string")
             .then()
             .statusCode(200)
-            .body("symbol", `is`(notNullValue()))
+            .field("symbol") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(GET.name, path, 1)
@@ -109,8 +110,8 @@ class SystemControllerTest : IntegrationTest() {
             .get("/api/solar-system/string/waypoints")
             .then()
             .statusCode(200)
-            .body("data", notNullValue())
-            .body("meta", notNullValue())
+            .field("data") { it shouldNotBe null }
+            .field("meta") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(GET.name, path, 1)
@@ -130,7 +131,7 @@ class SystemControllerTest : IntegrationTest() {
             .get("/api/solar-system/string/waypoints/waypoint")
             .then()
             .statusCode(200)
-            .body("symbol", `is`(notNullValue()))
+            .field("symbol") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(GET.name, path, 1)
@@ -150,7 +151,7 @@ class SystemControllerTest : IntegrationTest() {
             .get("/api/solar-system/string/waypoints/waypoint/market")
             .then()
             .statusCode(200)
-            .body("symbol", `is`(notNullValue()))
+            .field("symbol") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(GET.name, path, 1)
@@ -170,7 +171,7 @@ class SystemControllerTest : IntegrationTest() {
             .get("/api/solar-system/string/waypoints/waypoint/shipyard")
             .then()
             .statusCode(200)
-            .body("symbol", `is`(notNullValue()))
+            .field("symbol") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(GET.name, path, 1)
@@ -190,7 +191,7 @@ class SystemControllerTest : IntegrationTest() {
             .get("/api/solar-system/string/waypoints/waypoint/jump-gate")
             .then()
             .statusCode(200)
-            .body("symbol", `is`(notNullValue()))
+            .field("symbol") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(GET.name, path, 1)
@@ -210,7 +211,7 @@ class SystemControllerTest : IntegrationTest() {
             .get("/api/solar-system/string/waypoints/waypoint/construction")
             .then()
             .statusCode(200)
-            .body("symbol", `is`(notNullValue()))
+            .field("symbol") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(GET.name, path, 1)
@@ -237,8 +238,8 @@ class SystemControllerTest : IntegrationTest() {
             .post("/api/solar-system/string/waypoints/waypoint/construction")
             .then()
             .statusCode(200)
-            .body("construction", notNullValue())
-            .body("cargo", notNullValue())
+            .field("construction") { it shouldNotBe null }
+            .field("cargo") { it shouldNotBe null }
 
         // then
         mockServerClient.verifyMockServerRequest(POST.name, supplyPath, 1)
@@ -263,7 +264,7 @@ class SystemControllerTest : IntegrationTest() {
             .post("/api/solar-system/string/waypoints/waypoint/construction")
             .then()
             .statusCode(400)
-            .body("errorMessage", `is`(errorMessage))
+            .field("message") { it shouldBe errorMessage }
 
         // then
         mockServerClient.verifyMockServerRequest(GET.name, path, 1)

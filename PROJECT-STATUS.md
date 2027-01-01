@@ -173,7 +173,7 @@
 - The sign-in without a password lives in the source set `local` and only in the image `spacetraders-local`. The server image does not contain it.
 - The local edition answers only requests addressed to `localhost` and refuses changes sent by other websites.
 - The database password of the local edition is fixed, because the database has no published port.
-- `/actuator/prometheus` needs no sign-in. It holds no tokens or names, and nginx of the Compose stack does not forward it.
+- `/metrics` needs no sign-in. It holds no tokens or names, and nginx of the Compose stack does not forward it.
 - The Spring BOM is a Gradle platform instead of the `io.spring.dependency-management` plugin, which replaced the Kotlin compiler version inside ktlint.
 - No minimum coverage is enforced.
 - Jib instead of `bootBuildImage` or a Dockerfile, as the coding standards require.
