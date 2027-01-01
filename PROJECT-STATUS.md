@@ -1,5 +1,18 @@
 # Project status
 
+## Completed (2027-01-01, fixes after the review, branch `feature-15/standards`)
+
+- The service and the server answer errors with one body: `error`, `message`, `details`. Metrics are at `/metrics`, readiness checks the database.
+- Stored entities have versions (`V3__add_entity_versions.sql`), so a slow bot step cannot overwrite a newer change. Old data stays readable.
+- The server keeps a reset after a restart and reports a lost database instead of losing progress. Routes, models and validation have their own files.
+- Kover fails the build of the service and the server below 80 % of lines or 75 % of branches.
+- The UI keeps the last data when a refresh fails, stays signed in when the identity provider is down for a moment, and a sign-in can be cancelled.
+- Buttons and field borders have a contrast of at least 3:1, a selected chip has a check mark, titles shrink instead of breaking at 200 % text size.
+- `.devops/helm/release.yaml` deploys the service with the shared chart. It renders with the chart, but it was never installed.
+- Decision: only a dark theme, because the game plays in space.
+- Decision: `FleetService` and `ShipOperations` both call the game client. One serves the player's requests, the other plans the steps of a bot.
+- Decision: a contract bot compares prices with the whole payment, including the part already paid, so it finishes accepted contracts.
+
 ## Completed (2027-01-01, coding standards, branch `feature-15/standards`)
 
 - Every test written for this project since roadmap phase 0 has given, when and then markers. No `!!`, `Thread.sleep` or `runBlocking` is left.
@@ -194,7 +207,6 @@
 - Access tokens stay in memory. After a page reload the user signs in again through the session of the identity provider.
 - The UI has only a dark theme, because the retro look is built on black. Colours mark states and types, not decoration.
 - The system map uses a square-root scale, otherwise the inner planets cover each other.
-- The UI has no DI framework, one object graph is created in `createServices()`.
 - The service uses the Kotlin version managed by Spring Boot; the UI uses the latest one.
 - The generator has no Jackson 3 support for WebClient, so its own `Serializer` stays on Jackson 2 and is not used. The service reads game responses with Jackson 3.
 - Enum constants keep the full API name (`MODULE_WARP_DRIVE_I`); the generator no longer strips the prefix.
@@ -221,7 +233,9 @@
 
 - Version 2.4.0 is announced on the staging site. Compare again when the official server runs it.
 - Publish: follow `docs/publishing.md` (push, pull request, variables, tag, public packages). Nothing has been pushed yet.
-- A HelmRelease for the homelab cluster does not exist.
+- Before the first install on the cluster: publish `spacetraders-service:1.0.0`, create the database and the secret `secret/apps/spacetraders-service` with
+  `DB_PASSWORD` and `SPACETRADERS_TOKEN_KEY`. The web client has no published image, so only the service is deployed.
+- `.devops/helm` is not validated in CI yet: the chart is in a private repository and needs the deploy app credentials here.
 - Register an agent with a real `AccountToken` once. The spec defines `ships` in the response but lists `ship` as required, so the real field name is unconfirmed.
 - Create the Authentik provider in the infra repository: group `spacetraders-user`, `groups` in the access token.
 - First workflow run on GitHub has not been observed yet — check Actions tab after push.
