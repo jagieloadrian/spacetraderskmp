@@ -1,6 +1,7 @@
 package com.anjo.spacetradersservice.service
 
 import com.anjo.spacetradersservice.automation.ShipOperations
+import com.anjo.spacetradersservice.automation.openDelivery
 import com.anjo.spacetradersservice.generated.apis.ContractsApi
 import com.anjo.spacetradersservice.generated.models.Contract
 import com.anjo.spacetradersservice.generated.models.ContractsResponse
@@ -48,7 +49,13 @@ class ContractsService(
                     .data
                     .contract
             }
-        return if (shouldFulfilled(delivered)) fulfillContract(contractId, token) else delivered
+        return if (!delivered.terms.deliver.isNullOrEmpty() &&
+            delivered.openDelivery() == null
+        ) {
+            fulfillContract(contractId, token)
+        } else {
+            delivered
+        }
     }
 
     suspend fun fulfillContract(
@@ -62,10 +69,4 @@ class ContractsService(
                 .data
                 .contract
         }
-
-    private fun shouldFulfilled(contract: Contract): Boolean =
-        contract.terms.deliver
-            .takeIf { !it.isNullOrEmpty() }
-            ?.all { deliver -> deliver.unitsFulfilled >= deliver.unitsRequired }
-            ?: false
 }
