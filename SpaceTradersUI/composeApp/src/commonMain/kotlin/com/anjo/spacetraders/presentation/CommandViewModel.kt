@@ -21,11 +21,20 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 private const val NOT_FOUND = 404
 private val REFRESH_INTERVAL = 15.seconds
 private val ARRIVAL_MARGIN = 1.seconds
+
+private val MARKETS_LIFETIME = 10.minutes
+
+private data class Markets(
+    val places: List<TradingPlace>,
+    val readAt: Instant,
+)
 
 data class Dashboard(
     val ships: List<Ship>,
@@ -92,9 +101,10 @@ class CommandViewModel(
 ) : GameViewModel() {
     private val mutableCommand = MutableStateFlow<Command?>(null)
     private val mutableActions = MutableStateFlow(0)
-    private val places = mutableMapOf<String, List<TradingPlace>>()
+    private val markets = mutableMapOf<String, Markets>()
     private val reloads = MutableStateFlow(0)
-    private var firstCredits: Long? = null
+    private var start: Agent? = null
+    private var isFailing = false
 
     val command: StateFlow<Command?> = mutableCommand.asStateFlow()
     val actions: StateFlow<Int> = mutableActions.asStateFlow()
@@ -161,18 +171,35 @@ class CommandViewModel(
 
     private suspend fun refresh() {
         try {
-            val agent = api.myAgent()
+            val agent = currentAgent() ?: return
             val dashboard = Dashboard(api.ships(), api.bots(), currentContract(api.contracts(), clock.now()))
-            val first = firstCredits ?: agent.credits.also { firstCredits = it }
             val systems = dashboard.ships.map { it.nav.systemSymbol }.distinct()
-            val known = systems.takeIf { places.keys.containsAll(it) }?.flatMap { places.getValue(it) }
-            mutableCommand.value = Command(agent, dashboard, known, agent.credits - first)
-            if (known == null) {
-                systems.filter { it !in places }.forEach { places[it] = api.tradingPlaces(it) }
-                mutableCommand.update { it?.copy(places = systems.flatMap(places::getValue)) }
-            }
+            mutableCommand.value = Command(agent, dashboard, placesIn(systems), agent.credits - (start ?: agent).credits)
+            val old = systems.filter { system -> markets[system]?.takeIf { clock.now() - it.readAt < MARKETS_LIFETIME } == null }
+            old.forEach { markets[it] = Markets(api.tradingPlaces(it), clock.now()) }
+            if (old.isNotEmpty()) mutableCommand.update { it?.copy(places = placesIn(systems)) }
+            isFailing = false
         } catch (e: ApiException) {
-            if (e.status == NOT_FOUND && mutableCommand.value?.places != null) mutableCommand.value = null
+            if (!isFailing) report(e.message.orEmpty())
+            isFailing = true
         }
     }
+
+    private suspend fun currentAgent(): Agent? {
+        val agent =
+            try {
+                api.myAgent()
+            } catch (e: ApiException) {
+                if (e.status != NOT_FOUND) throw e
+                null
+            }
+        if (agent == null) mutableCommand.value = null
+        if (agent?.symbol != start?.symbol || agent?.headquarters != start?.headquarters) {
+            start = agent
+            markets.clear()
+        }
+        return agent
+    }
+
+    private fun placesIn(systems: List<String>) = systems.takeIf { markets.keys.containsAll(it) }?.flatMap { markets.getValue(it).places }
 }

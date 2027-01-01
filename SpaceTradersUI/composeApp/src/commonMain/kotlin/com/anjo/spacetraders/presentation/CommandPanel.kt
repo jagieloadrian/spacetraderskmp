@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.anjo.spacetraders.api.BotTask
 import com.anjo.spacetraders.api.Contract
 import com.anjo.spacetraders.api.Ship
 import com.anjo.spacetraders.api.TradingPlace
@@ -60,7 +61,6 @@ import spacetradersui.composeapp.generated.resources.ic_bots
 import spacetradersui.composeapp.generated.resources.ic_fleet
 import kotlin.time.Clock
 
-const val CONTRACT_TASK = "CONTRACTS"
 private const val REFINING_BATCH = 100
 private const val FLYING_STEP = 3
 private const val LISTED_SHIPS = 6
@@ -143,7 +143,7 @@ fun NextStepSection(
 
             is NextStep.HandOver -> {
                 Text(tr("Every ship with a cargo hold has another task. {0} can take over the contract.", step.ship.symbol))
-                Button(onClick = { actions.startBot(step.ship.symbol, CONTRACT_TASK) }) {
+                Button(onClick = { actions.startBot(step.ship.symbol, BotTask.CONTRACTS) }) {
                     Text(tr("Give the contract to {0}", step.ship.symbol))
                 }
             }
@@ -188,7 +188,7 @@ fun NextStepSection(
                         "{0} is where {1} is sold. Buy {2} units.",
                         step.ship.symbol,
                         good(step.delivery.tradeSymbol),
-                        minOf(step.delivery.unitsLeft, step.ship.cargo.capacity) - step.ship.cargo.unitsOf(step.delivery.tradeSymbol),
+                        step.units,
                     ),
                 )
                 Button(onClick = { navigation.openPlace(step.ship.nav.waypointSymbol) }) { Text(tr("Open the market")) }
@@ -292,7 +292,7 @@ private fun BotOffer(
     actions: CommandViewModel,
     isMain: Boolean = false,
 ) {
-    val start = { actions.startBot(ship.symbol, CONTRACT_TASK) }
+    val start = { actions.startBot(ship.symbol, BotTask.CONTRACTS) }
     if (isMain) {
         Button(onClick = start) { Text(tr("Let a bot do it")) }
     } else {
@@ -320,16 +320,20 @@ fun botTasks(ship: Ship): List<Choice> {
     val hasRefinery = ship.modules.any { "REFINERY" in it.symbol } && ship.cargo.capacity >= REFINING_BATCH
     val hasSiphon = hasHold && ship.mounts.any { it.symbol.startsWith("MOUNT_GAS_SIPHON") }
     return listOfNotNull(
-        Choice(CONTRACT_TASK, tr("Contracts"), tr("Accepts contracts, buys or mines the goods and delivers them.")).takeIf { hasHold },
-        Choice("MINING", tr("Mining"), tr("Extracts ore, delivers it to a contract or sells it.")).takeIf { hasHold && ship.canExtract },
-        Choice("SIPHONING", tr("Siphoning"), tr("Collects gas at a gas giant and sells it.")).takeIf { hasSiphon },
+        Choice(BotTask.CONTRACTS, tr("Contracts"), tr("Accepts contracts, buys or mines the goods and delivers them.")).takeIf { hasHold },
         Choice(
-            "REFINING",
+            BotTask.MINING,
+            tr("Mining"),
+            tr("Extracts ore, delivers it to a contract or sells it."),
+        ).takeIf { hasHold && ship.canExtract },
+        Choice(BotTask.SIPHONING, tr("Siphoning"), tr("Collects gas at a gas giant and sells it.")).takeIf { hasSiphon },
+        Choice(
+            BotTask.REFINING,
             tr("Refining"),
             tr("Takes ore from your mining ships and makes 10 units of metal from 100. Ore alone usually sells for more."),
         ).takeIf { hasRefinery },
         Choice(
-            "TRADING",
+            BotTask.TRADING,
             tr("Trading"),
             if (hasHold) {
                 tr(
@@ -340,7 +344,7 @@ fun botTasks(ship: Ship): List<Choice> {
             },
         ),
         Choice(
-            "JUMP_TRADING",
+            BotTask.JUMP_TRADING,
             tr("Trading between systems"),
             tr("Trades through jump gates and describes new places. A jump costs about 11 000 credits and needs an open gate."),
         ).takeIf { hasHold },

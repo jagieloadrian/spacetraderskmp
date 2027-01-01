@@ -38,6 +38,8 @@ private val SCREENS: Map<String, @Composable () -> Unit> =
         "ship-worn" to { WornShipPreview() },
         "ship-flying" to { FlyingShipPreview() },
         "system-selected" to { SelectedPlacePreview() },
+        "login-waiting" to { WaitingLoginPreview() },
+        "part-chip" to { ChipPreview() },
         "part-section" to { SectionPreview() },
         "part-brand" to { BrandPreview() },
         "part-list" to { ListPreview() },

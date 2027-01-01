@@ -126,7 +126,7 @@ fun MapNode(
     val ring =
         when {
             selected -> MaterialTheme.colorScheme.primary
-            hovered || focused -> Color.White
+            hovered || focused -> MaterialTheme.colorScheme.onSurface
             else -> null
         }
     Box(
@@ -169,12 +169,8 @@ fun Callout(
             .layout { measurable, constraints ->
                 val box = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
                 layout(box.width, box.height) {
-                    val anchor = place()
-                    val gap = CALLOUT_DISTANCE.toPx()
-                    val right = anchor.x + gap
-                    val x = if (right + box.width <= bounds.width) right else anchor.x - gap - box.width
-                    val y = (anchor.y - box.height / 2).coerceIn(0f, (bounds.height - box.height).coerceAtLeast(0f))
-                    box.place(x.coerceAtLeast(0f).roundToInt(), y.roundToInt(), 1f)
+                    val corner = calloutCorner(place(), Size(box.width.toFloat(), box.height.toFloat()), bounds, CALLOUT_DISTANCE.toPx())
+                    box.place(corner.x.roundToInt(), corner.y.roundToInt(), 1f)
                 }
             }.widthIn(max = CALLOUT_WIDTH)
             .panel(MaterialTheme.colorScheme.surfaceContainerHigh)
@@ -182,6 +178,22 @@ fun Callout(
         verticalArrangement = Arrangement.spacedBy(Spacing.tiny),
         content = content,
     )
+}
+
+fun calloutCorner(
+    anchor: Offset,
+    box: Size,
+    bounds: Size,
+    gap: Float,
+): Offset {
+    val across = (anchor.x - box.width / 2).coerceIn(0f, (bounds.width - box.width).coerceAtLeast(0f))
+    val down = (anchor.y - box.height / 2).coerceIn(0f, (bounds.height - box.height).coerceAtLeast(0f))
+    return when {
+        anchor.x + gap + box.width <= bounds.width -> Offset(anchor.x + gap, down)
+        anchor.x - gap - box.width >= 0f -> Offset(anchor.x - gap - box.width, down)
+        anchor.y + gap + box.height <= bounds.height -> Offset(across, anchor.y + gap)
+        else -> Offset(across, (anchor.y - gap - box.height).coerceAtLeast(0f))
+    }
 }
 
 fun labelPlace(

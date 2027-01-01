@@ -48,7 +48,15 @@ import com.anjo.spacetraders.ui.Loadable
 import com.anjo.spacetraders.ui.SpaceBackdrop
 import com.anjo.spacetraders.ui.SpaceTradersTheme
 import io.ktor.client.HttpClient
+import io.ktor.client.engine.HttpClientEngine
+import io.ktor.client.engine.HttpClientEngineBase
+import io.ktor.client.engine.HttpClientEngineConfig
+import io.ktor.client.engine.HttpClientEngineFactory
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
+import io.ktor.utils.io.InternalAPI
 import kotlinx.coroutines.flow.emptyFlow
+import java.io.IOException
 
 private object UnusedBrowser : SignInBrowser {
     override val redirectUri = ""
@@ -61,7 +69,17 @@ private object UnusedBrowser : SignInBrowser {
     override fun takeReturned() = null
 }
 
-private val unusedApi = GameApi(HttpClient(), "", Session(null, UnusedBrowser))
+private object NoNetwork : HttpClientEngineFactory<HttpClientEngineConfig> {
+    override fun create(block: HttpClientEngineConfig.() -> Unit): HttpClientEngine =
+        object : HttpClientEngineBase("no-network") {
+            override val config = HttpClientEngineConfig()
+
+            @InternalAPI
+            override suspend fun execute(data: HttpRequestData): HttpResponseData = throw IOException("A preview has no network")
+        }
+}
+
+private val unusedApi = GameApi(HttpClient(NoNetwork), "", Session(null, UnusedBrowser))
 private val homeModel = HomeViewModel(unusedApi)
 internal val shipModel = ShipViewModel(unusedApi, "ORION-1", Samples.clock)
 private val waypointModel = WaypointViewModel(unusedApi, "X1-UA6-H50")
@@ -138,7 +156,10 @@ fun SplashPreview() = PreviewPage { SplashContent(progress = 1f) }
 
 @Preview
 @Composable
-fun LoginPreview() = PreviewPage { LoginScreen(LoginState(error = "The identity provider is not available"), requiresAccount = true) {} }
+fun LoginPreview() =
+    PreviewPage {
+        LoginScreen(LoginState(error = "The identity provider is not available"), requiresAccount = true, {}, {})
+    }
 
 @Preview
 @Composable
@@ -241,3 +262,7 @@ fun WaypointPreview() =
             )
         WaypointContent(Loadable.Ready(state), waypointModel, {}, {}, {}, {}, setOf("IRON_ORE"))
     }
+
+@Preview
+@Composable
+fun WaitingLoginPreview() = PreviewPage { LoginScreen(LoginState(inProgress = true), requiresAccount = true, {}, {}) }

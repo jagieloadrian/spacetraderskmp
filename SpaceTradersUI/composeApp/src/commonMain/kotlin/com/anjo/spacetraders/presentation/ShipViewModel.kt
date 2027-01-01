@@ -1,5 +1,6 @@
 package com.anjo.spacetraders.presentation
 
+import com.anjo.spacetraders.api.ApiException
 import com.anjo.spacetraders.api.Bot
 import com.anjo.spacetraders.api.CargoRequest
 import com.anjo.spacetraders.api.GameApi
@@ -74,19 +75,32 @@ class ShipViewModel(
     fun repair() = change(tr("{0} is repaired", symbol)) { docked { api.repair(symbol) } }
 
     fun scrap() =
-        perform {
+        act {
+            val hadBot = api.bots().any { it.shipSymbol == symbol && it.active }
             api.stopBot(symbol)
-            docked { api.scrap(symbol) }
+            try {
+                docked { api.scrap(symbol) }
+            } catch (e: ApiException) {
+                throw if (hadBot) ApiException(tr("{0} The bot of {1} is stopped.", e.message.orEmpty(), symbol), e.status) else e
+            }
             mutableScrapped.value = true
             null
+        }
+
+    private fun act(action: suspend () -> String?) =
+        perform {
+            try {
+                action()
+            } finally {
+                if (!mutableScrapped.value) refresh()
+            }
         }
 
     private fun ask(
         isScrap: Boolean,
         price: suspend () -> Transaction,
-    ) = perform {
+    ) = act {
         mutableOffer.value = ServiceOffer(isScrap, docked { price() }.totalPrice)
-        refresh()
         null
     }
 
@@ -101,9 +115,8 @@ class ShipViewModel(
     fun setFlightMode(mode: String) = change(tr("Flight mode is {0}", readableInline(mode))) { api.setFlightMode(symbol, mode) }
 
     fun refuel() =
-        perform {
+        act {
             val cost = docked { api.refuel(symbol) }.transaction.totalPrice
-            refresh()
             tr("Refuelled for {0}", credits(cost))
         }
 
@@ -113,24 +126,21 @@ class ShipViewModel(
     ) = change(tr("Dropped {0} units of {1}", units, readableInline(good))) { api.jettison(symbol, CargoRequest(good, units)) }
 
     fun survey() =
-        perform {
+        act {
             val found = inOrbit { api.survey(symbol) }.surveys
             surveys = surveys + found
-            refresh()
             tr("Found {0} deposits", found.size)
         }
 
     fun extract(survey: Survey? = null) =
-        perform {
+        act {
             val yield = inOrbit { api.extract(symbol, survey) }.extraction.yield
-            refresh()
             tr("Extracted {0} units of {1}", yield.units, readableInline(yield.symbol))
         }
 
     fun siphon() =
-        perform {
+        act {
             val yield = inOrbit { api.siphon(symbol) }.siphon.yield
-            refresh()
             tr("Siphoned {0} units of {1}", yield.units, readableInline(yield.symbol))
         }
 
@@ -160,9 +170,8 @@ class ShipViewModel(
     private fun change(
         success: String,
         action: suspend () -> Unit,
-    ) = perform {
+    ) = act {
         action()
-        refresh()
         success
     }
 

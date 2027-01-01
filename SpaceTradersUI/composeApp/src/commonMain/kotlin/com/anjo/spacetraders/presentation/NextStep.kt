@@ -1,8 +1,10 @@
 package com.anjo.spacetraders.presentation
 
 import com.anjo.spacetraders.api.Bot
+import com.anjo.spacetraders.api.BotTask
 import com.anjo.spacetraders.api.Contract
 import com.anjo.spacetraders.api.Delivery
+import com.anjo.spacetraders.api.FlightMode
 import com.anjo.spacetraders.api.Ship
 import com.anjo.spacetraders.api.TradingPlace
 import com.anjo.spacetraders.api.systemOf
@@ -54,7 +56,9 @@ sealed interface NextStep {
     data class Buy(
         val delivery: Delivery,
         val ship: Ship,
-    ) : NextStep
+    ) : NextStep {
+        val units = minOf(delivery.unitsLeft - ship.cargo.unitsOf(delivery.tradeSymbol), ship.cargo.capacity - ship.cargo.units)
+    }
 
     data class FlyToCustomer(
         val delivery: Delivery,
@@ -112,7 +116,7 @@ fun nextStep(
     val free = dashboard.ships.filter { ship -> working.none { it.shipSymbol == ship.symbol } }
     val carriers = dashboard.ships.filter { it.cargo.capacity > 0 }
     val contract = dashboard.contract
-    val contractBot = working.firstOrNull { it.task == CONTRACT_TASK }
+    val contractBot = working.firstOrNull { it.task == BotTask.CONTRACTS }
     val delivery = contract?.terms?.deliver?.firstOrNull { it.unitsLeft > 0 }
     return when {
         contractBot != null && contract != null -> NextStep.WatchBot(contractBot)
@@ -216,7 +220,7 @@ fun fuelNeeded(
     distance: Int,
 ) = when {
     ship.fuel.capacity == 0 -> 0
-    ship.nav.flightMode == "DRIFT" -> 1
-    ship.nav.flightMode == "BURN" -> maxOf(distance * 2, 1)
+    ship.nav.flightMode == FlightMode.DRIFT -> 1
+    ship.nav.flightMode == FlightMode.BURN -> maxOf(distance * 2, 1)
     else -> maxOf(distance, 1)
 }

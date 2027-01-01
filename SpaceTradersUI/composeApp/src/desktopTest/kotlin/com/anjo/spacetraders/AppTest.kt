@@ -103,10 +103,12 @@ class AppTest : StartedAppTest() {
 
     @Test
     fun `should deliver only the missing units when a ship is docked at the destination`() {
+        // given
         backend
             .on("GET /api/fleet", pageOf(Samples.dockedShip))
             .on("POST /api/contracts/contract-1/deliver-cargo", Samples.contract.copy(fulfilled = true))
             .on("POST /api/contracts/contract-2/accept", Samples.contract)
+        // when
         startedApp {
             openTab("Contracts")
             click("Deliver from ORION-1")
@@ -122,11 +124,13 @@ class AppTest : StartedAppTest() {
 
     @Test
     fun `should collect the payment when everything is delivered but the contract is open`() {
+        // given
         val delivery = Samples.delivery.copy(unitsFulfilled = Samples.delivery.unitsRequired)
         val delivered = Samples.contract.copy(terms = Samples.contract.terms.copy(deliver = listOf(delivery)))
         backend
             .on("GET /api/contracts", pageOf(delivered))
             .on("POST /api/contracts/contract-1/fulfill", delivered.copy(fulfilled = true))
+        // when
         startedApp {
             openTab("Contracts")
             click("Collect payment")
@@ -139,11 +143,13 @@ class AppTest : StartedAppTest() {
 
     @Test
     fun `should start and stop bots on the ships of the fleet`() {
+        // given
         backend
             .on("GET /api/automation/bots", Samples.bots)
             .on("PUT /api/automation/bots/ORION-2", "{}")
             .on("DELETE /api/automation/bots/ORION-1", "")
             .on("DELETE /api/automation/bots/ORION-9", "")
+        // when
         startedApp {
             openTab("Fleet")
             waitForText("Extracted 5 IRON_ORE")
@@ -163,9 +169,11 @@ class AppTest : StartedAppTest() {
 
     @Test
     fun `should switch the registration after a reset when the player toggles it`() {
+        // given
         backend
             .on("GET /api/automation/registration", RegistrationSettings(enabled = false))
             .on("PUT /api/automation/registration", "{}")
+        // when
         startedApp {
             waitForText("Register the agent again")
             runOnUiThread { onNode(isToggleable()).performClick() }
@@ -177,7 +185,9 @@ class AppTest : StartedAppTest() {
 
     @Test
     fun `should show the fleet and open a ship when the agent plays`() {
+        // given
         backend.on("GET /api/automation/bots", listOf(Samples.bots.first()))
+        // when
         startedApp {
             waitForText("Mining bot. Extracted 5 IRON_ORE")
             click("ORION-1")
@@ -204,6 +214,7 @@ class AppTest : StartedAppTest() {
     fun `should speak Polish when the player chooses it`() =
         try {
             startedApp {
+                // when
                 click("English")
                 click("Polski")
 

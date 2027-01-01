@@ -40,10 +40,12 @@ import kotlin.time.Duration.Companion.minutes
 class FlightAppTest : StartedAppTest() {
     @Test
     fun `should leave the dock and fly when a place is chosen on the map`() {
+        // given
         backend
             .on("GET /api/fleet", pageOf(Samples.dockedShip))
             .on("POST /api/fleet/ORION-1/orbit", "{}")
             .on("POST /api/fleet/ORION-1/navigate", "{}")
+        // when
         startedApp {
             openShip()
             click("Choose a destination on the map")
@@ -59,6 +61,7 @@ class FlightAppTest : StartedAppTest() {
 
     @Test
     fun `should extract from the survey when it is still valid`() {
+        // given
         val asteroid = RouteWaypoint("X1-UA6-H50", "ASTEROID", 40, 0)
         val route =
             Samples.ship.nav.route
@@ -68,6 +71,7 @@ class FlightAppTest : StartedAppTest() {
             .on("GET /api/fleet/ORION-1", Samples.ship.copy(nav = Samples.ship.nav.copy(route = route)))
             .on("POST /api/fleet/ORION-1/create-survey", SurveyResult(listOf(survey)))
             .on("POST /api/fleet/ORION-1/extract-from-waypoint", ExtractResult(Extraction(CargoRequest("IRON_ORE", 7))))
+        // when
         startedApp {
             openShip()
             click("Survey")
@@ -81,11 +85,13 @@ class FlightAppTest : StartedAppTest() {
 
     @Test
     fun `should repair the ship when the price is accepted`() {
+        // given
         backend
             .on("GET /api/fleet/ORION-1", Samples.wornShip)
             .on("GET /api/fleet/ORION-1/repair", Transaction(1_250))
             .on("POST /api/fleet/ORION-1/repair", "{}")
             .on("GET /api/solar-system/X1-UA6/waypoints/X1-UA6-A1", Samples.waypoint)
+        // when
         startedApp {
             openShip()
             click("Repair")
@@ -101,12 +107,14 @@ class FlightAppTest : StartedAppTest() {
 
     @Test
     fun `should leave the ship screen when the ship is scrapped`() {
+        // given
         backend
             .on("GET /api/fleet/ORION-1", Samples.wornShip)
             .on("GET /api/fleet/ORION-1/scrap", Transaction(9_000))
             .on("POST /api/fleet/ORION-1/scrap", "{}")
             .on("DELETE /api/automation/bots/ORION-1", "")
             .on("GET /api/solar-system/X1-UA6/waypoints/X1-UA6-A1", Samples.waypoint)
+        // when
         startedApp {
             openShip()
             click("Scrap the ship")
@@ -126,7 +134,7 @@ class FlightAppTest : StartedAppTest() {
         val siphon = ShipPart("MOUNT_GAS_SIPHON_I", "Gas Siphon I")
         val probe = Samples.ship.copy(cargo = ShipCargo(0, 0, emptyList()), mounts = emptyList())
 
-        // then
+        // when & then
         botTasks(probe).map { it.symbol } shouldBe listOf("TRADING")
         botTasks(Samples.ship).map { it.symbol } shouldBe listOf("CONTRACTS", "MINING", "TRADING", "JUMP_TRADING")
         botTasks(Samples.ship.copy(mounts = listOf(siphon), cargo = ShipCargo(160, 0, emptyList()))).map { it.symbol } shouldBe
@@ -135,7 +143,9 @@ class FlightAppTest : StartedAppTest() {
 
     @Test
     fun `should install a mount from the cargo when the button is pressed`() {
+        // given
         backend.on("POST /api/fleet/ORION-1/dock", "{}").on("POST /api/fleet/ORION-1/mount", "{}")
+        // when
         startedApp {
             openShip()
             click("Install")
@@ -148,7 +158,9 @@ class FlightAppTest : StartedAppTest() {
 
     @Test
     fun `should buy a ship only after a confirmation when the shipyard is open`() {
+        // given
         backend.on("POST /api/fleet", "{}")
+        // when
         startedApp {
             openWaypoint()
             click("Buy ship")
@@ -164,10 +176,12 @@ class FlightAppTest : StartedAppTest() {
 
     @Test
     fun `should sell at most the trade volume when a ship is docked at the market`() {
+        // given
         backend
             .on("GET /api/fleet", pageOf(Samples.dockedShip))
             .on("GET /api/fleet/ORION-1", Samples.dockedShip)
             .on("POST /api/fleet/ORION-1/sell-cargo", TradeResult(Transaction(2_320)))
+        // when
         startedApp {
             openWaypoint()
             waitForText("Iron is made from iron ore.")
@@ -189,6 +203,7 @@ class FlightAppTest : StartedAppTest() {
     @Test
     fun `should show only shipyards when the filter is chosen`() =
         startedApp {
+            // when
             openTab("Map")
             waitUntilAtLeastOneExists(hasContentDescription("Asteroid B1"), 5_000)
             waitUntil { sent("GET /api/solar-system/X1-UA6/waypoints").isNotEmpty() }
@@ -202,6 +217,7 @@ class FlightAppTest : StartedAppTest() {
     @Test
     fun `should tell what a place offers when the pointer is over it`() =
         startedApp {
+            // when
             openTab("Map")
             waitUntilAtLeastOneExists(hasContentDescription("Gas giant C5"), 5_000)
             onNodeWithContentDescription("Gas giant C5").performMouseInput { moveTo(center) }
@@ -213,7 +229,9 @@ class FlightAppTest : StartedAppTest() {
 
     @Test
     fun `should open another system when its star is clicked`() {
+        // given
         backend.on("GET /api/solar-system/X1-ZZ9", Samples.system.copy(symbol = "X1-ZZ9"))
+        // when
         startedApp {
             openTab("Map")
             click("Show the galaxy")
@@ -248,6 +266,7 @@ class FlightAppTest : StartedAppTest() {
     @Test
     fun `should highlight the systems that match when the player searches the galaxy`() =
         startedApp {
+            // when
             openTab("Map")
             click("Show the galaxy")
             waitUntilAtLeastOneExists(hasContentDescription("X1-ZZ9"), 5_000)
@@ -264,7 +283,9 @@ class FlightAppTest : StartedAppTest() {
 
     @Test
     fun `should update the summary when an action changes the game`() {
+        // given
         backend.on("GET /api/automation/bots", Samples.bots).on("POST /api/fleet", "{}")
+        // when
         startedApp {
             waitUntilAtLeastOneExists(hasContentDescription("Working bots: 1"), 5_000)
             onNodeWithContentDescription("Your ships: 2").assertExists()
@@ -280,7 +301,9 @@ class FlightAppTest : StartedAppTest() {
 
     @Test
     fun `should show where each ship is when the player looks for it on the map`() {
+        // given
         backend.on("GET /api/fleet", pageOf(Samples.ship, Samples.distantShip))
+        // when
         startedApp {
             openTab("Map")
             click("Find my ship")
@@ -296,7 +319,9 @@ class FlightAppTest : StartedAppTest() {
 
     @Test
     fun `should lead to the map when no ship is at the opened place`() {
+        // given
         backend.on("GET /api/fleet", pageOf(Samples.distantShip))
+        // when
         startedApp {
             openWaypoint()
             click("Send a ship here")
@@ -308,7 +333,9 @@ class FlightAppTest : StartedAppTest() {
 
     @Test
     fun `should not trade when the bot has moved the ship away`() {
+        // given
         backend.on("GET /api/fleet", pageOf(Samples.dockedShip)).on("GET /api/automation/bots", Samples.bots)
+        // when
         startedApp {
             openWaypoint()
             waitForText("A bot flies ORION-1")
@@ -324,6 +351,7 @@ class FlightAppTest : StartedAppTest() {
 
     @Test
     fun `should fill the tank when the market sells fuel`() {
+        // given
         val fuel =
             Samples.market.tradeGoods
                 .first()
@@ -333,6 +361,7 @@ class FlightAppTest : StartedAppTest() {
             .on("GET /api/fleet/ORION-1", Samples.dockedShip)
             .on("GET /api/solar-system/X1-UA6/waypoints/X1-UA6-H50/market", Samples.market.copy(tradeGoods = listOf(fuel)))
             .on("POST /api/fleet/ORION-1/refuel-ship", TradeResult(Transaction(72)))
+        // when
         startedApp {
             openWaypoint()
             click("Fill the tank of ORION-1")

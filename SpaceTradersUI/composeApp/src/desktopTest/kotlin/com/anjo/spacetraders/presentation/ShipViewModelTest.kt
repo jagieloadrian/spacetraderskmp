@@ -1,0 +1,53 @@
+package com.anjo.spacetraders.presentation
+
+import com.anjo.spacetraders.Samples
+import com.anjo.spacetraders.on
+import com.anjo.spacetraders.pageOf
+import com.anjo.spacetraders.ui.Loadable
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+
+class ShipViewModelTest : ViewModelTest() {
+    private val model = ShipViewModel(backend.services().api, "ORION-1", Samples.clock)
+
+    @Test
+    fun `should show the ship in orbit when the extraction fails after leaving the dock`() =
+        runTest {
+            // given
+            model.refresh()
+            model.state.await { it is Loadable.Ready }
+            backend
+                .on("POST /api/fleet/ORION-1/orbit", "{}")
+                .fail("POST /api/fleet/ORION-1/extract-resource", 400, "The ship is on cooldown")
+                .on("GET /api/fleet/ORION-1", Samples.ship)
+            val before = sent("GET /api/fleet/ORION-1")
+
+            // when
+            model.extract()
+
+            // then
+            model.messages.await() shouldBe "The ship is on cooldown"
+            model.state.await { it is Loadable.Ready && !it.value.ship.nav.isDocked }
+            sent("GET /api/fleet/ORION-1") shouldBe before + 2
+        }
+
+    @Test
+    fun `should tell that the bot is stopped when the ship cannot be scrapped`() =
+        runTest {
+            // given
+            backend
+                .on("GET /api/automation/bots", Samples.bots)
+                .on("DELETE /api/automation/bots/ORION-1", "{}")
+                .fail("POST /api/fleet/ORION-1/scrap", 400, "Ships are scrapped only at a shipyard")
+            model.refresh()
+            model.state.await { it is Loadable.Ready }
+
+            // when
+            model.scrap()
+
+            // then
+            model.messages.await() shouldContain "The bot of ORION-1 is stopped"
+        }
+}

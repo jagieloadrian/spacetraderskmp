@@ -47,7 +47,7 @@ fun currentContract(
     contracts: List<Contract>,
     now: Instant,
 ) = contracts
-    .filter { !it.fulfilled && it.terms.deadline > now }
+    .filter { !it.fulfilled && it.terms.deadline > now && (it.accepted || (it.deadlineToAccept ?: it.terms.deadline) > now) }
     .maxByOrNull { it.accepted }
 
 @KoinViewModel

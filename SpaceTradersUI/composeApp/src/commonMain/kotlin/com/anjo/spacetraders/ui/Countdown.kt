@@ -9,6 +9,8 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
+val ARRIVAL_CHECK = 5.seconds
+
 fun formatRemaining(remaining: Duration): String =
     remaining.coerceAtLeast(Duration.ZERO).toComponents { days, hours, minutes, seconds, _ ->
         val time = listOf(hours, minutes, seconds).joinToString(":") { it.toString().padStart(2, '0') }

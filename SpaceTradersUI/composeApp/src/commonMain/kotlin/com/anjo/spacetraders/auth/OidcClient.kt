@@ -5,6 +5,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.isSuccess
 import io.ktor.http.parameters
@@ -13,6 +14,8 @@ import io.ktor.util.generateNonceSuspend
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.io.encoding.Base64
+
+private val REJECTIONS = setOf(HttpStatusCode.BadRequest, HttpStatusCode.Unauthorized)
 
 @Serializable
 data class PendingSignIn(
@@ -34,6 +37,10 @@ private data class Discovery(
 )
 
 class SignInException(
+    message: String,
+) : Exception(message)
+
+class ProviderUnavailableException(
     message: String,
 ) : Exception(message)
 
@@ -89,16 +96,21 @@ class OidcClient(
                     fields.forEach { (name, value) -> append(name, value) }
                 },
             )
-        if (!response.status.isSuccess()) throw SignInException(tr("The identity provider rejected the sign-in"))
-        return response.body()
+        return when {
+            response.status.isSuccess() -> response.body()
+            response.status in REJECTIONS -> throw SignInException(tr("The identity provider rejected the sign-in"))
+            else -> throw unavailable()
+        }
     }
 
     private suspend fun discover(): Discovery =
         discovery ?: http
             .get("${issuer.trimEnd('/')}/.well-known/openid-configuration")
-            .also { if (!it.status.isSuccess()) throw SignInException(tr("The identity provider is not available")) }
+            .also { if (!it.status.isSuccess()) throw unavailable() }
             .body<Discovery>()
             .also { discovery = it }
+
+    private fun unavailable() = ProviderUnavailableException(tr("The identity provider is not available"))
 
     private suspend fun challenge(verifier: String): String {
         val digest = Digest("SHA-256")

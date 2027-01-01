@@ -24,6 +24,7 @@ import com.anjo.spacetraders.ui.Accent
 import com.anjo.spacetraders.ui.ActionRow
 import com.anjo.spacetraders.ui.Callout
 import com.anjo.spacetraders.ui.Choice
+import com.anjo.spacetraders.ui.ChoiceChip
 import com.anjo.spacetraders.ui.ChoiceDialog
 import com.anjo.spacetraders.ui.ConfirmDialog
 import com.anjo.spacetraders.ui.Fact
@@ -79,6 +80,16 @@ fun SectionPreview() =
 
 @Preview
 @Composable
+fun ChipPreview() =
+    PreviewPart {
+        ActionRow {
+            ChoiceChip("Cruise", isSelected = true) {}
+            ChoiceChip("Burn", isSelected = false) {}
+        }
+    }
+
+@Preview
+@Composable
 fun BrandPreview() =
     PreviewPart {
         RainbowStripe()
@@ -112,7 +123,7 @@ fun PlaceStagePreview() = PreviewPart { PlaceStage(Samples.waypoint, listOf(Samp
 
 @Preview
 @Composable
-fun HologramPreview() = PreviewPart { Spacecraft.entries.forEach { Hologram(it, Accent.blue, it.name) } }
+fun HologramPreview() = PreviewPart { ActionRow { Spacecraft.entries.forEach { Hologram(it, Accent.blue, it.name) } } }
 
 @Preview
 @Composable
@@ -149,7 +160,7 @@ fun ConfirmDialogPreview() = PreviewPart { ConfirmDialog("Scrap the ship?", "The
 
 @Preview
 @Composable
-fun UnitsDialogPreview() = PreviewPart { UnitsDialog("Sell iron ore", 60, "Sell", {}, " 58 credits for a unit.") {} }
+fun UnitsDialogPreview() = PreviewPart { UnitsDialog("Sell iron ore", 60, "Sell", {}, ", 58 credits each") {} }
 
 @Preview
 @Composable

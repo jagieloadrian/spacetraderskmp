@@ -2,7 +2,6 @@ package com.anjo.spacetraders.presentation
 
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -15,11 +14,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.anjo.spacetraders.api.Bot
 import com.anjo.spacetraders.api.CargoItem
+import com.anjo.spacetraders.api.FlightMode
 import com.anjo.spacetraders.api.Ship
 import com.anjo.spacetraders.api.Survey
+import com.anjo.spacetraders.ui.ARRIVAL_CHECK
 import com.anjo.spacetraders.ui.Accent
 import com.anjo.spacetraders.ui.ActionRow
 import com.anjo.spacetraders.ui.Choice
+import com.anjo.spacetraders.ui.ChoiceChip
 import com.anjo.spacetraders.ui.ChoiceDialog
 import com.anjo.spacetraders.ui.ConfirmDialog
 import com.anjo.spacetraders.ui.ItemRow
@@ -46,7 +48,6 @@ import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-private val FLIGHT_MODES = listOf("DRIFT", "STEALTH", "CRUISE", "BURN")
 private const val PERCENT = 100
 private const val LOW_CONDITION = 50
 private val REFINED_GOODS =
@@ -65,7 +66,10 @@ fun ShipContent(
         if (ship.nav.isInTransit) {
             LaunchedEffect(arrival) {
                 delay((arrival - clock.now()).coerceAtLeast(Duration.ZERO) + 1.seconds)
-                actions.refresh()
+                while (true) {
+                    actions.refresh()
+                    delay(ARRIVAL_CHECK)
+                }
             }
         }
         ScreenColumn {
@@ -94,12 +98,8 @@ private fun NavigationSection(
         Meter(tr("Fuel"), ship.fuel.current, ship.fuel.capacity, Accent.orange)
         Text(tr("Flight mode"))
         ActionRow {
-            FLIGHT_MODES.forEach { mode ->
-                FilterChip(
-                    selected = mode == ship.nav.flightMode,
-                    onClick = { actions.setFlightMode(mode) },
-                    label = { Text(readable(mode)) },
-                )
+            FlightMode.all.forEach { mode ->
+                ChoiceChip(readable(mode), mode == ship.nav.flightMode) { actions.setFlightMode(mode) }
             }
         }
         Note(flightModeHint(ship.nav.flightMode))
@@ -330,8 +330,8 @@ fun JumpDialog(
 
 private fun flightModeHint(mode: String) =
     when (mode) {
-        "DRIFT" -> tr("Drift uses almost no fuel, but is very slow.")
-        "STEALTH" -> tr("Stealth is slower than cruise and hides the ship.")
-        "BURN" -> tr("Burn is the fastest and uses twice as much fuel.")
+        FlightMode.DRIFT -> tr("Drift uses almost no fuel, but is very slow.")
+        FlightMode.STEALTH -> tr("Stealth is slower than cruise and hides the ship.")
+        FlightMode.BURN -> tr("Burn is the fastest and uses twice as much fuel.")
         else -> tr("Cruise is the normal speed and fuel use.")
     }

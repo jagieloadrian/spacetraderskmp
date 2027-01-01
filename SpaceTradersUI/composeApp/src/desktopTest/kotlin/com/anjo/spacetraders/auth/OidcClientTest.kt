@@ -39,12 +39,14 @@ private const val DISCOVERY =
 class OidcClientTest {
     private val tokenRequests = mutableListOf<Parameters>()
     private var tokenResponse: MockRequestHandleScope.() -> HttpResponseData = { json(tokens("access-1")) }
+    private var tokenDelay: suspend () -> Unit = {}
     private val engine =
         MockEngine { request ->
             if (request.url.encodedPath.endsWith("/.well-known/openid-configuration")) {
                 json(DISCOVERY)
             } else {
                 tokenRequests += (request.body as FormDataContent).formData
+                tokenDelay()
                 tokenResponse()
             }
         }
@@ -132,6 +134,80 @@ class OidcClientTest {
             // then
             session.accessToken() shouldBe null
             session.signedIn.value shouldBe false
+        }
+
+    @Test
+    fun `should stay signed in when the identity provider is down for a moment`() =
+        runTest {
+            // given
+            val session = Session(client, FakeBrowser(), time)
+            session.signIn()
+            tokenResponse = { respond("", HttpStatusCode.ServiceUnavailable) }
+            time += 10.minutes
+
+            // when
+            shouldThrow<Exception> { session.accessToken() }
+
+            // then
+            session.signedIn.value shouldBe true
+            tokenResponse = { json(tokens("access-2")) }
+            session.accessToken() shouldBe "access-2"
+        }
+
+    @Test
+    fun `should keep the new refresh token when the screen closes during the refresh`() =
+        runTest {
+            // given
+            val session = Session(client, FakeBrowser(), time)
+            session.signIn()
+            val asked = CompletableDeferred<Unit>()
+            val answer = CompletableDeferred<Unit>()
+            tokenDelay = {
+                asked.complete(Unit)
+                answer.await()
+            }
+            tokenResponse = { json(tokens("access-2")) }
+            time += 10.minutes
+
+            // when
+            val screen = launch { session.accessToken() }
+            asked.await()
+            screen.cancel()
+            answer.complete(Unit)
+            screen.join()
+
+            // then
+            tokenDelay = {}
+            tokenResponse = { json(tokens("access-3")) }
+            session.accessToken() shouldBe "access-2"
+        }
+
+    @Test
+    fun `should tell the truth in the browser when the sign-in was refused`() =
+        runTest {
+            // given
+            val port = ServerSocket(0).use { it.localPort }
+            val opened = CompletableDeferred<String>()
+            val browser = LoopbackBrowser(port) { opened.complete(it) }
+            val page = CompletableDeferred<String>()
+
+            // when
+            withContext(Dispatchers.IO) {
+                launch {
+                    opened.await()
+                    page.complete(
+                        URI("${browser.redirectUri}?state=state&error=access_denied")
+                            .toURL()
+                            .openStream()
+                            .bufferedReader()
+                            .readText(),
+                    )
+                }
+                browser.authorize("https://id.example.com/authorize", PendingSignIn("state", "verifier"))
+            }
+
+            // then
+            page.await() shouldBe "The sign-in did not succeed. Return to Space Traders and try again."
         }
 
     @Test

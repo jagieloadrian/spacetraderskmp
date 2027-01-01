@@ -39,7 +39,7 @@ class NextStepTest : StartedAppTest() {
         val done = Samples.delivery.copy(unitsFulfilled = Samples.delivery.unitsRequired)
         val delivered = Samples.contract.copy(terms = Samples.contract.terms.copy(deliver = listOf(done)))
 
-        // then
+        // when & then
         step(empty, contract = Samples.offeredContract) shouldBe NextStep.Accept(Samples.offeredContract)
         step(empty, places = null) shouldBe NextStep.Search(Samples.delivery)
         step(empty, places = emptyList()) shouldBe NextStep.NoSeller(Samples.delivery, empty)
@@ -54,11 +54,22 @@ class NextStepTest : StartedAppTest() {
     }
 
     @Test
+    fun `should buy only what fits and is still missing when the hold carries something`() {
+        // given
+        val delivery = Samples.delivery
+        val cargo = ShipCargo(40, 30, listOf(CargoItem("IRON_ORE", "Iron ore", 10), CargoItem("ICE_WATER", "Ice water", 20)))
+
+        // when & then
+        NextStep.Buy(delivery, Samples.dockedShip.copy(cargo = cargo)).units shouldBe 10
+        NextStep.Buy(delivery.copy(unitsFulfilled = 46), Samples.dockedShip.copy(cargo = cargo)).units shouldBe 4
+    }
+
+    @Test
     fun `should extract the goods when nobody sells them and the ship is at an asteroid`() {
         // given
         val miner = Samples.miningShip
 
-        // then
+        // when & then
         step(miner, places = emptyList()) shouldBe NextStep.Extract(Samples.delivery, miner)
         step(miner.copy(mounts = emptyList()), places = emptyList()).shouldBeInstanceOf<NextStep.NoSeller>()
     }
@@ -68,7 +79,7 @@ class NextStepTest : StartedAppTest() {
         // given
         val miner = Samples.miningShip
 
-        // then
+        // when & then
         miner.isReadyToMine shouldBe true
         miner.copy(cargo = ShipCargo(80, 80, emptyList())).isReadyToMine shouldBe false
         miner.copy(mounts = emptyList()).isReadyToMine shouldBe false
@@ -77,7 +88,9 @@ class NextStepTest : StartedAppTest() {
 
     @Test
     fun `should show the asteroids when nobody sells the goods`() {
+        // given
         backend.on("GET /api/fleet", pageOf(empty)).on("GET /api/market/places/X1-UA6", emptyList<TradingPlace>())
+        // when
         startedApp {
             click("Show asteroids")
 
@@ -91,7 +104,7 @@ class NextStepTest : StartedAppTest() {
         // given
         val full = empty.copy(cargo = ShipCargo(10, 10, listOf(CargoItem("IRON", "Iron", 10))))
 
-        // then
+        // when & then
         step(full) shouldBe NextStep.EmptyHold(full)
     }
 
@@ -101,7 +114,7 @@ class NextStepTest : StartedAppTest() {
         val mining = Samples.bots.first()
         val contracts = mining.copy(task = "CONTRACTS")
 
-        // then
+        // when & then
         step(empty, bots = listOf(contracts)) shouldBe NextStep.WatchBot(contracts)
         step(empty, bots = listOf(mining)) shouldBe NextStep.HandOver(empty)
         step(empty, bots = listOf(mining), contract = null) shouldBe NextStep.BuyShip
@@ -115,7 +128,7 @@ class NextStepTest : StartedAppTest() {
         val home = empty.at("X1-UA6-A1")
         val probe = empty.copy(cargo = ShipCargo(0, 0, emptyList()))
 
-        // then
+        // when & then
         step(home, contract = null) shouldBe NextStep.AskForContract(home)
         step(probe, contract = null) shouldBe NextStep.StartBot(probe)
     }
@@ -141,10 +154,12 @@ class NextStepTest : StartedAppTest() {
 
     @Test
     fun `should send the ship to the seller from the home screen when goods are missing`() {
+        // given
         backend
             .on("GET /api/fleet", pageOf(empty))
             .on("POST /api/fleet/ORION-1/orbit", "{}")
             .on("POST /api/fleet/ORION-1/navigate", "{}")
+        // when
         startedApp {
             waitForText("Step 2 of 5: Get the goods")
             waitForText("Buy iron ore at X1-UA6-A2.")
@@ -158,9 +173,11 @@ class NextStepTest : StartedAppTest() {
 
     @Test
     fun `should accept the contract from the home screen when it is offered`() {
+        // given
         backend
             .on("GET /api/contracts", pageOf(Samples.offeredContract))
             .on("POST /api/contracts/contract-2/accept", Samples.contract)
+        // when
         startedApp {
             click("Accept contract")
 
@@ -172,7 +189,9 @@ class NextStepTest : StartedAppTest() {
 
     @Test
     fun `should start the contract bot when the player hands the contract over`() {
+        // given
         backend.on("GET /api/fleet", pageOf(empty)).on("PUT /api/automation/bots/ORION-1", "{}")
+        // when
         startedApp {
             click("Let a bot do it")
 
@@ -184,7 +203,9 @@ class NextStepTest : StartedAppTest() {
 
     @Test
     fun `should not send the ship when the fuel is too low`() {
+        // given
         backend.on("GET /api/fleet", pageOf(empty.copy(fuel = empty.fuel.copy(current = 5))))
+        // when
         startedApp {
             waitForText("Not enough fuel: needs 62, has 5")
             click("Open the ship")

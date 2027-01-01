@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
@@ -21,8 +22,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -57,6 +58,7 @@ import com.anjo.spacetraders.presentation.SystemViewModel
 import com.anjo.spacetraders.presentation.WaypointContent
 import com.anjo.spacetraders.presentation.WaypointViewModel
 import com.anjo.spacetraders.presentation.systemOfShip
+import com.anjo.spacetraders.ui.BAR_ALPHA
 import com.anjo.spacetraders.ui.GameScreen
 import com.anjo.spacetraders.ui.motion
 import com.anjo.spacetraders.ui.tr
@@ -73,8 +75,7 @@ import spacetradersui.composeapp.generated.resources.ic_home
 import spacetradersui.composeapp.generated.resources.ic_systems
 
 private val COMPACT_WIDTH = 600.dp
-private const val BAR_ALPHA = 0.55f
-private const val SCREEN_MILLIS = 320
+private const val SCREEN_MILLIS = 300
 private const val FAR = 0.92f
 private const val NEAR = 1.12f
 private val PANEL_MIN_WIDTH = 1100.dp
@@ -154,7 +155,7 @@ fun MainNavigation() {
             Column {
                 Screens(navigation, commandModel, links, Modifier.weight(1f))
                 command?.let { CommandStrip(it, links::openHome) }
-                NavigationBar(containerColor = Color.Black.copy(alpha = BAR_ALPHA)) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = BAR_ALPHA)) {
                     Tab.entries.forEach { tab ->
                         NavigationBarItem(tab == current, { open(tab) }, { TabIcon(tab) }, label = { Text(tab.label()) })
                     }
@@ -162,7 +163,7 @@ fun MainNavigation() {
             }
         } else {
             Row {
-                NavigationRail(containerColor = Color.Black.copy(alpha = BAR_ALPHA)) {
+                NavigationRail(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = BAR_ALPHA)) {
                     Tab.entries.forEach { tab ->
                         NavigationRailItem(tab == current, { open(tab) }, { TabIcon(tab) }, label = { Text(tab.label()) })
                     }
@@ -206,7 +207,7 @@ private fun Screens(
     links: CommandNavigation,
     modifier: Modifier,
 ) {
-    fun openWaypoint(symbol: String) = navigation.navigate(WaypointRoute(symbol))
+    fun openWaypoint(symbol: String) = navigation.open(WaypointRoute(symbol))
 
     val entry by navigation.currentBackStackEntryAsState()
     val back = { goBack(navigation) }.takeIf { entry != null && navigation.previousBackStackEntry != null }
@@ -256,7 +257,7 @@ private fun Screens(
                     model::refresh,
                     hint = tr("Choose a ship to fly it, or give it a bot that earns credits also when this window is closed."),
                 ) {
-                    FleetContent(state, model, { navigation.navigate(ShipRoute(it)) })
+                    FleetContent(state, model, { navigation.open(ShipRoute(it)) })
                 }
             }
             composable<ShipRoute> { entry ->
@@ -278,7 +279,7 @@ private fun Screens(
                         state,
                         model,
                         ::openWaypoint,
-                        onOpenMap = { navigation.navigate(SystemRoute(state.systemOfShip() ?: return@ShipContent, symbol)) },
+                        onOpenMap = { navigation.open(SystemRoute(state.systemOfShip() ?: return@ShipContent, symbol)) },
                     )
                     offer?.let { ServiceDialog(symbol, it, model) }
                     if (jumps.isNotEmpty()) JumpDialog(jumps, model::jump, model::closeJumps)
@@ -289,16 +290,20 @@ private fun Screens(
     }
 }
 
+private fun NavHostController.open(route: Any) {
+    if (currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED) navigate(route)
+}
+
 private fun NavGraphBuilder.systemScreens(
     navigation: NavHostController,
     commandModel: CommandViewModel,
     onOpenWaypoint: (String) -> Unit,
 ) {
-    fun openSystem(symbol: String) = navigation.navigate(SystemRoute(symbol))
+    fun openSystem(symbol: String) = navigation.open(SystemRoute(symbol))
 
-    fun openShip(symbol: String) = navigation.navigate(ShipRoute(symbol))
+    fun openShip(symbol: String) = navigation.open(ShipRoute(symbol))
 
-    fun openGalaxy() = navigation.navigate(GalaxyRoute)
+    fun openGalaxy() = navigation.open(GalaxyRoute)
 
     composable<MapRoute> {
         val model = koinViewModel<SystemViewModel> { parametersOf(null) }
@@ -353,7 +358,7 @@ private fun NavGraphBuilder.systemScreens(
                 ::openSystem,
                 onOpenWaypoint,
                 ::openShip,
-                onSendShip = { navigation.navigate(SystemRoute(systemOf(symbol), place = symbol)) },
+                onSendShip = { navigation.open(SystemRoute(systemOf(symbol), place = symbol)) },
                 ordered = command?.ordered.orEmpty(),
             )
         }

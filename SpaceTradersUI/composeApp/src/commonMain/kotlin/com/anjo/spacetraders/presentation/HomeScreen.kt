@@ -149,6 +149,7 @@ private fun AccountSection(onSave: (String) -> Unit) {
         OutlinedSecureTextField(
             state = token,
             label = { Text(tr("Account token")) },
+            supportingText = { if (!filled) Text(tr("Paste the token to save it.")) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             onKeyboardAction = { if (filled) onSave(token.text.toString()) },
         )
@@ -228,7 +229,11 @@ private fun FactionCard(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(EMBLEM).background(color, CircleShape), contentAlignment = Alignment.Center) {
-            Text(faction.name.removePrefix("The ").take(1), color = Color.Black, style = MaterialTheme.typography.titleLarge)
+            Text(
+                faction.name.removePrefix("The ").take(1),
+                color = MaterialTheme.colorScheme.onPrimary,
+                style = MaterialTheme.typography.titleLarge,
+            )
         }
         Column(Modifier.weight(1f)) {
             Text(faction.name, style = MaterialTheme.typography.titleMedium)

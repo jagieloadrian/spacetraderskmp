@@ -1,10 +1,12 @@
 package com.anjo.spacetraders.auth
 
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -73,7 +75,7 @@ class Session(
         val refreshToken = current.refreshToken
         if (oidc == null || refreshToken == null) return signOut()
         try {
-            store(oidc.refresh(refreshToken))
+            withContext(NonCancellable) { store(oidc.refresh(refreshToken)) }
         } catch (_: SignInException) {
             signOut()
         }

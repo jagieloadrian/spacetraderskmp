@@ -361,6 +361,12 @@ val POLISH_MESSAGES =
         "Units in the hold" to "Zajęte miejsce w ładowni",
         "Use from {0} to {1} characters" to "Użyj od {0} do {1} znaków",
         "Use letters, digits, hyphens and underscores" to "Użyj liter bez polskich znaków, cyfr, myślników i podkreśleń",
+        "The sign-in did not succeed. Return to Space Traders and try again." to
+            "Logowanie się nie udało. Wróć do Space Traders i spróbuj ponownie.",
+        "{0} The bot of {1} is stopped." to "{0} Bot statku {1} jest zatrzymany.",
+        "Use three parts with hyphens, for example X1-UA6-AB1C" to "Wpisz trzy części z łącznikami, na przykład X1-UA6-AB1C",
+        "Found on the map: {0}. Type more to open one." to "Znalezione na mapie: {0}. Wpisz więcej, aby otworzyć jeden.",
+        "Paste the token to save it." to "Wklej token, aby go zapisać.",
         "Waiting for the sign-in page" to "Oczekiwanie na stronę logowania",
         "Warp to another system" to "Leć do innego układu",
         "Warping to {0}" to "Leci do innego układu: {0}",

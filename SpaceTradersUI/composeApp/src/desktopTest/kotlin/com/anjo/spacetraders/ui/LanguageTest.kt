@@ -27,7 +27,7 @@ class LanguageTest {
         val sources = File("src").walk().filter { it.extension == "kt" && "Test" !in it.path }
         val texts = sources.flatMap { file -> TRANSLATED.findAll(file.readText()).map { it.groupValues[1] } }.toSet()
 
-        // then
+        // when & then
         (texts - POLISH_MESSAGES.keys).shouldBeEmpty()
         (POLISH_MESSAGES.keys - texts).shouldBeEmpty()
     }
@@ -36,7 +36,7 @@ class LanguageTest {
     fun `should keep every value of a message when it is translated`() {
         val lost = POLISH_MESSAGES.filter { (source, target) -> placeholders(source) != placeholders(target) }
 
-        // then
+        // when & then
         lost.keys.shouldBeEmpty()
     }
 
@@ -54,7 +54,7 @@ class LanguageTest {
                     .map { it.jsonPrimitive.content }
             }
 
-        // then
+        // when & then
         symbols.filter { Language.POLISH.symbol(it) == null }.shouldBeEmpty()
     }
 
@@ -71,7 +71,7 @@ class LanguageTest {
         // given
         chooseLanguage(Language.POLISH)
 
-        // then
+        // when & then
         trGame("Extracted 5 IRON_ORE, cargo 25 of 80") shouldBe "Wydobyto: ruda \u017celaza, 5 szt., \u0142adunek 25 z 80"
         trGame("Bought 5 FUEL for 3 credits to sell at X1-A-B") shouldBe "Kupiono: paliwo, 5 szt. za 3 kredyty, na sprzeda\u017c w X1-A-B"
         trGame("A message that nobody translated") shouldBe "A message that nobody translated"
@@ -82,7 +82,7 @@ class LanguageTest {
         // given
         chooseLanguage(Language.POLISH)
 
-        // then
+        // when & then
         listOf(1L, 3L, 5L, 12L, 22L, 112L).map { credits(it).substringAfter(' ') } shouldBe
             listOf("kredyt", "kredyty", "kredyt\u00f3w", "kredyt\u00f3w", "kredyty", "kredyt\u00f3w")
     }

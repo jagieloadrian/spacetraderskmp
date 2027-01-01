@@ -1,5 +1,6 @@
 package com.anjo.spacetraders.presentation
 
+import androidx.lifecycle.viewModelScope
 import com.anjo.spacetraders.api.ApiException
 import com.anjo.spacetraders.api.CargoRequest
 import com.anjo.spacetraders.api.Construction
@@ -19,6 +20,8 @@ import com.anjo.spacetraders.ui.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import org.koin.core.annotation.InjectedParam
 import org.koin.core.annotation.KoinViewModel
 
@@ -76,10 +79,18 @@ class WaypointViewModel(
             tr("Refuelled for {0}", credits(cost))
         }
 
-    fun refreshShips() {
-        val current = (mutableState.value as? Loadable.Ready)?.value ?: return
-        load(mutableState) { current.copy(ships = api.ships().filter { it.isHere() }, automated = api.automatedShips()) }
-    }
+    fun refreshShips() =
+        viewModelScope.launch {
+            try {
+                val ships = api.ships().filter { it.isHere() }
+                val automated = api.automatedShips()
+                mutableState.update {
+                    if (it is Loadable.Ready) Loadable.Ready(it.value.copy(ships = ships, automated = automated)) else it
+                }
+            } catch (_: ApiException) {
+                return@launch
+            }
+        }
 
     private fun Ship.isHere() = !nav.isInTransit && nav.waypointSymbol == this@WaypointViewModel.symbol
 

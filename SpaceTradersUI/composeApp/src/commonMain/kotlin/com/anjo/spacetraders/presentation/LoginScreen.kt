@@ -6,15 +6,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -32,9 +34,10 @@ fun LoginScreen(
     state: LoginState,
     requiresAccount: Boolean,
     onSignIn: () -> Unit,
+    onCancel: () -> Unit,
 ) {
     Column(
-        Modifier.fillMaxSize().padding(Spacing.group),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.group),
         verticalArrangement = Arrangement.spacedBy(Spacing.field, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -42,7 +45,7 @@ fun LoginScreen(
             painterResource(Res.drawable.spaceship),
             contentDescription = null,
             modifier = Modifier.size(96.dp),
-            tint = Color.LightGray,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         RainbowText(
             "Space Traders",
@@ -62,6 +65,7 @@ fun LoginScreen(
         if (state.inProgress) {
             CircularProgressIndicator()
             Text(tr("Waiting for the sign-in page"), style = MaterialTheme.typography.bodyLarge)
+            OutlinedButton(onClick = onCancel) { Text(tr("Cancel")) }
         } else {
             Button(onClick = onSignIn) { Text(if (requiresAccount) tr("Sign in") else tr("Start")) }
         }

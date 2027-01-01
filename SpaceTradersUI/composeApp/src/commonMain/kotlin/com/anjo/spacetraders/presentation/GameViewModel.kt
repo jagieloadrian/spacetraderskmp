@@ -37,12 +37,11 @@ abstract class GameViewModel : ViewModel() {
     ): Job =
         viewModelScope.launch {
             if (target.value is Loadable.Failed) target.value = Loadable.Loading
-            target.value =
-                try {
-                    Loadable.Ready(fetch())
-                } catch (e: ApiException) {
-                    Loadable.Failed(e.message.orEmpty())
-                }
+            try {
+                target.value = Loadable.Ready(fetch())
+            } catch (e: ApiException) {
+                if (target.value is Loadable.Ready) report(e.message.orEmpty()) else target.value = Loadable.Failed(e.message.orEmpty())
+            }
         }
 
     protected suspend fun report(message: String) = messageChannel.send(message)

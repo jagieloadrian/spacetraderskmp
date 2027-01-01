@@ -48,7 +48,7 @@ fun App(session: Session = koinInject()) {
                     LaunchedEffect(signedIn) {
                         if (signedIn) navigation.navigate(MainRoute) { popUpTo(LoginRoute) { inclusive = true } }
                     }
-                    LoginScreen(state, login.requiresAccount, login::signIn)
+                    LoginScreen(state, login.requiresAccount, login::signIn, login::cancel)
                 }
                 composable<MainRoute> {
                     LaunchedEffect(signedIn) {

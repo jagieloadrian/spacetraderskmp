@@ -18,7 +18,7 @@ class EffectsTest {
     fun `should put the chosen place in the middle when the camera flies to it`() {
         val view = MapView.on(Offset(110f, 55f), 2f, SIZE)
 
-        // then
+        // when & then
         view.place(Offset(110f, 55f), SIZE) shouldBe Offset(100f, 50f)
     }
 
@@ -26,7 +26,7 @@ class EffectsTest {
     fun `should keep the edge of the map outside the window when a place lies in the corner`() {
         val view = MapView.on(Offset(0f, 0f), 2f, SIZE)
 
-        // then
+        // when & then
         view.place(Offset.Zero, SIZE) shouldBe Offset.Zero
     }
 
@@ -46,7 +46,7 @@ class EffectsTest {
     fun `should show the whole map when the wheel zooms out too far`() {
         val view = MapView.on(Offset(20f, 20f), 2f, SIZE).zoomedAt(Offset(10f, 10f), 0.1f, SIZE)
 
-        // then
+        // when & then
         view.zoom shouldBe 1f
         view.place(Offset(20f, 20f), SIZE) shouldBe Offset(20f, 20f)
     }

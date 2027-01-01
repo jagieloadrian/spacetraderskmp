@@ -22,6 +22,7 @@ data class GalaxyState(
     val systems: List<StarSystem>,
     val total: Int,
     val ships: List<Ship> = emptyList(),
+    val pages: Int = 0,
 )
 
 @KoinViewModel
@@ -29,30 +30,35 @@ class GalaxyViewModel(
     private val api: GameApi,
 ) : GameViewModel() {
     private val mutableState = MutableStateFlow<Loadable<GalaxyState>>(Loadable.Loading)
-    private var pages = 0
 
     val state: StateFlow<Loadable<GalaxyState>> = mutableState.asStateFlow()
 
     fun refresh() =
         load(mutableState) {
-            pages = 0
-            nextPages(GalaxyState(emptyList(), Int.MAX_VALUE, api.shipsOrNone()))
+            val ships = api.shipsOrNone()
+            val known = (mutableState.value as? Loadable.Ready)?.value ?: morePages(GalaxyState(emptyList(), Int.MAX_VALUE))
+            known.copy(ships = ships)
         }
 
     fun showMore() =
         perform {
-            val current = (mutableState.value as? Loadable.Ready)?.value ?: return@perform null
-            mutableState.value = Loadable.Ready(nextPages(current))
+            val known = (mutableState.value as? Loadable.Ready)?.value ?: return@perform null
+            val longer = morePages(known)
+            mutableState.update { if (it is Loadable.Ready) Loadable.Ready(longer.copy(ships = it.value.ships)) else it }
             null
         }
 
-    private suspend fun nextPages(start: GalaxyState): GalaxyState {
+    private suspend fun morePages(start: GalaxyState): GalaxyState {
         var state = start
         repeat(PAGES_AT_ONCE) {
             if (state.systems.size >= state.total) return state
-            val page = api.systems(pages + 1)
-            pages++
-            state = state.copy(systems = (state.systems + page.data).distinctBy { it.symbol }, total = page.meta.total)
+            val page = api.systems(state.pages + 1)
+            state =
+                state.copy(
+                    systems = (state.systems + page.data).distinctBy { it.symbol },
+                    total = page.meta.total,
+                    pages = state.pages + 1,
+                )
         }
         return state
     }

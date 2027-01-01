@@ -22,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.drawText
@@ -122,6 +121,7 @@ private fun SystemSearch(
                     when {
                         typed.isEmpty() -> tr("Type a part of the symbol, for example UA6")
                         found.isEmpty() -> tr("No such system on the map")
+                        target == null -> tr("Found on the map: {0}. Type more to open one.", found.size)
                         else -> tr("Found on the map: {0}", found.size)
                     },
                 )
@@ -149,6 +149,7 @@ private fun GalaxyMap(
     val fleets = ships.groupBy { it.nav.systemSymbol }
     val measurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelLarge
+    val labelColor = MaterialTheme.colorScheme.onSurface
     val camera = remember { MapCamera() }
     val time = LocalTime.current
     val scope = rememberCoroutineScope()
@@ -176,7 +177,7 @@ private fun GalaxyMap(
                 val layout = measurer.measure(symbol, labelStyle)
                 val place = labelPlace(position(symbol), layout.size.toSize(), LABEL_DISTANCE.toPx(), taken) ?: return@forEach
                 taken += place
-                drawText(layout, Color.White, place.topLeft)
+                drawText(layout, labelColor, place.topLeft)
             }
             systems.filter { it.symbol in fleets }.forEach { system ->
                 val layout = measurer.measure(tr("Your ships: {0}", fleets.getValue(system.symbol).size), labelStyle)
