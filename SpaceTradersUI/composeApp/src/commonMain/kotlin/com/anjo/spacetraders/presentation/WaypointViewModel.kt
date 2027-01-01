@@ -45,7 +45,7 @@ class WaypointViewModel(
 
     val state: StateFlow<Loadable<WaypointState>> = mutableState.asStateFlow()
 
-    fun refresh() = load(mutableState, ::fetch)
+    fun refresh() = load(mutableState, fetch = ::fetch)
 
     fun buyShip(type: String) =
         perform {

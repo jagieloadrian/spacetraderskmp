@@ -42,7 +42,7 @@ class ContractsViewModel(
 
     val state: StateFlow<Loadable<ContractsState>> = mutableState.asStateFlow()
 
-    fun refresh() = load(mutableState, ::fetch)
+    fun refresh() = load(mutableState, fetch = ::fetch)
 
     fun accept(contract: Contract) =
         perform {

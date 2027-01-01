@@ -27,7 +27,11 @@ class FleetViewModel(
 
     val state: StateFlow<Loadable<FleetState>> = mutableState.asStateFlow()
 
-    fun refresh() = load(mutableState) { FleetState(api.ships(), api.bots()) }
+    fun refresh() = load(mutableState, fetch = ::fetch)
+
+    fun poll() = load(mutableState, isQuiet = true, ::fetch)
+
+    private suspend fun fetch() = FleetState(api.ships(), api.bots())
 
     fun start(
         ship: String,

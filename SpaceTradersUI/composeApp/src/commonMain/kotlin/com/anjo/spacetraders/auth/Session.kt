@@ -75,9 +75,12 @@ class Session(
         val refreshToken = current.refreshToken
         if (oidc == null || refreshToken == null) return signOut()
         try {
-            withContext(NonCancellable) { store(oidc.refresh(refreshToken)) }
+            withContext(NonCancellable) {
+                val received = oidc.refresh(refreshToken)
+                if (tokens === current) store(received)
+            }
         } catch (_: SignInException) {
-            signOut()
+            if (tokens === current) signOut()
         }
     }
 

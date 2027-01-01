@@ -15,7 +15,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.io.encoding.Base64
 
-private val REJECTIONS = setOf(HttpStatusCode.BadRequest, HttpStatusCode.Unauthorized)
+private val CLIENT_ERRORS = 400..499
+private val TEMPORARY_ERRORS = setOf(HttpStatusCode.RequestTimeout, HttpStatusCode.TooManyRequests)
 
 @Serializable
 data class PendingSignIn(
@@ -96,21 +97,23 @@ class OidcClient(
                     fields.forEach { (name, value) -> append(name, value) }
                 },
             )
-        return when {
-            response.status.isSuccess() -> response.body()
-            response.status in REJECTIONS -> throw SignInException(tr("The identity provider rejected the sign-in"))
-            else -> throw unavailable()
-        }
+        if (!response.status.isSuccess()) throw refusal(response.status)
+        return response.body()
     }
 
     private suspend fun discover(): Discovery =
         discovery ?: http
             .get("${issuer.trimEnd('/')}/.well-known/openid-configuration")
-            .also { if (!it.status.isSuccess()) throw unavailable() }
+            .also { if (!it.status.isSuccess()) throw refusal(it.status) }
             .body<Discovery>()
             .also { discovery = it }
 
-    private fun unavailable() = ProviderUnavailableException(tr("The identity provider is not available"))
+    private fun refusal(status: HttpStatusCode) =
+        if (status.value in CLIENT_ERRORS && status !in TEMPORARY_ERRORS) {
+            SignInException(tr("The identity provider rejected the sign-in"))
+        } else {
+            ProviderUnavailableException(tr("The identity provider is not available"))
+        }
 
     private suspend fun challenge(verifier: String): String {
         val digest = Digest("SHA-256")

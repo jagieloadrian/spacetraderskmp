@@ -67,7 +67,7 @@ fun ShipContent(
             LaunchedEffect(arrival) {
                 delay((arrival - clock.now()).coerceAtLeast(Duration.ZERO) + 1.seconds)
                 while (true) {
-                    actions.refresh()
+                    actions.poll().join()
                     delay(ARRIVAL_CHECK)
                 }
             }

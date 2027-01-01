@@ -183,6 +183,51 @@ class OidcClientTest {
         }
 
     @Test
+    fun `should sign out when the provider refuses the refresh for good`() =
+        runTest {
+            for (refusal in listOf(HttpStatusCode.Forbidden, HttpStatusCode.NotFound)) {
+                // given
+                val session = Session(client, FakeBrowser(), time)
+                tokenResponse = { json(tokens("access-1")) }
+                session.signIn()
+                tokenResponse = { respond("", refusal) }
+
+                // when
+                time += 10.minutes
+
+                // then
+                session.accessToken() shouldBe null
+                session.signedIn.value shouldBe false
+            }
+        }
+
+    @Test
+    fun `should stay signed out when a refresh ends after the sign-out`() =
+        runTest {
+            // given
+            val session = Session(client, FakeBrowser(), time)
+            session.signIn()
+            val asked = CompletableDeferred<Unit>()
+            val answer = CompletableDeferred<Unit>()
+            tokenDelay = {
+                asked.complete(Unit)
+                answer.await()
+            }
+            time += 10.minutes
+            val request = launch { session.accessToken() }
+            asked.await()
+
+            // when
+            session.signOut()
+            answer.complete(Unit)
+            request.join()
+
+            // then
+            session.signedIn.value shouldBe false
+            session.accessToken() shouldBe null
+        }
+
+    @Test
     fun `should tell the truth in the browser when the sign-in was refused`() =
         runTest {
             // given

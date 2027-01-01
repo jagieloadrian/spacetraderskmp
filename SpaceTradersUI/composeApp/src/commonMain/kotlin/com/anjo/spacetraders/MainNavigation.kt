@@ -210,11 +210,15 @@ private fun Screens(
     fun openWaypoint(symbol: String) = navigation.open(WaypointRoute(symbol))
 
     val entry by navigation.currentBackStackEntryAsState()
-    val back = { goBack(navigation) }.takeIf { entry != null && navigation.previousBackStackEntry != null }
+    val canGoBack = entry != null && navigation.previousBackStackEntry != null
+    val shell =
+        remember(navigation, commandModel, canGoBack) {
+            Shell(commandModel, { goBack(navigation) }.takeIf { canGoBack })
+        }
 
     val command by commandModel.command.collectAsStateWithLifecycle()
 
-    CompositionLocalProvider(LocalShell provides Shell(commandModel, back)) {
+    CompositionLocalProvider(LocalShell provides shell) {
         NavHost(
             navigation,
             startDestination = HomeRoute,

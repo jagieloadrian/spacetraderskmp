@@ -61,7 +61,7 @@ fun FleetContent(
     LaunchedEffect(actions) {
         while (true) {
             delay(REFRESH_INTERVAL)
-            if (!actions.busy.value) actions.refresh()
+            if (!actions.busy.value) actions.poll().join()
         }
     }
     LoadableContent(state, actions::refresh) { fleet ->

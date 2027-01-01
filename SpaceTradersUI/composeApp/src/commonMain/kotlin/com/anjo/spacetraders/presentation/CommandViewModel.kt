@@ -25,7 +25,6 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
-private const val NOT_FOUND = 404
 private val REFRESH_INTERVAL = 15.seconds
 private val ARRIVAL_MARGIN = 1.seconds
 
@@ -190,7 +189,7 @@ class CommandViewModel(
             try {
                 api.myAgent()
             } catch (e: ApiException) {
-                if (e.status != NOT_FOUND) throw e
+                if (!e.isNotFound) throw e
                 null
             }
         if (agent == null) mutableCommand.value = null

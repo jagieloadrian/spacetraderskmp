@@ -50,4 +50,36 @@ class ShipViewModelTest : ViewModelTest() {
             // then
             model.messages.await() shouldContain "The bot of ORION-1 is stopped"
         }
+
+    @Test
+    fun `should stop showing the ship when it does not exist any more`() =
+        runTest {
+            // given
+            model.refresh()
+            model.state.await { it is Loadable.Ready }
+            backend.fail("GET /api/fleet/ORION-1", 404, "The ship does not exist")
+
+            // when
+            model.refresh().join()
+
+            // then
+            model.state.value shouldBe Loadable.Failed("The ship does not exist")
+        }
+
+    @Test
+    fun `should stay quiet when the repeated check fails`() =
+        runTest {
+            // given
+            model.refresh()
+            model.state.await { it is Loadable.Ready }
+            backend.fail("GET /api/fleet/ORION-1", 503, "The game does not answer")
+            model.poll().join()
+            backend.fail("GET /api/fleet/ORION-1", 503, "The player asked")
+
+            // when
+            model.refresh()
+
+            // then
+            model.messages.await() shouldBe "The player asked"
+        }
 }

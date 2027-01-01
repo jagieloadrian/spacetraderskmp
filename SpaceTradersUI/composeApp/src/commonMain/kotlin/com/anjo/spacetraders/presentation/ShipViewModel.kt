@@ -51,7 +51,9 @@ class ShipViewModel(
     val scrapped: StateFlow<Boolean> = mutableScrapped.asStateFlow()
     val jumps: StateFlow<List<String>> = mutableJumps.asStateFlow()
 
-    fun refresh() = load(mutableState, ::fetch)
+    fun refresh() = load(mutableState, fetch = ::fetch)
+
+    fun poll() = load(mutableState, isQuiet = true, ::fetch)
 
     fun openJumps() =
         perform {
