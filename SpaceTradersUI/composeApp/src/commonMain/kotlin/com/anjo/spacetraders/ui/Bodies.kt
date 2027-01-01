@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
 
 private const val PLANET_REACH = 1.35f
 private const val RING_REACH = 2.1f
-private const val MAX_STILLS = 80
+private const val MAX_STILL_PIXELS = 8_000_000
 private const val STAR_REACH = 4f
 private const val RING_TILT = -20f
 private const val SEEDS = 97
@@ -66,7 +66,30 @@ fun lookOf(
     }
 }
 
-private val stills = mutableMapOf<Any, ImageBitmap>()
+class StillImages(
+    private val maxPixels: Int,
+) {
+    private val images = mutableMapOf<Any, ImageBitmap>()
+    private var pixels = 0
+
+    fun getOrDraw(
+        key: Any,
+        draw: () -> ImageBitmap,
+    ): ImageBitmap {
+        images[key]?.let { return it }
+        val image = draw()
+        val size = image.width * image.height
+        if (pixels + size > maxPixels) {
+            images.clear()
+            pixels = 0
+        }
+        pixels += size
+        images[key] = image
+        return image
+    }
+}
+
+private val stills = StillImages(MAX_STILL_PIXELS)
 
 private fun DrawScope.drawOnceWhenStill(
     key: Any,
@@ -77,9 +100,8 @@ private fun DrawScope.drawOnceWhenStill(
 ) {
     val middle = Offset(reach, reach)
     if (effectsOn && alpha == 1f) return draw(center)
-    if (stills.size > MAX_STILLS) stills.clear()
     val image =
-        stills.getOrPut(key) {
+        stills.getOrDraw(key) {
             val side = (reach * 2).roundToInt().coerceAtLeast(1)
             ImageBitmap(side, side).also {
                 CanvasDrawScope().draw(this, layoutDirection, Canvas(it), Size(reach * 2, reach * 2)) { draw(middle) }
