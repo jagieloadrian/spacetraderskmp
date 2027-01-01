@@ -57,7 +57,7 @@ class ResetService(
             }
         if (registeredAgents.forgetAfterEarlyReset(ownerSub, nextReset)) {
             logger.info { "The server was reset before the announced date, the stored agent is gone" }
-            registerMissingAgents()
+            find(ownerSub)?.let { register(it) }
         }
     }
 
