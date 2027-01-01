@@ -33,6 +33,9 @@ class ContractRoutine(
         val contracts = operations.contracts(token)
         val contract = desk.active(contracts) ?: return obtain(ship, contracts, token)
         val delivery = contract.openDelivery() ?: return desk.fulfill(contract, token)
+        if (!delivery.isWithinReachOf(ship)) {
+            return BotStep("The contract needs a ship in the system ${systemOf(delivery.destinationSymbol)}", IDLE_WAIT)
+        }
 
         val carried = ship.unitsOf(delivery.tradeSymbol)
         val enough = carried >= minOf(delivery.unitsLeft, ship.cargo.capacity)

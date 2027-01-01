@@ -71,10 +71,11 @@ class JumpTradingRoutine(
         val known = knownPrices(maps)
         val jumpPrice = known.filter { it.tradeSymbol == ANTIMATTER }.maxOfOrNull { it.purchasePrice } ?: USUAL_JUMP_PRICE
         val region = Region(home, connected + (home to gate.symbol), maps, jumpPrice)
-        betterMarket(ship, region, known)?.let { return jump(ship, region, systemOf(it), token) }
+        val credits = operations.agent(token).credits
+        betterMarket(ship, region, known, credits)?.let { return jump(ship, region, systemOf(it), token) }
         seller.unload(ship, token)?.let { return it }
 
-        val budget = (operations.agent(token).credits / 2).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val budget = (credits / 2).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         val here = ship.nav.waypointSymbol
 
         fun route(offers: List<MarketPrice>) = bestRoute(offers, here, ship.freeSpace, budget, region::trip)
@@ -93,6 +94,7 @@ class JumpTradingRoutine(
         ship: Ship,
         region: Region,
         known: List<MarketPrice>,
+        credits: Long,
     ): String? {
         val here = ship.nav.waypointSymbol
         val item =
@@ -101,7 +103,7 @@ class JumpTradingRoutine(
                 .maxByOrNull { it.units } ?: return null
         val best =
             known
-                .filter { it.tradeSymbol == item.symbol.value }
+                .filter { it.tradeSymbol == item.symbol.value && region.trip(here, it.waypointSymbol).toll <= credits }
                 .maxByOrNull { it.sellPrice.toLong() * item.units - region.trip(here, it.waypointSymbol).toll }
         return best?.waypointSymbol?.takeIf { systemOf(it) != ship.nav.systemSymbol }
     }

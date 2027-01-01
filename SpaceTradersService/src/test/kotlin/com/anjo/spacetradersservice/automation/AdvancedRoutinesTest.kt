@@ -159,6 +159,18 @@ class AdvancedRoutinesTest {
         }
 
     @Test
+    fun `should sell in the same system when the credits do not cover the jump`() =
+        runTest {
+            // given
+            coEvery { prices.inSystem("X1-T") } returns listOf(price(IRON_MARKET, "IRON", 100, 90))
+            coEvery { prices.inSystem("X1-U") } returns listOf(price(OTHER_MARKET, "IRON", 6_000, 5_000))
+            coEvery { operations.agent(TOKEN) } returns Agent("AGENT", IRON_MARKET, 10_000, "COSMIC", 1)
+
+            // when & then
+            jumping.step(ship(at = GATE, cargo = mapOf("IRON" to 20)), TOKEN).status shouldBe "travel $IRON_MARKET"
+        }
+
+    @Test
     fun `should explain why it waits when the gate is closed`() =
         runTest {
             // given

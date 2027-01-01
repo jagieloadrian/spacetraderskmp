@@ -337,6 +337,39 @@ class RoutinesTest {
         bestRoute(known, map, ORE_MARKET, capacity = 40, budget = 100_000) shouldBe null
     }
 
+    @Test
+    fun `should leave equipment out of the routes when it promises a profit`() {
+        // given
+        val known = listOf(price(ORE_MARKET, "MOUNT_SURVEYOR_I", 100, 90), price(IRON_MARKET, "MOUNT_SURVEYOR_I", 9_000, 8_000))
+
+        // then
+        bestRoute(known, map, ORE_MARKET, capacity = 40, budget = 100_000) shouldBe null
+    }
+
+    @Test
+    fun `should wait before buying when the contract belongs to another system`() =
+        runTest {
+            // given
+            coEvery { operations.contracts(TOKEN) } returns listOf(contract(good = "IRON", destination = OTHER_MARKET))
+
+            // when
+            val step = contracts.step(ship(at = IRON_MARKET), TOKEN)
+
+            // then
+            step.status shouldBe "The contract needs a ship in the system X1-U"
+            coVerify(exactly = 0) { operations.buy(any(), any(), any(), TOKEN) }
+        }
+
+    @Test
+    fun `should sell the ore when its contract belongs to another system`() =
+        runTest {
+            // given
+            coEvery { operations.contracts(TOKEN) } returns listOf(contract(destination = OTHER_MARKET))
+
+            // when & then
+            mining.step(ship(cargo = mapOf("IRON_ORE" to 40)), TOKEN).status shouldBe "travel $ORE_MARKET"
+        }
+
     private fun sellerOf(good: String): TradingPost {
         val waypoint = map.waypoints.first { it.symbol == IRON_MARKET }
         return TradingPost(waypoint, market(IRON_MARKET, exports = listOf(good)))
