@@ -128,6 +128,9 @@ compose.desktop {
             modules("java.instrument", "java.management", "java.prefs", "jdk.httpserver", "jdk.unsupported")
             packageName = "SpaceTradersKMP"
             packageVersion = providers.gradleProperty("appVersion").get()
+            linux { iconFile = file("src/desktopMain/composeResources/drawable/app_icon.png") }
+            windows { iconFile = file("icons/icon.ico") }
+            macOS { iconFile = file("icons/icon.icns") }
         }
     }
 }
