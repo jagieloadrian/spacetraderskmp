@@ -1,5 +1,21 @@
 package com.anjo.spacetradersserver
 
+import com.anjo.spacetradersserver.model.Agent
+import com.anjo.spacetradersserver.model.Cargo
+import com.anjo.spacetradersserver.model.CargoItem
+import com.anjo.spacetradersserver.model.Cooldown
+import com.anjo.spacetradersserver.model.Crew
+import com.anjo.spacetradersserver.model.Fuel
+import com.anjo.spacetradersserver.model.FuelConsumed
+import com.anjo.spacetradersserver.model.Module
+import com.anjo.spacetradersserver.model.Nav
+import com.anjo.spacetradersserver.model.NavStatus
+import com.anjo.spacetradersserver.model.Registration
+import com.anjo.spacetradersserver.model.Route
+import com.anjo.spacetradersserver.model.RouteWaypoint
+import com.anjo.spacetradersserver.model.Ship
+import com.anjo.spacetradersserver.model.StarSystem
+import com.anjo.spacetradersserver.model.Waypoint
 import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
@@ -22,7 +38,7 @@ fun Turn.buildShip(
     owner: String,
     type: String,
     at: String,
-    status: String,
+    status: NavStatus,
 ): Ship {
     val model = Catalog.ships[type] ?: invalidInput("Ship type $type does not exist")
     val record = agent(owner)
@@ -68,10 +84,10 @@ fun Turn.ship(
 }
 
 fun Turn.reconcile(ship: Ship): Ship {
-    val arrived = ship.nav.status == "IN_TRANSIT" && ship.nav.route.arrival <= now
+    val arrived = ship.nav.status == NavStatus.IN_TRANSIT && ship.nav.route.arrival <= now
     val left = ship.cooldown.expiration?.let { ceil((it - now).toDouble(DurationUnit.SECONDS)).toInt() } ?: 0
     val cooldown = if (left > 0) ship.cooldown.copy(remainingSeconds = left) else Cooldown(ship.symbol)
-    return ship.copy(nav = if (arrived) ship.nav.copy(status = "IN_ORBIT") else ship.nav, cooldown = cooldown)
+    return ship.copy(nav = if (arrived) ship.nav.copy(status = NavStatus.IN_ORBIT) else ship.nav, cooldown = cooldown)
 }
 
 fun Turn.save(ship: Ship): Ship = ship.also { put(Kinds.ship, it.symbol, it) }
@@ -84,19 +100,19 @@ fun Turn.routeWaypoint(symbol: String): RouteWaypoint =
     waypoint(symbol).let { RouteWaypoint(it.symbol, it.type, it.systemSymbol, it.x, it.y) }
 
 fun Ship.requireArrived() {
-    if (nav.status == "IN_TRANSIT") {
+    if (nav.status == NavStatus.IN_TRANSIT) {
         gameError(4214, "Ship $symbol is in transit to ${nav.waypointSymbol} and arrives at ${nav.route.arrival}")
     }
 }
 
 fun Ship.requireOrbit() {
     requireArrived()
-    if (nav.status != "IN_ORBIT") gameError(4236, "Ship $symbol must be in orbit")
+    if (nav.status != NavStatus.IN_ORBIT) gameError(4236, "Ship $symbol must be in orbit")
 }
 
 fun Ship.requireDocked() {
     requireArrived()
-    if (nav.status != "DOCKED") gameError(4244, "Ship $symbol must be docked")
+    if (nav.status != NavStatus.DOCKED) gameError(4244, "Ship $symbol must be docked")
 }
 
 fun Ship.requireReady() {
@@ -118,7 +134,7 @@ fun Turn.cooldown(
 
 fun Turn.moor(
     ship: Ship,
-    status: String,
+    status: NavStatus,
 ): Ship {
     ship.requireArrived()
     return save(ship.copy(nav = ship.nav.copy(status = status)))

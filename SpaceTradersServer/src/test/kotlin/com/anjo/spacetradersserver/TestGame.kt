@@ -1,5 +1,12 @@
 package com.anjo.spacetradersserver
 
+import com.anjo.spacetradersserver.model.Cargo
+import com.anjo.spacetradersserver.model.Cooldown
+import com.anjo.spacetradersserver.model.Nav
+import com.anjo.spacetradersserver.model.NavStatus
+import com.anjo.spacetradersserver.model.Route
+import com.anjo.spacetradersserver.model.Ship
+import com.anjo.spacetradersserver.model.Waypoint
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
@@ -127,7 +134,7 @@ class TestGame(
     suspend fun place(
         symbol: String,
         at: String,
-        status: String = "DOCKED",
+        status: NavStatus = NavStatus.DOCKED,
     ) = change(symbol) { ship ->
         val here = routeWaypoint(at)
         ship.copy(nav = Nav(here.systemSymbol, at, Route(here, here, now, now), status, "CRUISE"), cooldown = Cooldown(symbol))

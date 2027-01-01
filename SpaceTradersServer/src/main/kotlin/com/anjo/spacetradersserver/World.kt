@@ -1,5 +1,17 @@
 package com.anjo.spacetradersserver
 
+import com.anjo.spacetradersserver.model.Agent
+import com.anjo.spacetradersserver.model.Construction
+import com.anjo.spacetradersserver.model.Contract
+import com.anjo.spacetradersserver.model.Faction
+import com.anjo.spacetradersserver.model.JumpGate
+import com.anjo.spacetradersserver.model.MarketTransaction
+import com.anjo.spacetradersserver.model.Ship
+import com.anjo.spacetradersserver.model.ShipyardTransaction
+import com.anjo.spacetradersserver.model.StarSystem
+import com.anjo.spacetradersserver.model.Survey
+import com.anjo.spacetradersserver.model.TradeType
+import com.anjo.spacetradersserver.model.Waypoint
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -51,7 +63,7 @@ data class WaypointRecord(
 @Serializable
 data class GoodState(
     val symbol: String,
-    val type: String,
+    val type: TradeType,
     val quality: Double,
     val supply: Double,
     val updatedAt: Instant,

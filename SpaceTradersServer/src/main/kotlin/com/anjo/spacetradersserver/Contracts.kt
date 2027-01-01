@@ -1,5 +1,13 @@
 package com.anjo.spacetradersserver
 
+import com.anjo.spacetradersserver.model.Agent
+import com.anjo.spacetradersserver.model.Contract
+import com.anjo.spacetradersserver.model.ContractDelivery
+import com.anjo.spacetradersserver.model.ContractPayment
+import com.anjo.spacetradersserver.model.ContractTerms
+import com.anjo.spacetradersserver.model.Ship
+import com.anjo.spacetradersserver.model.Symbol
+import com.anjo.spacetradersserver.model.TradeType
 import io.ktor.http.HttpStatusCode
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.days
@@ -46,7 +54,7 @@ fun Turn.offerContract(
         system(ship.nav.systemSymbol)
             .waypoints
             .mapNotNull { waypoint -> find(Kinds.market, waypoint.symbol)?.let { waypoint.symbol to it.goods } }
-    val exported = goods.flatMap { (_, offers) -> offers.filter { it.type == "EXPORT" }.map { it.symbol } }
+    val exported = goods.flatMap { (_, offers) -> offers.filter { it.type == TradeType.EXPORT }.map { it.symbol } }
     val wanted =
         if (contracts(owner).isEmpty() || random.nextBoolean() ||
             exported.isEmpty()
@@ -55,7 +63,7 @@ fun Turn.offerContract(
         } else {
             exported.random(random)
         }
-    val markets = goods.filter { (_, offers) -> offers.size > 2 && offers.none { it.symbol == wanted && it.type == "EXPORT" } }
+    val markets = goods.filter { (_, offers) -> offers.size > 2 && offers.none { it.symbol == wanted && it.type == TradeType.EXPORT } }
     val buyers = markets.filter { (_, offers) -> offers.any { it.symbol == wanted } }.ifEmpty { markets }
     val destination = buyers.randomOrNull(random)?.first ?: gameError(4700, "No market in this system needs a delivery")
     val units = (CONTRACT_VALUE.random(random) / Catalog.price(wanted)).coerceIn(5, 120)

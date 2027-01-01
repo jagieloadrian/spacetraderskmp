@@ -1,5 +1,15 @@
 package com.anjo.spacetradersserver
 
+import com.anjo.spacetradersserver.model.Engine
+import com.anjo.spacetradersserver.model.Frame
+import com.anjo.spacetradersserver.model.Module
+import com.anjo.spacetradersserver.model.Mount
+import com.anjo.spacetradersserver.model.Reactor
+import com.anjo.spacetradersserver.model.Requirements
+import com.anjo.spacetradersserver.model.Ship
+import com.anjo.spacetradersserver.model.TradeType
+import com.anjo.spacetradersserver.model.Trait
+
 private const val EXPORT_DISCOUNT = 3.0
 private const val EXCHANGE_SHARE = 0.44
 private val ROMAN_NUMERALS = setOf("I", "II", "III")
@@ -259,12 +269,12 @@ object Catalog {
 
     fun price(
         symbol: String,
-        type: String,
+        type: TradeType,
     ): Double =
         when {
             symbol in componentPrices -> price(symbol).toDouble()
-            type == "EXPORT" -> exportPrices[symbol]?.toDouble() ?: (price(symbol) / EXPORT_DISCOUNT)
-            type == "EXCHANGE" -> price(symbol) * EXCHANGE_SHARE
+            type == TradeType.EXPORT -> exportPrices[symbol]?.toDouble() ?: (price(symbol) / EXPORT_DISCOUNT)
+            type == TradeType.EXCHANGE -> price(symbol) * EXCHANGE_SHARE
             else -> price(symbol).toDouble()
         }
 
@@ -272,11 +282,11 @@ object Catalog {
 
     fun tradeVolume(
         symbol: String,
-        type: String,
+        type: TradeType,
     ): Int =
         when {
             symbol in equipment -> 2
-            type == "EXCHANGE" -> 180
+            type == TradeType.EXCHANGE -> 180
             symbol in smallVolume -> 6
             symbol in largeVolume -> 60
             symbol in mediumVolume || price(symbol) > 1000 -> 20

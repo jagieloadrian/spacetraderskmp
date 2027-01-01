@@ -1,5 +1,16 @@
 package com.anjo.spacetradersserver
 
+import com.anjo.spacetradersserver.model.Chart
+import com.anjo.spacetradersserver.model.Construction
+import com.anjo.spacetradersserver.model.ConstructionMaterial
+import com.anjo.spacetradersserver.model.Faction
+import com.anjo.spacetradersserver.model.JumpGate
+import com.anjo.spacetradersserver.model.StarSystem
+import com.anjo.spacetradersserver.model.Symbol
+import com.anjo.spacetradersserver.model.SystemWaypoint
+import com.anjo.spacetradersserver.model.TradeType
+import com.anjo.spacetradersserver.model.Trait
+import com.anjo.spacetradersserver.model.Waypoint
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -240,7 +251,9 @@ private class UniverseGenerator(
         val imports = (inputs + CONSUMER_GOODS.shuffled(random).take(3)).distinct() - exports.toSet()
         body.traits += "MARKETPLACE"
         markets[body.symbol] =
-            MarketRecord(exports.map { good(it, "EXPORT") } + imports.map { good(it, "IMPORT") } + good("FUEL", "EXCHANGE"))
+            MarketRecord(
+                exports.map { good(it, TradeType.EXPORT) } + imports.map { good(it, TradeType.IMPORT) } + good("FUEL", TradeType.EXCHANGE),
+            )
     }
 
     private fun addFuelMarket(
@@ -248,7 +261,7 @@ private class UniverseGenerator(
         vararg others: String,
     ) {
         if ("MARKETPLACE" !in body.traits) body.traits += "MARKETPLACE"
-        markets[body.symbol] = MarketRecord((listOf("FUEL") + others).map { good(it, "EXCHANGE") })
+        markets[body.symbol] = MarketRecord((listOf("FUEL") + others).map { good(it, TradeType.EXCHANGE) })
     }
 
     private fun addShipyard(
@@ -264,13 +277,13 @@ private class UniverseGenerator(
                         ship.modules.map { it.symbol }
                 }
             }
-        val market = markets[body.symbol] ?: MarketRecord(listOf(good("FUEL", "EXCHANGE"))).also { body.traits += "MARKETPLACE" }
-        markets[body.symbol] = market.copy(goods = market.goods + equipment.distinct().map { good(it, "EXCHANGE") })
+        val market = markets[body.symbol] ?: MarketRecord(listOf(good("FUEL", TradeType.EXCHANGE))).also { body.traits += "MARKETPLACE" }
+        markets[body.symbol] = market.copy(goods = market.goods + equipment.distinct().map { good(it, TradeType.EXCHANGE) })
     }
 
     private fun good(
         symbol: String,
-        type: String,
+        type: TradeType,
     ) = GoodState(symbol, type, random.nextDouble(0.95, 1.05), equilibrium(type) + random.nextDouble(-10.0, 10.0), now)
 
     private fun gateOf(plan: SystemPlan) = plan.bodies.first { it.type == "JUMP_GATE" }.symbol
@@ -326,9 +339,9 @@ private class UniverseGenerator(
     }
 }
 
-fun equilibrium(type: String): Double =
+fun equilibrium(type: TradeType): Double =
     when (type) {
-        "EXPORT" -> 68.0
-        "IMPORT" -> 40.0
-        else -> 50.0
+        TradeType.EXPORT -> 68.0
+        TradeType.IMPORT -> 40.0
+        TradeType.EXCHANGE -> 50.0
     }

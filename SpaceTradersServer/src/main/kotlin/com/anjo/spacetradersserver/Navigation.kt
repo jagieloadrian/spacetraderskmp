@@ -1,5 +1,17 @@
 package com.anjo.spacetradersserver
 
+import com.anjo.spacetradersserver.model.Agent
+import com.anjo.spacetradersserver.model.ConditionEvent
+import com.anjo.spacetradersserver.model.Fuel
+import com.anjo.spacetradersserver.model.FuelConsumed
+import com.anjo.spacetradersserver.model.MarketTransaction
+import com.anjo.spacetradersserver.model.Nav
+import com.anjo.spacetradersserver.model.NavStatus
+import com.anjo.spacetradersserver.model.Route
+import com.anjo.spacetradersserver.model.RouteWaypoint
+import com.anjo.spacetradersserver.model.Ship
+import com.anjo.spacetradersserver.model.TransactionType
+import com.anjo.spacetradersserver.model.Waypoint
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -25,7 +37,7 @@ private fun Turn.travel(
     if (fuel > ship.fuel.current) gameError(4203, "The flight needs $fuel fuel, ship ${ship.symbol} has ${ship.fuel.current}")
     val seconds = length * rule.timeMultiplier / ship.engine.speed + BASE_TRAVEL_SECONDS
     val route = Route(target, origin, now, now + scaled(seconds.roundToInt().toDouble()))
-    val nav = Nav(target.systemSymbol, target.symbol, route, "IN_TRANSIT", ship.nav.flightMode)
+    val nav = Nav(target.systemSymbol, target.symbol, route, NavStatus.IN_TRANSIT, ship.nav.flightMode)
     val left = Fuel(ship.fuel.current - fuel, ship.fuel.capacity, FuelConsumed(fuel, now))
     val (strained, events) = strain(ship)
     return Flight(save(strained.copy(nav = nav, fuel = left)), events)
@@ -87,7 +99,7 @@ fun Turn.jump(
     if (waypoint(destination).isUnderConstruction) gameError(4262, "The jump gate at $destination is under construction")
     val (agent, transaction) = buy(ship, "ANTIMATTER", 1)
     val target = routeWaypoint(destination)
-    val nav = Nav(target.systemSymbol, destination, Route(target, routeWaypoint(here), now, now), "IN_ORBIT", ship.nav.flightMode)
+    val nav = Nav(target.systemSymbol, destination, Route(target, routeWaypoint(here), now, now), NavStatus.IN_ORBIT, ship.nav.flightMode)
     val length = systemDistance(ship.nav.systemSymbol, target.systemSymbol).roundToInt()
     return Jump(save(ship.copy(nav = nav, cooldown = cooldown(ship, JUMP_COOLDOWN_SECONDS + length))), transaction, agent)
 }
@@ -98,7 +110,7 @@ fun Turn.setFlightMode(
 ): Ship {
     if (mode == null) return ship
     if (mode !in settings.flightModes) invalidInput("Flight mode $mode does not exist")
-    if (ship.nav.status == "IN_TRANSIT") return hurry(ship, mode)
+    if (ship.nav.status == NavStatus.IN_TRANSIT) return hurry(ship, mode)
     return save(ship.copy(nav = ship.nav.copy(flightMode = mode)))
 }
 
@@ -155,7 +167,7 @@ fun Turn.refuel(
     val fuelled = ship.copy(fuel = ship.fuel.copy(current = ship.fuel.current + wanted))
     if (fromCargo) {
         val saved = save(if (goods == 0) fuelled else fuelled.unload("FUEL", goods))
-        return Refuelled(saved, agent(ship.owner).agent, transaction(ship, "FUEL", "PURCHASE", goods, 0))
+        return Refuelled(saved, agent(ship.owner).agent, transaction(ship, "FUEL", TransactionType.PURCHASE, goods, 0))
     }
     val (agent, transaction) = buy(ship, "FUEL", goods)
     return Refuelled(save(fuelled), agent, transaction)

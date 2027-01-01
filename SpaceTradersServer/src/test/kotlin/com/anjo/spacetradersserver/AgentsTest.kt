@@ -1,5 +1,13 @@
 package com.anjo.spacetradersserver
 
+import com.anjo.spacetradersserver.model.Agent
+import com.anjo.spacetradersserver.model.Contract
+import com.anjo.spacetradersserver.model.Faction
+import com.anjo.spacetradersserver.model.Meta
+import com.anjo.spacetradersserver.model.NavStatus
+import com.anjo.spacetradersserver.model.Ship
+import com.anjo.spacetradersserver.model.StarSystem
+import com.anjo.spacetradersserver.model.TradeType
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.longs.shouldBeGreaterThan
@@ -108,7 +116,7 @@ class AgentsTest {
         }
         playing(store = store) {
             this.token = token
-            ship("TESTER-1").nav.status shouldBe "IN_ORBIT"
+            ship("TESTER-1").nav.status shouldBe NavStatus.IN_ORBIT
         }
     }
 
@@ -143,8 +151,8 @@ class AgentsTest {
                 val sold = universe.shipyards.filterKeys { it.startsWith("$home-") }.flatMap { it.value.types }
                 sold.toSet() shouldBe Catalog.ships.keys
                 val offers = universe.markets.filterKeys { it.startsWith("$home-") }.flatMap { (_, market) -> market.goods }
-                offers.count { it.type == "EXPORT" && it.symbol == "IRON" }.toLong() shouldBeGreaterThan 0
-                offers.count { it.type == "IMPORT" && it.symbol == "IRON_ORE" }.toLong() shouldBeGreaterThan 0
+                offers.count { it.type == TradeType.EXPORT && it.symbol == "IRON" }.toLong() shouldBeGreaterThan 0
+                offers.count { it.type == TradeType.IMPORT && it.symbol == "IRON_ORE" }.toLong() shouldBeGreaterThan 0
             }
         }
     }

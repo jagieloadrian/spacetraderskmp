@@ -1,5 +1,7 @@
 package com.anjo.spacetradersserver
 
+import com.anjo.spacetradersserver.model.Waypoint
+
 private val TYPES =
     words(
         """

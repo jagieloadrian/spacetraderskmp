@@ -1,5 +1,16 @@
 package com.anjo.spacetradersserver
 
+import com.anjo.spacetradersserver.model.ConditionEvent
+import com.anjo.spacetradersserver.model.Extraction
+import com.anjo.spacetradersserver.model.Mount
+import com.anjo.spacetradersserver.model.NavStatus
+import com.anjo.spacetradersserver.model.Ship
+import com.anjo.spacetradersserver.model.Survey
+import com.anjo.spacetradersserver.model.Symbol
+import com.anjo.spacetradersserver.model.TradeUnits
+import com.anjo.spacetradersserver.model.Trait
+import com.anjo.spacetradersserver.model.Waypoint
+import com.anjo.spacetradersserver.model.Yield
 import io.ktor.http.HttpStatusCode
 import kotlin.math.exp
 import kotlin.math.max
@@ -53,7 +64,7 @@ private fun deposits(
 
 fun Turn.survey(ship: Ship): Pair<Ship, List<Survey>> {
     ship.requireArrived()
-    if (ship.nav.status != "IN_ORBIT") gameError(4223, "Ship ${ship.symbol} must be in orbit to survey")
+    if (ship.nav.status != NavStatus.IN_ORBIT) gameError(4223, "Ship ${ship.symbol} must be in orbit to survey")
     ship.requireReady()
     val surveyors = ship.requireMount("SURVEYOR", 4240)
     val waypoint = waypoint(ship.nav.waypointSymbol)

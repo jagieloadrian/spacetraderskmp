@@ -1,5 +1,13 @@
 package com.anjo.spacetradersserver
 
+import com.anjo.spacetradersserver.model.Agent
+import com.anjo.spacetradersserver.model.Market
+import com.anjo.spacetradersserver.model.MarketTradeGood
+import com.anjo.spacetradersserver.model.MarketTransaction
+import com.anjo.spacetradersserver.model.NavStatus
+import com.anjo.spacetradersserver.model.Ship
+import com.anjo.spacetradersserver.model.TradeType
+import com.anjo.spacetradersserver.model.TransactionType
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.exp
@@ -30,7 +38,7 @@ private fun sellPrice(good: GoodState): Int {
     val price = purchasePrice(good)
     val sold =
         if (good.type ==
-            "EXCHANGE"
+            TradeType.EXCHANGE
         ) {
             minOf(price - EXCHANGE_FEE, floor(price * EXCHANGE_SELL_SHARE).toInt())
         } else {
@@ -45,7 +53,7 @@ private fun inputSupply(
 ): Double? {
     val inputs = Catalog.supplyChain[good.symbol].orEmpty()
     return goods
-        .filter { it.type == "IMPORT" && it.symbol in inputs }
+        .filter { it.type == TradeType.IMPORT && it.symbol in inputs }
         .map { it.supply }
         .takeIf { it.isNotEmpty() }
         ?.average()
@@ -55,13 +63,13 @@ private fun target(
     good: GoodState,
     goods: List<GoodState>,
 ): Double {
-    val inputs = if (good.type == "EXPORT") inputSupply(good, goods) else null
-    return equilibrium(good.type) + (if (inputs == null) 0.0 else (inputs - equilibrium("IMPORT")) * INPUT_WEIGHT)
+    val inputs = if (good.type == TradeType.EXPORT) inputSupply(good, goods) else null
+    return equilibrium(good.type) + (if (inputs == null) 0.0 else (inputs - equilibrium(TradeType.IMPORT)) * INPUT_WEIGHT)
 }
 
 fun Turn.marketGoods(symbol: String): List<GoodState> {
     val goods = find(Kinds.market, symbol)?.goods ?: notFound("Market at $symbol")
-    val (exports, others) = goods.partition { it.type == "EXPORT" }
+    val (exports, others) = goods.partition { it.type == TradeType.EXPORT }
     val settled = others.map { settle(it, others) }
     return exports.map { settle(it, settled) } + settled
 }
@@ -79,8 +87,8 @@ private fun activity(
     good: GoodState,
     goods: List<GoodState>,
 ): String? {
-    if (good.type == "EXCHANGE") return null
-    if (good.type == "EXPORT" && (inputSupply(good, goods) ?: FULL_SUPPLY) < STARVED_INPUT) return "RESTRICTED"
+    if (good.type == TradeType.EXCHANGE) return null
+    if (good.type == TradeType.EXPORT && (inputSupply(good, goods) ?: FULL_SUPPLY) < STARVED_INPUT) return "RESTRICTED"
     return when (abs(good.supply - target(good, goods))) {
         in 0.0..8.0 -> "WEAK"
         in 8.0..20.0 -> "GROWING"
@@ -95,9 +103,9 @@ fun Turn.market(
     waypoint(symbol)
     val goods = marketGoods(symbol)
 
-    fun listed(type: String) = goods.filter { it.type == type }.map { described(it.symbol) }
-    val present = viewer != null && fleet(viewer).any { it.nav.waypointSymbol == symbol && it.nav.status != "IN_TRANSIT" }
-    if (!present) return Market(symbol, listed("EXPORT"), listed("IMPORT"), listed("EXCHANGE"))
+    fun listed(type: TradeType) = goods.filter { it.type == type }.map { described(it.symbol) }
+    val present = viewer != null && fleet(viewer).any { it.nav.waypointSymbol == symbol && it.nav.status != NavStatus.IN_TRANSIT }
+    if (!present) return Market(symbol, listed(TradeType.EXPORT), listed(TradeType.IMPORT), listed(TradeType.EXCHANGE))
     val offers =
         goods.map {
             MarketTradeGood(
@@ -111,23 +119,23 @@ fun Turn.market(
             )
         }
     val transactions = checkNotNull(find(Kinds.market, symbol)).transactions
-    return Market(symbol, listed("EXPORT"), listed("IMPORT"), listed("EXCHANGE"), transactions, offers)
+    return Market(symbol, listed(TradeType.EXPORT), listed(TradeType.IMPORT), listed(TradeType.EXCHANGE), transactions, offers)
 }
 
 private fun Turn.trade(
     ship: Ship,
     good: String,
     units: Int,
-    type: String,
+    type: TransactionType,
 ): MarketTransaction {
     val waypoint = ship.nav.waypointSymbol
     val goods = marketGoods(waypoint)
     val offer = goods.firstOrNull { it.symbol == good }
-    if (offer == null) gameError(if (type == "PURCHASE") 4601 else 4602, "The market at $waypoint does not trade $good")
+    if (offer == null) gameError(if (type == TransactionType.PURCHASE) 4601 else 4602, "The market at $waypoint does not trade $good")
     val volume = Catalog.tradeVolume(good, offer.type)
     if (units > volume) gameError(4604, "The market trades at most $volume $good at once, $units were requested")
-    val price = if (type == "PURCHASE") purchasePrice(offer) else sellPrice(offer)
-    val change = SUPPLY_PER_VOLUME * units / volume * (if (type == "PURCHASE") -1 else 1)
+    val price = if (type == TransactionType.PURCHASE) purchasePrice(offer) else sellPrice(offer)
+    val change = SUPPLY_PER_VOLUME * units / volume * (if (type == TransactionType.PURCHASE) -1 else 1)
     val updated = goods.map { if (it.symbol == good) it.copy(supply = (it.supply + change).coerceIn(0.0, FULL_SUPPLY)) else it }
     val transaction = transaction(ship, good, type, units, price)
     val previous = checkNotNull(find(Kinds.market, waypoint)).transactions
@@ -138,7 +146,7 @@ private fun Turn.trade(
 fun Turn.transaction(
     ship: Ship,
     good: String,
-    type: String,
+    type: TransactionType,
     units: Int,
     price: Int,
 ) = MarketTransaction(ship.nav.waypointSymbol, ship.symbol, good, type, units, price, units * price, now)
@@ -148,7 +156,7 @@ fun Turn.buy(
     good: String,
     units: Int,
 ): Pair<Agent, MarketTransaction> {
-    val transaction = trade(ship, good, units, "PURCHASE")
+    val transaction = trade(ship, good, units, TransactionType.PURCHASE)
     return pay(ship.owner, transaction.totalPrice) to transaction
 }
 
@@ -176,6 +184,6 @@ fun Turn.sell(
 ): Trade {
     ship.requireDocked()
     val unloaded = ship.unload(good, units)
-    val transaction = trade(ship, good, units, "SELL")
+    val transaction = trade(ship, good, units, TransactionType.SELL)
     return Trade(save(unloaded), earn(ship.owner, transaction.totalPrice), transaction)
 }

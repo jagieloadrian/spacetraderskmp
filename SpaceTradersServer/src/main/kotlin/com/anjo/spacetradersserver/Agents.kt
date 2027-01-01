@@ -1,5 +1,10 @@
 package com.anjo.spacetradersserver
 
+import com.anjo.spacetradersserver.model.Agent
+import com.anjo.spacetradersserver.model.Contract
+import com.anjo.spacetradersserver.model.Faction
+import com.anjo.spacetradersserver.model.NavStatus
+import com.anjo.spacetradersserver.model.Ship
 import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.Serializable
 import java.security.MessageDigest
@@ -66,10 +71,10 @@ fun Turn.register(
     val headquarters = checkNotNull(faction.headquarters)
     val token = newToken()
     save(AgentRecord(Agent(symbol, headquarters, settings.startingCredits, faction.symbol, 0), hash(token)))
-    val command = buildShip(symbol, "SHIP_COMMAND_FRIGATE", headquarters, "DOCKED")
+    val command = buildShip(symbol, "SHIP_COMMAND_FRIGATE", headquarters, NavStatus.DOCKED)
     val yard =
         system(command.nav.systemSymbol).waypoints.first { find(Kinds.shipyard, it.symbol)?.types.orEmpty().contains(FIRST_PURCHASE) }
-    val probe = buildShip(symbol, "SHIP_PROBE", yard.symbol, "DOCKED")
+    val probe = buildShip(symbol, "SHIP_PROBE", yard.symbol, NavStatus.DOCKED)
     return Registered(agent(symbol).agent, offerContract(symbol, command), faction, listOf(command, probe), token)
 }
 

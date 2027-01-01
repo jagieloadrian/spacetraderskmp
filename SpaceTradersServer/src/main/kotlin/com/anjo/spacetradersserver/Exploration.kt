@@ -1,5 +1,13 @@
 package com.anjo.spacetradersserver
 
+import com.anjo.spacetradersserver.model.Agent
+import com.anjo.spacetradersserver.model.Chart
+import com.anjo.spacetradersserver.model.Construction
+import com.anjo.spacetradersserver.model.ScannedShip
+import com.anjo.spacetradersserver.model.ScannedSystem
+import com.anjo.spacetradersserver.model.Ship
+import com.anjo.spacetradersserver.model.Symbol
+import com.anjo.spacetradersserver.model.Waypoint
 import kotlin.math.roundToInt
 
 private const val CHART_REWARD = 1500

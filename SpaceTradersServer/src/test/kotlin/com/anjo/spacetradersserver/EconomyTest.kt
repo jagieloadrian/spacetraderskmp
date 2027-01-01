@@ -1,5 +1,15 @@
 package com.anjo.spacetradersserver
 
+import com.anjo.spacetradersserver.model.Agent
+import com.anjo.spacetradersserver.model.Cargo
+import com.anjo.spacetradersserver.model.Contract
+import com.anjo.spacetradersserver.model.Extraction
+import com.anjo.spacetradersserver.model.Market
+import com.anjo.spacetradersserver.model.MarketTransaction
+import com.anjo.spacetradersserver.model.NavStatus
+import com.anjo.spacetradersserver.model.ServiceTransaction
+import com.anjo.spacetradersserver.model.Ship
+import com.anjo.spacetradersserver.model.TradeType
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeIn
 import io.kotest.matchers.collections.shouldHaveSize
@@ -24,7 +34,7 @@ class EconomyTest {
                 .entries
                 .first { (at, market) ->
                     at.startsWith("$home-") &&
-                        market.goods.any { it.symbol == good && it.type == "EXPORT" }
+                        market.goods.any { it.symbol == good && it.type == TradeType.EXPORT }
                 }.key
         }
 
@@ -115,7 +125,7 @@ class EconomyTest {
             // then
             bought.read<Agent>("agent").shipCount shouldBe 3
             val drone = bought.read<Ship>("ship").symbol
-            place(drone, home().first { it.type == "ENGINEERED_ASTEROID" }.symbol, "IN_ORBIT")
+            place(drone, home().first { it.type == "ENGINEERED_ASTEROID" }.symbol, NavStatus.IN_ORBIT)
             val ore = post("/my/ships/$drone/extract").read<Extraction>("extraction").yield
             val buyer = world.play { all(Kinds.market).entries.first { (_, market) -> market.goods.any { it.symbol == ore.symbol } }.key }
             place(drone, buyer)
@@ -172,7 +182,7 @@ class EconomyTest {
                     world.play {
                         home.mapNotNull { find(Kinds.market, it.symbol) }.flatMap { it.goods }.filter {
                             it.type ==
-                                "EXPORT"
+                                TradeType.EXPORT
                         }
                     }
                 delivery.tradeSymbol shouldBeIn minable + exported.map { it.symbol }

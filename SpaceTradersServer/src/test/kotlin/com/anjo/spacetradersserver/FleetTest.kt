@@ -1,5 +1,19 @@
 package com.anjo.spacetradersserver
 
+import com.anjo.spacetradersserver.model.Agent
+import com.anjo.spacetradersserver.model.Cargo
+import com.anjo.spacetradersserver.model.ConditionEvent
+import com.anjo.spacetradersserver.model.Cooldown
+import com.anjo.spacetradersserver.model.Extraction
+import com.anjo.spacetradersserver.model.Fuel
+import com.anjo.spacetradersserver.model.MarketTransaction
+import com.anjo.spacetradersserver.model.Nav
+import com.anjo.spacetradersserver.model.NavStatus
+import com.anjo.spacetradersserver.model.Route
+import com.anjo.spacetradersserver.model.Survey
+import com.anjo.spacetradersserver.model.Symbol
+import com.anjo.spacetradersserver.model.Trait
+import com.anjo.spacetradersserver.model.Waypoint
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.doubles.shouldBeLessThan
@@ -39,12 +53,12 @@ class FleetTest {
             val nav = post("$SHIP/navigate", "waypointSymbol" to target).read<Nav>("nav")
 
             // then
-            nav.status shouldBe "IN_TRANSIT"
+            nav.status shouldBe NavStatus.IN_TRANSIT
             (ship("TESTER-1").fuel.current < fuel) shouldBe true
             post("$SHIP/dock").errorCode shouldBe 4214
             post("$SHIP/navigate", "waypointSymbol" to nav.route.origin.symbol).errorCode shouldBe 4214
             clock.current = nav.route.arrival
-            ship("TESTER-1").nav.status shouldBe "IN_ORBIT"
+            ship("TESTER-1").nav.status shouldBe NavStatus.IN_ORBIT
         }
 
     @Test
@@ -98,7 +112,7 @@ class FleetTest {
             register()
             val gate = home().first { it.type == "JUMP_GATE" }.symbol
             val target = world.play { checkNotNull(find(Kinds.gate, gate)).connections.first() }
-            place("TESTER-1", gate, "IN_ORBIT")
+            place("TESTER-1", gate, NavStatus.IN_ORBIT)
 
             // when & then
             post("$SHIP/jump", "waypointSymbol" to target).errorCode shouldBe 4256
@@ -130,7 +144,7 @@ class FleetTest {
         playing {
             // given
             register()
-            place("TESTER-1", asteroid(), "IN_ORBIT")
+            place("TESTER-1", asteroid(), NavStatus.IN_ORBIT)
             val survey = post("$SHIP/survey").read<List<Survey>>("surveys").first()
 
             // when & then
@@ -150,7 +164,7 @@ class FleetTest {
         playing {
             // given
             register()
-            place("TESTER-1", asteroid(), "IN_ORBIT")
+            place("TESTER-1", asteroid(), NavStatus.IN_ORBIT)
 
             // when
             val cooldown = post("$SHIP/extract").read<Cooldown>("cooldown")
@@ -172,7 +186,7 @@ class FleetTest {
         playing {
             // given
             register()
-            place("TESTER-1", home().first { it.type == "ASTEROID" }.symbol, "IN_ORBIT")
+            place("TESTER-1", home().first { it.type == "ASTEROID" }.symbol, NavStatus.IN_ORBIT)
 
             // when
             val modifiers = List(10) { extractAgain().read<List<Trait>>("modifiers").map { it.symbol } }
@@ -191,7 +205,7 @@ class FleetTest {
         playing {
             // given
             register()
-            place("TESTER-1", asteroid(), "IN_ORBIT")
+            place("TESTER-1", asteroid(), NavStatus.IN_ORBIT)
             var events = emptyList<ConditionEvent>()
 
             // when
@@ -267,7 +281,14 @@ class FleetTest {
                     val other = all(Kinds.system).values.first { it.symbol != home.symbol }
                     val there = routeWaypoint(other.waypoints.first().symbol)
                     val length = distance(home.x, home.y, other.x, other.y).roundToInt()
-                    val nav = Nav(other.symbol, there.symbol, Route(there, here, now, now + (15 + length).seconds), "IN_TRANSIT", "CRUISE")
+                    val nav =
+                        Nav(
+                            other.symbol,
+                            there.symbol,
+                            Route(there, here, now, now + (15 + length).seconds),
+                            NavStatus.IN_TRANSIT,
+                            "CRUISE",
+                        )
                     save(ship.copy(nav = nav, fuel = Fuel(9000, 9000), engine = ship.engine.copy(speed = 25)))
                     length
                 }
@@ -282,7 +303,7 @@ class FleetTest {
             // given
             register()
             val asteroid = home().first { it.type == "ASTEROID" }.symbol
-            place("TESTER-1", asteroid, "IN_ORBIT")
+            place("TESTER-1", asteroid, NavStatus.IN_ORBIT)
             repeat(10) { extractAgain() }
             val path = "/systems/${asteroid.systemOf()}/waypoints/$asteroid"
 
@@ -298,7 +319,7 @@ class FleetTest {
             // given
             register()
             val planet = home().first { it.type == "PLANET" }.symbol
-            place("TESTER-1", planet, "IN_ORBIT")
+            place("TESTER-1", planet, NavStatus.IN_ORBIT)
 
             // when & then
             post("$SHIP/extract").errorCode shouldBe 4205
@@ -308,7 +329,7 @@ class FleetTest {
             post("/my/ships/TESTER-2/orbit").status shouldBe 200
             post("/my/ships/TESTER-2/extract").errorCode shouldBe 4243
             post("/my/ships/TESTER-2/scan/ships").errorCode shouldBe 4215
-            place("TESTER-1", asteroid(), "IN_ORBIT")
+            place("TESTER-1", asteroid(), NavStatus.IN_ORBIT)
             give("TESTER-1", "IRON", 40)
             post("$SHIP/extract").errorCode shouldBe 4228
         }
