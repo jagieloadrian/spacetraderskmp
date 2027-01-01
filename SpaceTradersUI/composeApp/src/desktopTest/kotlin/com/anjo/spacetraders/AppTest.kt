@@ -142,7 +142,7 @@ class AppTest : StartedAppTest() {
     }
 
     @Test
-    fun `should start and stop bots on the ships of the fleet`() {
+    fun `should start and stop a bot when the player asks for it on the fleet`() {
         // given
         backend
             .on("GET /api/automation/bots", Samples.bots)

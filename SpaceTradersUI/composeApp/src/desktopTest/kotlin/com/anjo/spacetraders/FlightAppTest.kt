@@ -129,7 +129,7 @@ class FlightAppTest : StartedAppTest() {
     }
 
     @Test
-    fun `should offer only the tasks the ship can do`() {
+    fun `should offer only the possible tasks when a bot is started`() {
         // given
         val siphon = ShipPart("MOUNT_GAS_SIPHON_I", "Gas Siphon I")
         val probe = Samples.ship.copy(cargo = ShipCargo(0, 0, emptyList()), mounts = emptyList())
