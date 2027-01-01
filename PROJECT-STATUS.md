@@ -1,5 +1,16 @@
 # Project status
 
+## Completed (2027-01-01, third review round, branch `feature-15/standards`)
+
+- The service, the server and the UI were reviewed again against the coding standards. Bugs got a test that failed first where a test can show them.
+- Server: selling and buying back exchange goods no longer earns credits; the progress is read again after a failed save; a request body has at most 64 KB; a waypoint under a wrong system is 404.
+- Service: a bot keeps running when a change cannot be saved; an answer of the game that breaks off is 502; a reset in progress is 503; no `runBlocking` is left.
+- UI: the side panel opens the right ship and place, a refused token is refreshed once before signing out, Home and the market follow a reset and an arrival, expired contracts offer no actions.
+- UI: Enter confirms the dialogs, the maps have zoom buttons, a screen reader tells whether animations are on. Without animations the intro is skipped.
+- Compose: the game waits until its server is ready; the developer database listens only on `localhost`.
+- Decision: the map reads the places again only with the refresh button, because every read costs several game requests.
+- Left out: the atlas keeps an entry for an unknown system until the next reset, a signed-in user without an agent can start bots for invented ships, and the image cache of dimmed bodies holds 80 entries.
+
 ## Completed (2027-01-01, second review round and icon, branch `feature-15/standards`)
 
 - All findings of the second review round are fixed, each bug with a test that failed first.
