@@ -41,6 +41,7 @@ class RegisterServiceTest {
         coEvery { accountToken.find() } returns "account"
         coEvery { agents.findActiveToken(any()) } returns null
         coEvery { agents.save(any(), any(), any(), any()) } returns Unit
+        coEvery { agents.knowsReset(any()) } returns false
     }
 
     @Test
@@ -82,8 +83,37 @@ class RegisterServiceTest {
         }
 
     @Test
+    fun `should keep the prices when the service was restarted during the same reset`() =
+        runTest {
+            // given
+            coEvery { agents.knowsReset(any()) } returns true
+
+            // when
+            service.registerNewUser(request, "sub")
+
+            // then
+            coVerify(exactly = 0) { prices.forgetBefore(any()) }
+        }
+
+    @Test
+    fun `should keep the prices when the game refuses the registration`() =
+        runTest {
+            // given
+            every { globalApi.register(any(), any()) } returns Mono.error(IllegalStateException("The name is taken"))
+
+            // when
+            shouldThrow<IllegalStateException> { service.registerNewUser(request, "sub") }
+
+            // then
+            coVerify(exactly = 0) { prices.forgetBefore(any()) }
+        }
+
+    @Test
     fun `should forget the old universe once when the server has a new reset date`() =
         runTest {
+            // given
+            coEvery { agents.knowsReset(any()) } returnsMany listOf(false, true)
+
             // when
             service.registerNewUser(request, "first")
             service.registerNewUser(request, "second")

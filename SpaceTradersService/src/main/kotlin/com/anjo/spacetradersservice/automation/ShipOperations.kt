@@ -265,7 +265,7 @@ class ShipOperations(
                 .data.contract
         }
 
-    private suspend fun <T> changingContracts(
+    suspend fun <T> changingContracts(
         token: String,
         change: suspend () -> T,
     ): T =

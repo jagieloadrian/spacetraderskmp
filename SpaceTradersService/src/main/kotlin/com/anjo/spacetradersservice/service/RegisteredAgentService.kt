@@ -1,6 +1,7 @@
 package com.anjo.spacetradersservice.service
 
 import com.anjo.spacetradersservice.exception.NoActiveAgentException
+import com.anjo.spacetradersservice.exception.UnreadableTokenException
 import com.anjo.spacetradersservice.model.RegisteredAgent
 import com.anjo.spacetradersservice.repository.RegisteredAgentRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -21,14 +22,16 @@ class RegisteredAgentService(
         return try {
             tokenCipher.decrypt(agent.encryptedToken)
         } catch (e: IllegalStateException) {
-            unreadable(agent, e)
+            throw unreadable(agent, e)
         } catch (e: IllegalArgumentException) {
-            unreadable(agent, e)
+            throw unreadable(agent, e)
         }
     }
 
     suspend fun getActiveToken(ownerSub: String): String =
         findActiveToken(ownerSub) ?: throw NoActiveAgentException("You have no agent in the current server reset")
+
+    suspend fun knowsReset(resetDate: Instant): Boolean = withContext(Dispatchers.IO) { repository.existsByResetDate(resetDate) }
 
     suspend fun save(
         ownerSub: String,
@@ -58,9 +61,9 @@ class RegisteredAgentService(
     private fun unreadable(
         agent: RegisteredAgent,
         cause: RuntimeException,
-    ): String? {
+    ): UnreadableTokenException {
         logger.error(cause) { "The token of agent ${agent.symbol} was encrypted with another key" }
-        return null
+        return UnreadableTokenException("The service cannot read the token of your agent, because SPACETRADERS_TOKEN_KEY has changed")
     }
 
     private suspend fun findActive(ownerSub: String): RegisteredAgent? =

@@ -217,7 +217,7 @@ Outside `runLocal` the service reads these environment variables and does not st
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | yes | PostgreSQL connection, `DB_URL` in JDBC form. |
 | `OIDC_ISSUER_URI` | yes | Issuer of the access tokens, for example the Authentik provider. |
 | `OIDC_AUDIENCE` | yes | Expected `aud` claim, the client ID of the app. |
-| `SPACETRADERS_TOKEN_KEY` | yes | 32 random bytes in Base64 (`openssl rand -base64 32`). Encrypts agent tokens. After a change, stored agents cannot be used. |
+| `SPACETRADERS_TOKEN_KEY` | yes | 32 random bytes in Base64 (`openssl rand -base64 32`). Encrypts agent tokens. After a change, stored agents cannot be used until the old key is back. |
 | `SPACETRADERS_ACCOUNT_TOKEN` | no | Needed for `POST /api/register`. |
 | `APP_ACCOUNTTOKENFILE` | no | File where a token entered in the UI is stored. Used by the local edition; without it the UI cannot change the token. |
 | `CORS_ALLOWED_ORIGINS` | no | Comma-separated origins of the web UI. |

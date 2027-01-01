@@ -7,6 +7,7 @@ import com.anjo.spacetradersservice.exception.NonSpaceTraderValidException
 import com.anjo.spacetradersservice.exception.NonValidActionException
 import com.anjo.spacetradersservice.exception.SpaceTraderException
 import com.anjo.spacetradersservice.exception.TokenNotSavedException
+import com.anjo.spacetradersservice.exception.UnreadableTokenException
 import com.anjo.spacetradersservice.exception.gameMessageOf
 import com.anjo.spacetradersservice.model.dto.ErrorBody
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -39,7 +40,7 @@ class ExceptionControllerAdvice(
                 is NoActiveAgentException -> HttpStatus.NOT_FOUND
                 is AgentAlreadyRegisteredException -> HttpStatus.CONFLICT
                 is MissingAccountTokenException -> HttpStatus.SERVICE_UNAVAILABLE
-                is TokenNotSavedException -> HttpStatus.INTERNAL_SERVER_ERROR
+                is TokenNotSavedException, is UnreadableTokenException -> HttpStatus.INTERNAL_SERVER_ERROR
             }
         return answer(status, refusal.message.orEmpty())
     }

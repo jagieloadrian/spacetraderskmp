@@ -39,7 +39,6 @@ class RegisterService(
     private val atlas: SystemAtlas,
 ) {
     private val registration = Mutex()
-    private var knownReset: Instant? = null
 
     suspend fun registerNewUser(
         request: RegisterRequest,
@@ -54,7 +53,6 @@ class RegisterService(
             if (nextReset.isBefore(Instant.now())) {
                 throw NonSpaceTraderValidException("Non valid resetDate")
             }
-            forgetOldUniverse(nextReset)
             withContext(NonCancellable) { registerAndSave(accountToken, request, ownerSub, nextReset) }
         }
     }
@@ -79,7 +77,10 @@ class RegisterService(
         nextReset: Instant,
     ): RegistrationResult {
         val registered = globalApi.register(prepareToken(accountToken), request).awaitSingle().data
-        retrying { registeredAgentService.save(ownerSub, registered.agent.symbol, registered.token, nextReset) }
+        retrying {
+            if (!registeredAgentService.knowsReset(nextReset)) forgetOldUniverse()
+            registeredAgentService.save(ownerSub, registered.agent.symbol, registered.token, nextReset)
+        }
         return registered.toResult()
     }
 
@@ -95,11 +96,9 @@ class RegisterService(
         throw TokenNotSavedException("The agent was registered, but its token could not be stored. Try again later and choose another name")
     }
 
-    private suspend fun forgetOldUniverse(nextReset: Instant) {
-        if (nextReset == knownReset) return
+    private suspend fun forgetOldUniverse() {
         prices.forgetBefore(Instant.now())
         atlas.clear()
-        knownReset = nextReset
     }
 
     suspend fun fetchNextReset(): Instant =

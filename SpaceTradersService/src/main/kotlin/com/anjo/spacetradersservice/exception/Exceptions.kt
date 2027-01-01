@@ -24,6 +24,10 @@ class AgentAlreadyRegisteredException(
     message: String,
 ) : SpaceTraderException(message)
 
+class UnreadableTokenException(
+    message: String,
+) : SpaceTraderException(message)
+
 class TokenNotSavedException(
     message: String,
 ) : SpaceTraderException(message)

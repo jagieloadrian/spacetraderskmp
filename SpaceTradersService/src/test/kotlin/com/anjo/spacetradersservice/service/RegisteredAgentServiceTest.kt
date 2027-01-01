@@ -1,8 +1,11 @@
 package com.anjo.spacetradersservice.service
 
+import com.anjo.spacetradersservice.exception.UnreadableTokenException
 import com.anjo.spacetradersservice.model.RegisteredAgent
 import com.anjo.spacetradersservice.repository.RegisteredAgentRepository
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -25,10 +28,10 @@ class RegisteredAgentServiceTest {
     }
 
     @Test
-    fun `should report no agent when the stored token cannot be decrypted`() =
+    fun `should name the token key when the stored token cannot be decrypted`() =
         runTest {
             // when & then
-            service.findActiveToken("owner") shouldBe null
+            shouldThrow<UnreadableTokenException> { service.findActiveToken("owner") }.message shouldContain "SPACETRADERS_TOKEN_KEY"
         }
 
     @Test

@@ -1,5 +1,6 @@
 package com.anjo.spacetradersservice.service
 
+import com.anjo.spacetradersservice.automation.ShipOperations
 import com.anjo.spacetradersservice.exception.NonValidActionException
 import com.anjo.spacetradersservice.generated.apis.FleetApi
 import com.anjo.spacetradersservice.generated.models.Contract
@@ -48,6 +49,7 @@ import org.springframework.stereotype.Service
 @Service
 class FleetService(
     private val fleetApi: FleetApi,
+    private val operations: ShipOperations,
 ) {
     suspend fun getMyShips(
         page: Int,
@@ -229,11 +231,13 @@ class FleetService(
         shipId: String,
         token: String,
     ): Contract =
-        fleetApi
-            .negotiateContract(shipId, prepareToken(token))
-            .awaitSingle()
-            .data
-            .contract
+        operations.changingContracts(token) {
+            fleetApi
+                .negotiateContract(shipId, prepareToken(token))
+                .awaitSingle()
+                .data
+                .contract
+        }
 
     suspend fun installMount(
         shipId: String,
