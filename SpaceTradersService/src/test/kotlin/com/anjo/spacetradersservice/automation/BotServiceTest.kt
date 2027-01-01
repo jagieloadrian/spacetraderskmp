@@ -5,6 +5,7 @@ import com.anjo.spacetradersservice.model.ShipBot
 import com.anjo.spacetradersservice.repository.ShipBotRepository
 import com.anjo.spacetradersservice.testutils.continuallyInRealTime
 import com.anjo.spacetradersservice.testutils.eventuallyInRealTime
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -81,6 +82,22 @@ class BotServiceTest {
 
             // then
             eventuallyInRealTime(10.seconds) { coVerify(atLeast = 1) { runner.step("owner", "SHIP-1", BotTask.MINING) } }
+        }
+
+    @Test
+    fun `should go on with the old bot when the change cannot be saved`() =
+        runTest {
+            // given
+            coEvery { runner.step("owner", "SHIP-1", BotTask.MINING) } returns BotStep("mining", 1.hours)
+            service.start("owner", "SHIP-1", BotTask.MINING)
+            eventuallyInRealTime(5.seconds) { coVerify(exactly = 1) { runner.step("owner", "SHIP-1", BotTask.MINING) } }
+            every { repository.delete(any()) } throws CannotCreateTransactionException("no connection")
+
+            // when
+            shouldThrow<CannotCreateTransactionException> { service.stop("owner", "SHIP-1") }
+
+            // then
+            eventuallyInRealTime(5.seconds) { coVerify(exactly = 2) { runner.step("owner", "SHIP-1", BotTask.MINING) } }
         }
 
     @Test

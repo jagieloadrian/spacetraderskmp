@@ -8,23 +8,25 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import org.springframework.beans.factory.DisposableBean
 import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.context.event.EventListener
 import org.springframework.core.NestedRuntimeException
 import org.springframework.stereotype.Service
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -53,7 +55,7 @@ class BotService(
 
     @EventListener(ApplicationReadyEvent::class)
     fun resume() {
-        scope.launch { while (!resumeBots()) delay(RESUME_RETRY_WAIT) }
+        launchStoredBots()
         scope.launch {
             while (isActive) {
                 try {
@@ -75,8 +77,7 @@ class BotService(
         shipSymbol: String,
         task: BotTask,
     ): ShipBot =
-        lock.withLock {
-            jobs.remove(Key(ownerSub, shipSymbol))?.cancelAndJoin()
+        replacing(ownerSub, shipSymbol) {
             val bot =
                 withContext(Dispatchers.IO) {
                     val now = Instant.now()
@@ -96,16 +97,38 @@ class BotService(
     suspend fun stop(
         ownerSub: String,
         shipSymbol: String,
-    ) = lock.withLock {
-        jobs.remove(Key(ownerSub, shipSymbol))?.cancelAndJoin()
+    ) = replacing(ownerSub, shipSymbol) {
         withContext(Dispatchers.IO) {
             repository.findByOwnerSubAndShipSymbol(ownerSub, shipSymbol)?.let { repository.delete(it) }
         }
     }
 
     override fun destroy() {
-        val stopped = runBlocking { withTimeoutOrNull(STOP_TIMEOUT) { scope.coroutineContext.job.cancelAndJoin() } }
-        if (stopped == null) logger.warn { "Some bots did not stop within $STOP_TIMEOUT" }
+        val stopped = CountDownLatch(1)
+        scope.coroutineContext.job.invokeOnCompletion { stopped.countDown() }
+        scope.cancel()
+        if (!stopped.await(STOP_TIMEOUT.inWholeSeconds, TimeUnit.SECONDS)) logger.warn { "Some bots did not stop within $STOP_TIMEOUT" }
+    }
+
+    private suspend fun <T> replacing(
+        ownerSub: String,
+        shipSymbol: String,
+        change: suspend () -> T,
+    ): T =
+        lock.withLock {
+            withContext(NonCancellable) {
+                jobs.remove(Key(ownerSub, shipSymbol))?.cancelAndJoin()
+                try {
+                    change()
+                } catch (e: NestedRuntimeException) {
+                    launchStoredBots()
+                    throw e
+                }
+            }
+        }
+
+    private fun launchStoredBots() {
+        scope.launch { while (!resumeBots()) delay(RESUME_RETRY_WAIT) }
     }
 
     private suspend fun resumeBots(): Boolean =
