@@ -47,28 +47,30 @@ abstract class StartedAppTest {
     @AfterTest
     fun stopServices() = stopKoin()
 
-    protected fun startedApp(block: ComposeUiTest.() -> Unit) =
-        runDesktopComposeUiTest(1000, 2400) {
-            chooseEffects(false)
-            val services = backend.services()
-            mainClock.autoAdvance = false
-            startKoin {
-                module<AppModule>()
-                modules(
-                    module {
-                        single { services.session }
-                        single { services.api }
-                    },
-                )
-            }
-            setContent { App() }
-            mainClock.advanceTimeByFrame()
-            runOnUiThread { onRoot().performClick() }
-            mainClock.autoAdvance = true
-            waitForText("Start")
-            click("Start")
-            block()
+    protected fun startedApp(
+        width: Int = 1000,
+        block: ComposeUiTest.() -> Unit,
+    ) = runDesktopComposeUiTest(width, 2400) {
+        chooseEffects(false)
+        val services = backend.services()
+        mainClock.autoAdvance = false
+        startKoin {
+            module<AppModule>()
+            modules(
+                module {
+                    single { services.session }
+                    single { services.api }
+                },
+            )
         }
+        setContent { App() }
+        mainClock.advanceTimeByFrame()
+        runOnUiThread { onRoot().performClick() }
+        mainClock.autoAdvance = true
+        waitForText("Start")
+        click("Start")
+        block()
+    }
 
     protected fun ComposeUiTest.openTab(name: String) {
         waitForText(name)

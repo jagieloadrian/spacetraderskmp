@@ -183,13 +183,13 @@ fun MainNavigation() {
 
 private fun links(navigation: NavHostController) =
     object : CommandNavigation {
-        override fun openShip(symbol: String) = navigation.navigate(ShipRoute(symbol)) { launchSingleTop = true }
+        override fun openShip(symbol: String) = navigation.openOther(ShipRoute(symbol))
 
-        override fun openPlace(symbol: String) = navigation.navigate(WaypointRoute(symbol)) { launchSingleTop = true }
+        override fun openPlace(symbol: String) = navigation.openOther(WaypointRoute(symbol))
 
-        override fun openShipyards() = navigation.navigate(FinderRoute(mining = false)) { launchSingleTop = true }
+        override fun openShipyards() = navigation.openOther(FinderRoute(mining = false))
 
-        override fun openAsteroids() = navigation.navigate(FinderRoute(mining = true)) { launchSingleTop = true }
+        override fun openAsteroids() = navigation.openOther(FinderRoute(mining = true))
 
         override fun openFleet() = navigation.navigate(FleetRoute) { launchSingleTop = true }
 
@@ -305,6 +305,11 @@ private fun Screens(
 
 private fun NavHostController.open(route: Any) {
     if (currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED) navigate(route)
+}
+
+private inline fun <reified T : Any> NavHostController.openOther(route: T) {
+    val current = currentBackStackEntry?.takeIf { it.destination.hasRoute<T>() }?.toRoute<T>()
+    if (current != route) open(route)
 }
 
 private fun NavGraphBuilder.systemScreens(

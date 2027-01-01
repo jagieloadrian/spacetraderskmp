@@ -46,12 +46,32 @@ class AppTest : StartedAppTest() {
     }
 
     @Test
+    fun `should show the other ship when it is opened from the side panel`() {
+        // given
+        backend.on("GET /api/fleet/ORION-2", Samples.flyingShip)
+
+        startedApp(width = 1200) {
+            openShip()
+
+            // when
+            click("ORION-2")
+
+            // then
+            waitUntil(timeoutMillis = 5_000) { sent("GET /api/fleet/ORION-2").isNotEmpty() }
+        }
+    }
+
+    @Test
     fun `should return to the login when the session ends`() {
         // given
         backend.fail("GET /api/agents/me", 401, "Sign in is required")
 
         // when & then
-        startedApp { waitForText("Start") }
+        startedApp {
+            waitUntil(timeoutMillis = 5_000) { sent("GET /api/agents/me").isNotEmpty() }
+            waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Fleet").fetchSemanticsNodes().isEmpty() }
+            waitForText("Start")
+        }
     }
 
     @Test
