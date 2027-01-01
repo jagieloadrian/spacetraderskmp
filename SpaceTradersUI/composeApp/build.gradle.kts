@@ -1,4 +1,5 @@
 import com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING
+import kotlinx.kover.gradle.plugin.dsl.CoverageUnit
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.targets.js.webpack.KotlinWebpackConfig
@@ -95,8 +96,13 @@ kover {
     reports {
         filters {
             excludes {
+                annotatedBy("kotlinx.serialization.Serializable")
                 packages("spacetradersui.composeapp.generated.resources")
             }
+        }
+        verify {
+            rule("lines") { minBound(80, CoverageUnit.LINE) }
+            rule("branches") { minBound(75, CoverageUnit.BRANCH) }
         }
     }
 }
