@@ -9,7 +9,8 @@
 - UI: Enter confirms the dialogs, the maps have zoom buttons, a screen reader tells whether animations are on. Without animations the intro is skipped.
 - Compose: the game waits until its server is ready; the developer database listens only on `localhost`.
 - Decision: the map reads the places again only with the refresh button, because every read costs several game requests.
-- Left out: the atlas keeps an entry for an unknown system until the next reset, a signed-in user without an agent can start bots for invented ships, and the image cache of dimmed bodies holds 80 entries.
+- The caches of the service forget a key whose load failed. A bot starts only for a ship that the game knows, which costs one more game request.
+- The images of still bodies are limited by their memory (8 million pixels) instead of their number, so a large system is not drawn again in every frame.
 
 ## Completed (2027-01-01, second review round and icon, branch `feature-15/standards`)
 
