@@ -9,6 +9,7 @@ import com.anjo.spacetraders.api.Contract
 import com.anjo.spacetraders.api.GameApi
 import com.anjo.spacetraders.api.Ship
 import com.anjo.spacetraders.api.TradingPlace
+import com.anjo.spacetraders.ui.ARRIVAL_CHECK
 import com.anjo.spacetraders.ui.readable
 import com.anjo.spacetraders.ui.tr
 import kotlinx.coroutines.delay
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.koin.core.annotation.KoinViewModel
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -165,7 +167,7 @@ class CommandViewModel(
             .orEmpty()
             .filter { it.nav.isInTransit }
             .minOfOrNull { it.nav.route.arrival - clock.now() + ARRIVAL_MARGIN }
-            ?.coerceIn(ARRIVAL_MARGIN, REFRESH_INTERVAL)
+            ?.let { if (it > Duration.ZERO) it.coerceIn(ARRIVAL_MARGIN, REFRESH_INTERVAL) else ARRIVAL_CHECK }
             ?: REFRESH_INTERVAL
 
     private suspend fun refresh() {

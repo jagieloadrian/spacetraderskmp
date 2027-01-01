@@ -25,6 +25,7 @@ import com.anjo.spacetraders.ui.readable
 import com.anjo.spacetraders.ui.rememberRemaining
 import com.anjo.spacetraders.ui.tr
 import kotlin.time.Clock
+import kotlin.time.Duration
 
 @Composable
 fun ContractsContent(
@@ -62,14 +63,15 @@ private fun ContractSection(
     onFulfill: () -> Unit,
     onDeliver: (Delivery, Ship) -> Unit,
 ) {
-    val active = contract.accepted && !contract.fulfilled
+    val remaining = rememberRemaining(contract.nextDeadline, clock)
+    val isOpen = !contract.fulfilled && remaining > Duration.ZERO
+    val active = contract.accepted && isOpen
     Section(tr("{0} for {1}", readable(contract.type), readable(contract.factionSymbol))) {
-        StatusTag(contract.stateLabel(), contract.stateColor())
+        if (isOpen || contract.fulfilled) StatusTag(contract.stateLabel(), contract.stateColor()) else StatusTag(tr("Expired"), Accent.red)
         Fact(tr("Paid on acceptance"), credits(contract.terms.payment.onAccepted))
         Fact(tr("Paid on fulfilment"), credits(contract.terms.payment.onFulfilled))
-        if (!contract.fulfilled) {
-            Fact(tr("Time left"), formatRemaining(rememberRemaining(contract.terms.deadline, clock)))
-        }
+        if (isOpen && !contract.accepted) Fact(tr("Time to accept"), formatRemaining(remaining))
+        if (isOpen) Fact(tr("Time left"), formatRemaining(rememberRemaining(contract.terms.deadline, clock)))
         contract.terms.deliver.forEach { delivery ->
             val ship = ships.readyToDeliver(delivery).takeIf { active && delivery.unitsLeft > 0 }
             Meter(readable(delivery.tradeSymbol), delivery.unitsFulfilled, delivery.unitsRequired, Accent.green)
@@ -84,7 +86,7 @@ private fun ContractSection(
             }
         }
         if (active && contract.terms.deliver.none { it.unitsLeft > 0 }) Button(onClick = onFulfill) { Text(tr("Collect payment")) }
-        if (!contract.accepted) Button(onClick = onAccept) { Text(tr("Accept contract")) }
+        if (isOpen && !contract.accepted) Button(onClick = onAccept) { Text(tr("Accept contract")) }
     }
 }
 

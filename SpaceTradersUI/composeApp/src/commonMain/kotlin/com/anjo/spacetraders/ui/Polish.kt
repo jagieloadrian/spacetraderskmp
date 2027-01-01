@@ -3,6 +3,9 @@ package com.anjo.spacetraders.ui
 val POLISH_MESSAGES =
     mapOf(
         "Animations" to "Animacje",
+        "Expired" to "Wygasł",
+        "Time to accept" to "Czas na przyjęcie",
+        "This gate is not connected to another system" to "Te wrota nie łączą się z innym układem",
         "Show the whole map" to "Pokaż całą mapę",
         "About this place" to "O tym miejscu",
         "Technical state" to

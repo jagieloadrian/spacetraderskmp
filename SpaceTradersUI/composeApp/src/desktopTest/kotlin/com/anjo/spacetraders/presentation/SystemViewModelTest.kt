@@ -32,6 +32,20 @@ class SystemViewModelTest : ViewModelTest() {
         }
 
     @Test
+    fun `should read the places again when the player reloads the map`() =
+        runTest {
+            // given
+            model.refresh().join()
+            backend.on("GET /api/solar-system/X1-UA6/waypoints", pageOf(Samples.waypoint, Samples.waypoint.copy(symbol = "X1-UA6-NEW")))
+
+            // when
+            model.reload().join()
+
+            // then
+            (model.state.value as Loadable.Ready).value.waypoints.size shouldBe 2
+        }
+
+    @Test
     fun `should show the map when the player has no agent`() =
         runTest {
             // given

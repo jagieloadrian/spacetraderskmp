@@ -50,6 +50,7 @@ import kotlin.time.Duration.Companion.seconds
 
 private const val PERCENT = 100
 private const val LOW_CONDITION = 50
+private val BOT_CHECK = 15.seconds
 private val REFINED_GOODS =
     listOf("IRON", "COPPER", "SILVER", "GOLD", "ALUMINUM", "PLATINUM", "URANITE", "MERITIUM", "FUEL")
 
@@ -63,12 +64,13 @@ fun ShipContent(
 ) {
     LoadableContent(state, actions::refresh) { (ship, surveys, bot, atShipyard) ->
         val arrival = ship.nav.route.arrival
-        if (ship.nav.isInTransit) {
-            LaunchedEffect(arrival) {
-                delay((arrival - clock.now()).coerceAtLeast(Duration.ZERO) + 1.seconds)
+        val isFlying = ship.nav.isInTransit
+        if (isFlying || bot?.active == true) {
+            LaunchedEffect(arrival, isFlying) {
+                delay(if (isFlying) (arrival - clock.now()).coerceAtLeast(Duration.ZERO) + 1.seconds else BOT_CHECK)
                 while (true) {
                     actions.poll().join()
-                    delay(ARRIVAL_CHECK)
+                    delay(if (isFlying) ARRIVAL_CHECK else BOT_CHECK)
                 }
             }
         }

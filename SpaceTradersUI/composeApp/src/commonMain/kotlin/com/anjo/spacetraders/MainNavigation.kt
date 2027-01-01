@@ -60,6 +60,7 @@ import com.anjo.spacetraders.presentation.WaypointViewModel
 import com.anjo.spacetraders.presentation.systemOfShip
 import com.anjo.spacetraders.ui.BAR_ALPHA
 import com.anjo.spacetraders.ui.GameScreen
+import com.anjo.spacetraders.ui.Loadable
 import com.anjo.spacetraders.ui.motion
 import com.anjo.spacetraders.ui.tr
 import kotlinx.coroutines.flow.merge
@@ -233,6 +234,7 @@ private fun Screens(
                 val status by model.status.collectAsStateWithLifecycle()
                 val player by model.player.collectAsStateWithLifecycle()
                 val registration by model.registration.collectAsStateWithLifecycle()
+                LaunchedEffect(command?.agent?.symbol) { model.follow(command?.agent?.symbol) }
                 ModelScreen(tr("Home"), model, model::refresh) {
                     HomeContent(status, player, registration, command, {
                         model.refresh()
@@ -243,6 +245,13 @@ private fun Screens(
             composable<ContractsRoute> {
                 val model = koinViewModel<ContractsViewModel>()
                 val state by model.state.collectAsStateWithLifecycle()
+                val parked =
+                    command
+                        ?.dashboard
+                        ?.ships
+                        ?.filter { !it.nav.isInTransit }
+                        ?.map { it.symbol to it.nav.waypointSymbol }
+                LaunchedEffect(parked) { if (state is Loadable.Ready) model.poll() }
                 ModelScreen(
                     tr("Contracts"),
                     model,
@@ -312,7 +321,7 @@ private fun NavGraphBuilder.systemScreens(
     composable<MapRoute> {
         val model = koinViewModel<SystemViewModel> { parametersOf(null) }
         val state by model.state.collectAsStateWithLifecycle()
-        ModelScreen(tr("Map"), model, model::refresh) {
+        ModelScreen(tr("Map"), model, model::refresh, model::reload) {
             SystemContent(state, null, model, onOpenWaypoint, ::openShip, ::openGalaxy, ::openSystem)
         }
     }
@@ -326,7 +335,7 @@ private fun NavGraphBuilder.systemScreens(
                 mining -> tr("Choose an asteroid and send a ship with a laser there. Then extract ore on the screen of the ship.")
                 else -> tr("Choose a shipyard and send a ship there to see prices and buy.")
             }
-        ModelScreen(if (mining) tr("Mining") else tr("Shipyards"), model, model::refresh, hint = hint) {
+        ModelScreen(if (mining) tr("Mining") else tr("Shipyards"), model, model::refresh, model::reload, hint) {
             SystemContent(state, null, model, onOpenWaypoint, ::openShip, ::openGalaxy, ::openSystem, initialFilter = filter)
         }
     }
@@ -346,7 +355,7 @@ private fun NavGraphBuilder.systemScreens(
         val route = entry.toRoute<SystemRoute>()
         val model = koinViewModel<SystemViewModel> { parametersOf(route.symbol) }
         val state by model.state.collectAsStateWithLifecycle()
-        ModelScreen(route.symbol, model, model::refresh) {
+        ModelScreen(route.symbol, model, model::refresh, model::reload) {
             SystemContent(state, route.ship, model, onOpenWaypoint, ::openShip, ::openGalaxy, ::openSystem, route.place)
         }
     }
@@ -374,6 +383,7 @@ private fun ModelScreen(
     title: String,
     model: GameViewModel,
     onRefresh: () -> Unit,
+    onReload: () -> Unit = onRefresh,
     hint: String? = null,
     content: @Composable () -> Unit,
 ) {
@@ -384,7 +394,7 @@ private fun ModelScreen(
     val messages = remember(model, shell.command) { merge(model.messages, shell.command.messages) }
     LaunchedEffect(model, commandActions) { onRefresh() }
     val reload = {
-        onRefresh()
+        onReload()
         shell.command.reload()
     }
     GameScreen(title, busy || commandBusy, messages, reload, shell.onBack, hint, content)

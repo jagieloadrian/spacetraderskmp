@@ -83,6 +83,8 @@ class WaypointViewModel(
         viewModelScope.launch {
             try {
                 val ships = api.ships().filter { it.isHere() }
+                val isFirst = (mutableState.value as? Loadable.Ready)?.value?.ships?.isEmpty() == true && ships.isNotEmpty()
+                if (isFirst) return@launch load(mutableState, isQuiet = true, ::fetch).join()
                 val automated = api.automatedShips()
                 mutableState.update {
                     if (it is Loadable.Ready) Loadable.Ready(it.value.copy(ships = ships, automated = automated)) else it

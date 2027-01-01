@@ -43,11 +43,13 @@ fun callsignError(callsign: String): String? =
         else -> null
     }
 
+val Contract.nextDeadline get() = if (accepted) terms.deadline else deadlineToAccept ?: terms.deadline
+
 fun currentContract(
     contracts: List<Contract>,
     now: Instant,
 ) = contracts
-    .filter { !it.fulfilled && it.terms.deadline > now && (it.accepted || (it.deadlineToAccept ?: it.terms.deadline) > now) }
+    .filter { !it.fulfilled && it.terms.deadline > now && it.nextDeadline > now }
     .maxByOrNull { it.accepted }
 
 @KoinViewModel
@@ -65,6 +67,11 @@ class HomeViewModel(
     fun refresh() {
         load(mutableStatus) { api.status() }
         loadPlayer()
+    }
+
+    fun follow(agent: String?) {
+        val shown = (mutablePlayer.value as? Loadable.Ready)?.value ?: return
+        if ((shown as? Player.Registered)?.agent?.symbol != agent) refresh()
     }
 
     fun register(

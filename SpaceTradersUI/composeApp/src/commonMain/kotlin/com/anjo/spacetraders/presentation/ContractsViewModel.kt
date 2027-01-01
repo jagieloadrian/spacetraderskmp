@@ -44,6 +44,8 @@ class ContractsViewModel(
 
     fun refresh() = load(mutableState, fetch = ::fetch)
 
+    fun poll() = load(mutableState, isQuiet = true, ::fetch)
+
     fun accept(contract: Contract) =
         perform {
             api.acceptContract(contract.id)

@@ -94,18 +94,22 @@ class SystemViewModel(
 
     fun refresh() = update(isQuiet = false)
 
+    fun reload() = update(isQuiet = false, isReload = true)
+
     fun poll() = update(isQuiet = true)
 
-    private fun update(isQuiet: Boolean) =
-        viewModelScope.launch {
-            load(mutableState, isQuiet) {
-                val known = (mutableState.value as? Loadable.Ready)?.value
-                val ships = api.shipsOrNone()
-                val shown = known?.system?.symbol ?: symbol ?: ships.firstOrNull()?.nav?.systemSymbol ?: firstSystem()
-                SystemState(known?.system ?: api.system(shown), known?.waypoints.orEmpty(), ships)
-            }.join()
-            loadWaypoints(isQuiet)
-        }
+    private fun update(
+        isQuiet: Boolean,
+        isReload: Boolean = false,
+    ) = viewModelScope.launch {
+        load(mutableState, isQuiet) {
+            val known = (mutableState.value as? Loadable.Ready)?.value?.takeIf { !isReload }
+            val ships = api.shipsOrNone()
+            val shown = known?.system?.symbol ?: symbol ?: ships.firstOrNull()?.nav?.systemSymbol ?: firstSystem()
+            SystemState(known?.system ?: api.system(shown), known?.waypoints.orEmpty(), ships)
+        }.join()
+        loadWaypoints(isQuiet)
+    }
 
     fun send(
         ship: Ship,

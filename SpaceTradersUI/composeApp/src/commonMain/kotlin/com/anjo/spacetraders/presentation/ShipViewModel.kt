@@ -58,8 +58,9 @@ class ShipViewModel(
     fun openJumps() =
         perform {
             val ship = api.ship(symbol)
-            mutableJumps.value = api.jumpGate(ship.nav.waypointSymbol).connections
-            null
+            val connections = api.jumpGate(ship.nav.waypointSymbol).connections
+            mutableJumps.value = connections
+            if (connections.isEmpty()) tr("This gate is not connected to another system") else null
         }
 
     fun closeJumps() {

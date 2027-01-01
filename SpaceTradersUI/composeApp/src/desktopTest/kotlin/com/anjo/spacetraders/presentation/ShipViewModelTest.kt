@@ -1,6 +1,7 @@
 package com.anjo.spacetraders.presentation
 
 import com.anjo.spacetraders.Samples
+import com.anjo.spacetraders.api.JumpGate
 import com.anjo.spacetraders.on
 import com.anjo.spacetraders.pageOf
 import com.anjo.spacetraders.ui.Loadable
@@ -64,6 +65,34 @@ class ShipViewModelTest : ViewModelTest() {
 
             // then
             model.state.value shouldBe Loadable.Failed("The ship does not exist")
+        }
+
+    @Test
+    fun `should tell it when the gate leads nowhere`() =
+        runTest {
+            // given
+            backend.on("GET /api/solar-system/X1-UA6/waypoints/X1-UA6-H50/jump-gate", JumpGate(emptyList()))
+
+            // when
+            model.openJumps()
+
+            // then
+            model.messages.await() shouldBe "This gate is not connected to another system"
+        }
+
+    @Test
+    fun `should show the newest answer when an older one comes later`() =
+        runTest {
+            // given
+            model.refresh().join()
+
+            // when
+            val older = model.poll()
+            val newer = model.refresh()
+            newer.join()
+
+            // then
+            older.isCancelled shouldBe true
         }
 
     @Test
