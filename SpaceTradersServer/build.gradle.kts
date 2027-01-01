@@ -20,6 +20,7 @@ dependencies {
     implementation(libs.exposed.jdbc)
     implementation(libs.flyway.postgresql)
     implementation(libs.hikari)
+    implementation(libs.kotlin.logging)
     implementation(libs.ktor.server.config.yaml)
     implementation(libs.ktor.server.metrics.micrometer)
     implementation(libs.ktor.server.netty)

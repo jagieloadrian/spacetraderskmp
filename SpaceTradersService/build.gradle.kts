@@ -44,6 +44,7 @@ dependencies {
     implementation(libs.jackson.module.kotlin)
     implementation(libs.jackson2.module.kotlin)
     implementation(libs.jackson2.datatype.jsr310)
+    implementation(libs.kotlin.logging)
     implementation(libs.kotlin.reflect)
     implementation(libs.kotlinx.coroutines.reactor)
     runtimeOnly(libs.flyway.postgresql)
@@ -93,7 +94,8 @@ listOf("jib", "jibDockerBuild").forEach { name ->
 
 kotlin {
     compilerOptions {
-        freeCompilerArgs.addAll("-Xjsr305=strict")
+        allWarningsAsErrors = true
+        freeCompilerArgs.addAll("-Xjsr305=strict", "-Xwarning-level=DEPRECATION:warning")
     }
     jvmToolchain(21)
 }

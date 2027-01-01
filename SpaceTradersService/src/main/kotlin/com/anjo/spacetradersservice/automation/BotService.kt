@@ -3,6 +3,7 @@ package com.anjo.spacetradersservice.automation
 import com.anjo.spacetradersservice.model.BotTask
 import com.anjo.spacetradersservice.model.ShipBot
 import com.anjo.spacetradersservice.repository.ShipBotRepository
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,7 +17,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.DisposableBean
 import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.context.event.EventListener
@@ -25,6 +25,8 @@ import org.springframework.stereotype.Service
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+
+private val logger = KotlinLogging.logger {}
 
 private const val STATUS_LENGTH = 500
 private val MIN_WAIT = 1.seconds
@@ -41,7 +43,6 @@ class BotService(
         val shipSymbol: String,
     )
 
-    private val log = LoggerFactory.getLogger(javaClass)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val lock = Mutex()
     private val jobs = mutableMapOf<Key, Job>()
@@ -62,7 +63,7 @@ class BotService(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    log.error("Checking for a server reset failed", e)
+                    logger.error(e) { "Checking for a server reset failed" }
                 }
                 delay(RESET_CHECK_INTERVAL)
             }
@@ -118,7 +119,7 @@ class BotService(
             try {
                 withContext(Dispatchers.IO) { record(bot, step) }
             } catch (e: NestedRuntimeException) {
-                log.error("Could not save the status of ship {}", bot.shipSymbol, e)
+                logger.error(e) { "Could not save the status of ship ${bot.shipSymbol}" }
             }
             delay(step.wait.coerceAtLeast(MIN_WAIT))
         } while (!step.finished)

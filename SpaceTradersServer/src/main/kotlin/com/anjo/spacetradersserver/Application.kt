@@ -1,5 +1,6 @@
 package com.anjo.spacetradersserver
 
+import io.github.oshai.kotlinlogging.KotlinLogging
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -26,11 +27,10 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import org.slf4j.LoggerFactory
 import kotlin.random.Random
 import kotlin.time.Clock
 
-private val log = LoggerFactory.getLogger("com.anjo.spacetradersserver.Application")
+private val logger = KotlinLogging.logger {}
 
 fun main(args: Array<String>) = EngineMain.main(args)
 
@@ -40,7 +40,7 @@ suspend fun Application.main() {
     monitor.subscribe(ApplicationStopped) { source.close() }
     val world = World(PostgresDocuments(source), config.game, Clock.System, Random.Default)
     world.start()
-    world.play { log.info("Universe ready, reset {}, next reset {}", game.resetId, game.nextReset) }
+    world.play { logger.info { "Universe ready, reset ${game.resetId}, next reset ${game.nextReset}" } }
     gameModule(world, config.game)
 }
 
@@ -54,7 +54,7 @@ fun Application.gameModule(
         exception<GameException> { call, error -> call.respondError(error) }
         exception<Throwable> { call, error ->
             if (error is CancellationException) throw error
-            log.error("Request {} failed", call.request.path(), error)
+            logger.error(error) { "Request ${call.request.path()} failed" }
             call.respondError(GameException(500, "The server failed to handle the request", HttpStatusCode.InternalServerError))
         }
         status(HttpStatusCode.NotFound) { call, status -> call.respondError(GameException(404, "This route does not exist", status)) }
@@ -114,7 +114,7 @@ private fun Route.adminRoutes(
                 reset(seed ?: random.nextLong())
                 game.resetId
             }
-        log.info("The universe was reset, reset {}", resetId)
+        logger.info { "The universe was reset, reset $resetId" }
         call.respondText("""{"data":{"resetId":"$resetId"}}""", ContentType.Application.Json)
     }
     post("/agents/{agent}/credits") {

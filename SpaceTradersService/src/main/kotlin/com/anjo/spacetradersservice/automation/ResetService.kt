@@ -8,14 +8,16 @@ import com.anjo.spacetradersservice.repository.AutomaticRegistrationRepository
 import com.anjo.spacetradersservice.service.MarketPriceService
 import com.anjo.spacetradersservice.service.RegisterService
 import com.anjo.spacetradersservice.service.RegisteredAgentService
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.slf4j.LoggerFactory
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.web.reactive.function.client.WebClientException
 import java.time.Instant
+
+private val logger = KotlinLogging.logger {}
 
 @Service
 class ResetService(
@@ -25,8 +27,6 @@ class ResetService(
     private val prices: MarketPriceService,
     private val atlas: SystemAtlas,
 ) {
-    private val log = LoggerFactory.getLogger(javaClass)
-
     suspend fun find(ownerSub: String): AutomaticRegistration? = withContext(Dispatchers.IO) { registrations.findByIdOrNull(ownerSub) }
 
     suspend fun enable(
@@ -44,11 +44,11 @@ class ResetService(
             try {
                 registerService.fetchNextReset()
             } catch (e: WebClientException) {
-                log.warn("Could not check for a server reset: {}", e.message)
+                logger.warn { "Could not check for a server reset: ${e.message}" }
                 return
             }
         if (registeredAgents.forgetAfterEarlyReset(ownerSub, nextReset)) {
-            log.info("The server was reset before the announced date, the stored agent is gone")
+            logger.info { "The server was reset before the announced date, the stored agent is gone" }
             registerMissingAgents()
         }
     }
@@ -66,13 +66,13 @@ class ResetService(
             registerService.registerNewUser(request, registration.ownerSub)
             prices.forgetBefore(startedAt)
             atlas.clear()
-            log.info("Registered agent {} after a server reset", registration.symbol)
+            logger.info { "Registered agent ${registration.symbol} after a server reset" }
         } catch (e: CancellationException) {
             throw e
         } catch (e: SpaceTraderException) {
-            log.warn("Could not register agent {}: {}", registration.symbol, e.message)
+            logger.warn { "Could not register agent ${registration.symbol}: ${e.message}" }
         } catch (e: WebClientException) {
-            log.warn("Could not register agent {}: {}", registration.symbol, e.message)
+            logger.warn { "Could not register agent ${registration.symbol}: ${e.message}" }
         }
     }
 }

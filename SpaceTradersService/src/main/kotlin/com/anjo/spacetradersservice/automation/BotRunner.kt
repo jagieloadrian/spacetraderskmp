@@ -4,14 +4,16 @@ import com.anjo.spacetradersservice.exception.parseGameError
 import com.anjo.spacetradersservice.generated.models.ShipNavStatus
 import com.anjo.spacetradersservice.model.BotTask
 import com.anjo.spacetradersservice.service.RegisteredAgentService
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
-import org.slf4j.LoggerFactory
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
 import org.springframework.web.reactive.function.client.WebClientRequestException
 import org.springframework.web.reactive.function.client.WebClientResponseException
 import tools.jackson.databind.ObjectMapper
 import kotlin.time.Duration.Companion.minutes
+
+private val logger = KotlinLogging.logger {}
 
 private val RETRY_WAIT = 1.minutes
 private val FAILURE_WAIT = 5.minutes
@@ -24,7 +26,6 @@ class BotRunner(
     private val objectMapper: ObjectMapper,
     routines: List<BotRoutine>,
 ) {
-    private val log = LoggerFactory.getLogger(javaClass)
     private val routines = routines.associateBy { it.task }
 
     suspend fun step(
@@ -37,7 +38,7 @@ class BotRunner(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            log.error("Bot of ship {} failed", shipSymbol, e)
+            logger.error(e) { "Bot of ship $shipSymbol failed" }
             BotStep("Stopped by an unexpected error, trying again", FAILURE_WAIT)
         }
 
