@@ -1,0 +1,40 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: spacetraders-service
+spec:
+  interval: 10m
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    remediation:
+      retries: 3
+  chart:
+    spec:
+      chart: ./charts/app
+      reconcileStrategy: Revision
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+        namespace: flux-system
+  values:
+    secrets: true
+    metrics: true
+    image: ghcr.io/jagieloadrian/spacetraders-service:1.0.0
+    resources:
+      requests:
+        cpu: 100m
+        memory: 512Mi
+      limits:
+        memory: 512Mi
+    route:
+      hostname: spacetraders.home.arpa
+      pathPrefix: /api/
+    env:
+      DB_URL: jdbc:postgresql://postgres.apps.svc.cluster.local:5432/spacetraders
+      DB_USERNAME: spacetraders
+      OIDC_ISSUER_URI: https://auth.${DOMAIN}/application/o/spacetraders/
+      OIDC_AUDIENCE: spacetraders
+      CORS_ALLOWED_ORIGINS: https://spacetraders.home.arpa,https://spacetraders.${DOMAIN}
+      SERVER_FORWARD_HEADERS_STRATEGY: native
