@@ -99,6 +99,42 @@ class ServerTest {
         }
 
     @Test
+    fun `should use the stored progress when a save failed`() {
+        // given
+        val store = MemoryDocuments()
+        playing(store = store) {
+            register()
+            val before = get("/my/agent").text
+            val drone = arrayOf("shipType" to "SHIP_PROBE", "waypointSymbol" to probeYard())
+            val saved = store.saved.toMap()
+
+            // when
+            store.isAvailable = false
+            val lost = post("/my/ships", *drone)
+            store.isAvailable = true
+
+            // then
+            lost.status shouldBe 500
+            get("/my/agent").text shouldBe before
+
+            // when
+            store.saved += DocumentKey("agent", "TESTER") to saved.getValue(DocumentKey("agent", "TESTER")).replace("175000", "1000")
+            store.isAvailable = false
+            post("/my/ships", *drone).status shouldBe 500
+            store.isAvailable = true
+
+            // then
+            get("/my/agent").text shouldContain "1000"
+        }
+    }
+
+    private suspend fun TestGame.probeYard(): String {
+        val yard = world.play { all(Kinds.shipyard).entries.first { "SHIP_PROBE" in it.value.types }.key }
+        place("TESTER-1", yard)
+        return yard
+    }
+
+    @Test
     fun `should refuse the configuration when it asks for more systems than there are names`() {
         // given
         val valid =

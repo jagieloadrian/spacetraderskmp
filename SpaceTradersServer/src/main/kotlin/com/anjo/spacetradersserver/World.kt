@@ -133,18 +133,22 @@ class World(
 ) {
     private val mutex = Mutex()
     private val documents = LinkedHashMap<DocumentKey, Any>()
+    private var isCurrent = false
 
-    suspend fun start() =
-        mutex.withLock {
-            store.load().forEach { (key, json) ->
-                documents[key] = gameJson.decodeFromString(Kinds.all.getValue(key.kind).serializer, json)
-            }
-        }
+    suspend fun start() = mutex.withLock { load() }
+
+    private suspend fun load() {
+        val stored = store.load().mapValues { (key, json) -> gameJson.decodeFromString(Kinds.all.getValue(key.kind).serializer, json) }
+        documents.clear()
+        documents.putAll(stored)
+        isCurrent = true
+    }
 
     suspend fun checkStore() = store.checkConnection()
 
     suspend fun <R> play(block: Turn.() -> R): R =
         mutex.withLock {
+            if (!isCurrent) load()
             commit(nextTurn().apply { resetWhenDue() })
             val turn = nextTurn()
             turn.block().also { commit(turn) }
@@ -157,8 +161,10 @@ class World(
         val changed = turn.changes.filterValues { it != null }.mapValues { (key, value) -> encode(key, checkNotNull(value)) }
         val removed = turn.changes.filterValues { it == null }.keys
         withContext(NonCancellable) {
+            isCurrent = false
             store.save(changed, removed)
             turn.changes.forEach { (key, value) -> if (value == null) documents.remove(key) else documents[key] = value }
+            isCurrent = true
         }
     }
 

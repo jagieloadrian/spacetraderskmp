@@ -56,6 +56,7 @@ class MemoryDocuments(
         changed: Map<DocumentKey, String>,
         removed: Set<DocumentKey>,
     ) {
+        checkConnection()
         saved += changed
         saved -= removed
     }
