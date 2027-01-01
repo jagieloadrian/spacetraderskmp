@@ -10,6 +10,7 @@ import com.anjo.spacetradersserver.model.MarketTransaction
 import com.anjo.spacetradersserver.model.Nav
 import com.anjo.spacetradersserver.model.NavStatus
 import com.anjo.spacetradersserver.model.Route
+import com.anjo.spacetradersserver.model.ScannedShip
 import com.anjo.spacetradersserver.model.Survey
 import com.anjo.spacetradersserver.model.Symbol
 import com.anjo.spacetradersserver.model.Trait
@@ -332,6 +333,25 @@ class FleetTest {
             place("TESTER-1", asteroid(), NavStatus.IN_ORBIT)
             give("TESTER-1", "IRON", 40)
             post("$SHIP/extract").errorCode shouldBe 4228
+        }
+
+    @Test
+    fun `should not scan a ship when it is still in transit`() =
+        playing {
+            // given
+            register()
+            val (here, there) = home().filter { it.type == "ASTEROID" }.map { it.symbol }
+            place("TESTER-1", here, NavStatus.IN_ORBIT)
+            change("TESTER-1") { it.copy(mounts = it.mounts + Catalog.mounts.getValue("MOUNT_SENSOR_ARRAY_I")) }
+            place("TESTER-2", there, NavStatus.IN_ORBIT)
+            post("/my/ships/TESTER-2/navigate", "waypointSymbol" to here).status shouldBe 200
+
+            // when
+            val scanned = post("/my/ships/TESTER-1/scan/ships")
+
+            // then
+            scanned.status shouldBe 201
+            scanned.read<List<ScannedShip>>("ships") shouldHaveSize 0
         }
 
     @Test
