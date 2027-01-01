@@ -3,8 +3,8 @@ package com.anjo.spacetradersservice.automation
 import com.anjo.spacetradersservice.model.BotTask
 import com.anjo.spacetradersservice.model.ShipBot
 import com.anjo.spacetradersservice.repository.ShipBotRepository
-import io.kotest.assertions.nondeterministic.continually
-import io.kotest.assertions.nondeterministic.eventually
+import com.anjo.spacetradersservice.testutils.continuallyInRealTime
+import com.anjo.spacetradersservice.testutils.eventuallyInRealTime
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -51,8 +51,8 @@ class BotServiceTest {
             service.resume()
 
             // then
-            eventually(5.seconds) { coVerify(atLeast = 1) { runner.step("owner", "SHIP-1", BotTask.MINING) } }
-            continually(300.milliseconds) { coVerify(atMost = 1) { runner.step("owner", "SHIP-1", BotTask.MINING) } }
+            eventuallyInRealTime(5.seconds) { coVerify(atLeast = 1) { runner.step("owner", "SHIP-1", BotTask.MINING) } }
+            continuallyInRealTime(300.milliseconds) { coVerify(atMost = 1) { runner.step("owner", "SHIP-1", BotTask.MINING) } }
         }
 
     @Test
@@ -66,7 +66,7 @@ class BotServiceTest {
             every { repository.save(any()) } throws CannotCreateTransactionException("no connection")
 
             // then
-            eventually(5.seconds) { coVerify(atLeast = 3) { runner.step("owner", "SHIP-1", BotTask.MINING) } }
+            eventuallyInRealTime(5.seconds) { coVerify(atLeast = 3) { runner.step("owner", "SHIP-1", BotTask.MINING) } }
         }
 
     @Test
@@ -80,7 +80,7 @@ class BotServiceTest {
             service.resume()
 
             // then
-            eventually(10.seconds) { coVerify(atLeast = 1) { runner.step("owner", "SHIP-1", BotTask.MINING) } }
+            eventuallyInRealTime(10.seconds) { coVerify(atLeast = 1) { runner.step("owner", "SHIP-1", BotTask.MINING) } }
         }
 
     @Test

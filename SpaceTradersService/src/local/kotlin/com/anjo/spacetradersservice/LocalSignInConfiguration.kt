@@ -1,5 +1,6 @@
 package com.anjo.spacetradersservice
 
+import com.anjo.spacetradersservice.configuration.ErrorWriter
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -40,13 +41,12 @@ class LocalSignInConfiguration {
 
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE)
-    fun localSignInFilter() =
+    fun localSignInFilter(errors: ErrorWriter) =
         WebFilter { exchange, chain ->
             if (exchange.request.uri.host in LOCAL_HOSTS) {
                 chain.filter(exchange.mutate().request { it.header(HttpHeaders.AUTHORIZATION, "Bearer local") }.build())
             } else {
-                exchange.response.statusCode = HttpStatus.FORBIDDEN
-                exchange.response.setComplete()
+                errors.write(exchange, HttpStatus.FORBIDDEN, "The game answers only on this computer")
             }
         }
 

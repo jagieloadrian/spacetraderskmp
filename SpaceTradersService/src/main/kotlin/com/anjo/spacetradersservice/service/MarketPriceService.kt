@@ -9,35 +9,38 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.springframework.stereotype.Service
+import org.springframework.transaction.support.TransactionOperations
 import java.time.Instant
 
 @Service
 class MarketPriceService(
     private val repository: MarketPriceRepository,
+    private val transactions: TransactionOperations,
 ) {
     private val recording = Mutex()
 
     suspend fun record(market: Market) {
         val goods = market.tradeGoods
         if (goods.isNullOrEmpty()) return
-        val now = Instant.now()
-        recording.withLock {
-            withContext(Dispatchers.IO) {
-                val known = repository.findByWaypointSymbol(market.symbol).associateBy { it.tradeSymbol }
-                val prices =
-                    goods.map { good ->
-                        known[good.symbol.value]?.apply { update(good, now) }
-                            ?: MarketPrice(systemOf(market.symbol), market.symbol, good.symbol.value, good, now)
-                    }
-                repository.saveAll(prices)
-            }
+        changing {
+            val now = Instant.now()
+            val known = repository.findByWaypointSymbol(market.symbol).associateBy { it.tradeSymbol }
+            val prices =
+                goods.map { good ->
+                    known[good.symbol.value]?.apply { update(good, now) }
+                        ?: MarketPrice(systemOf(market.symbol), market.symbol, good.symbol.value, good, now)
+                }
+            repository.saveAll(prices)
         }
     }
 
     suspend fun inSystem(systemSymbol: String): List<MarketPrice> =
         withContext(Dispatchers.IO) { repository.findBySystemSymbol(systemSymbol) }
 
-    suspend fun forgetBefore(moment: Instant) {
-        withContext(Dispatchers.IO) { repository.deleteByObservedAtBefore(moment) }
-    }
+    suspend fun forgetBefore(moment: Instant) = changing { repository.deleteByObservedAtBefore(moment) }
+
+    private suspend fun changing(change: () -> Unit) =
+        recording.withLock {
+            withContext(Dispatchers.IO) { transactions.executeWithoutResult { change() } }
+        }
 }

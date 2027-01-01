@@ -86,6 +86,7 @@ class LocalModeTest {
             .get(path)
             .then()
             .statusCode(403)
+            .field("message") { it shouldBe "The game answers only on this computer" }
     }
 
     @Test

@@ -41,7 +41,7 @@ private val PUBLIC_PATHS =
 @SecurityScheme(name = BEARER_SCHEME, type = SecuritySchemeType.HTTP, scheme = BEARER_SCHEME, bearerFormat = "JWT")
 class SecurityConfig(
     private val properties: AppProperties,
-    private val objectMapper: ObjectMapper,
+    private val errors: ErrorWriter,
     @Value("\${spring.security.oauth2.resourceserver.jwt.issuer-uri}") issuerUri: String,
     @Value("\${spring.security.oauth2.resourceserver.jwt.audiences}") audience: String,
 ) {
@@ -54,11 +54,11 @@ class SecurityConfig(
         val unauthorized =
             ServerAuthenticationEntryPoint { exchange, _ ->
                 exchange.response.headers.set(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
-                writeError(exchange, HttpStatus.UNAUTHORIZED, "Sign in is required")
+                errors.write(exchange, HttpStatus.UNAUTHORIZED, "Sign in is required")
             }
         val forbidden =
             ServerAccessDeniedHandler { exchange, _ ->
-                writeError(exchange, HttpStatus.FORBIDDEN, "Role $USER_ROLE is required")
+                errors.write(exchange, HttpStatus.FORBIDDEN, "Role $USER_ROLE is required")
             }
         return http {
             csrf { disable() }
@@ -99,17 +99,5 @@ class SecurityConfig(
             }
         val converter = JwtAuthenticationConverter().apply { setJwtGrantedAuthoritiesConverter(authorities) }
         return ReactiveJwtAuthenticationConverterAdapter(converter)
-    }
-
-    private fun writeError(
-        exchange: ServerWebExchange,
-        status: HttpStatus,
-        message: String,
-    ): Mono<Void> {
-        val response = exchange.response
-        response.statusCode = status
-        response.headers.contentType = MediaType.APPLICATION_JSON
-        val body = objectMapper.writeValueAsBytes(ErrorBody(titleOf(status), message))
-        return response.writeWith(Mono.just(response.bufferFactory().wrap(body)))
     }
 }

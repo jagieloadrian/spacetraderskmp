@@ -33,7 +33,15 @@ class ResetService(
         ownerSub: String,
         symbol: String,
         faction: String,
-    ): AutomaticRegistration = withContext(Dispatchers.IO) { registrations.save(AutomaticRegistration(ownerSub, symbol, faction)) }
+    ): AutomaticRegistration =
+        withContext(Dispatchers.IO) {
+            val registration =
+                registrations.findByIdOrNull(ownerSub)?.also {
+                    it.symbol = symbol
+                    it.faction = faction
+                } ?: AutomaticRegistration(ownerSub, symbol, faction)
+            registrations.save(registration)
+        }
 
     suspend fun disable(ownerSub: String) {
         withContext(Dispatchers.IO) { registrations.deleteById(ownerSub) }

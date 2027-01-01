@@ -7,10 +7,10 @@ import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.POST
 import com.anjo.spacetradersservice.repository.AutomaticRegistrationRepository
 import com.anjo.spacetradersservice.repository.MarketPriceRepository
 import com.anjo.spacetradersservice.repository.RegisteredAgentRepository
+import com.anjo.spacetradersservice.testutils.eventuallyInRealTime
 import com.anjo.spacetradersservice.testutils.field
 import com.anjo.spacetradersservice.testutils.mockExternalError
 import com.anjo.spacetradersservice.testutils.mockExternalQuery
-import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -77,7 +77,7 @@ class AutomationControllerTest : IntegrationTest() {
             startBot("GHOST", "MINING")
 
             // then
-            eventually(10.seconds) {
+            eventuallyInRealTime(10.seconds) {
                 get("/api/automation/bots").asString() shouldContain "\"active\":false"
             }
         }
@@ -138,6 +138,19 @@ class AutomationControllerTest : IntegrationTest() {
 
             // then
             agents.findAll().single().id shouldNotBe old.id
+        }
+
+    @Test
+    fun `should keep the newest name when the registration is enabled twice`() =
+        runTest {
+            // given
+            resetService.enable("twice", "FIRST", "CULT")
+
+            // when
+            resetService.enable("twice", "SECOND", "COSMIC")
+
+            // then
+            registrations.findAll().single { it.ownerSub == "twice" }.symbol shouldBe "SECOND"
         }
 
     @Test
