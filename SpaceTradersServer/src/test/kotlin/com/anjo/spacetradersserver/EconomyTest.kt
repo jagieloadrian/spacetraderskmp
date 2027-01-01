@@ -81,6 +81,53 @@ class EconomyTest {
         }
 
     @Test
+    fun `should never earn credits when goods are sold and bought back`() =
+        playing {
+            // given
+            register()
+            val (symbol, good) =
+                world.play {
+                    all(Kinds.market).firstNotNullOf { (at, market) ->
+                        market.goods.firstOrNull { it.type == TradeType.EXCHANGE && it.symbol.startsWith("MODULE") }?.let { at to it }
+                    }
+                }
+            val volume = Catalog.tradeVolume(good.symbol, good.type)
+
+            (0..100 step 10).forEach { supply ->
+                place("TESTER-1", symbol)
+                give("TESTER-1", good.symbol, volume)
+                world.play {
+                    val changed = good.copy(supply = supply.toDouble(), updatedAt = now)
+                    put(Kinds.market, symbol, MarketRecord(listOf(changed)))
+                }
+
+                // when
+                val sold = post("$SHIP/sell", "symbol" to good.symbol, "units" to volume).read<MarketTransaction>("transaction")
+                val bought = post("$SHIP/purchase", "symbol" to good.symbol, "units" to volume).read<MarketTransaction>("transaction")
+
+                // then
+                withClue("${good.symbol} at supply $supply") { sold.totalPrice shouldBeLessThan bought.totalPrice }
+            }
+        }
+
+    @Test
+    fun `should keep the trades of the market when a full tank is refuelled`() =
+        playing {
+            // given
+            register()
+            val symbol = world.play { all(Kinds.market).entries.first { (_, market) -> market.goods.any { it.symbol == "FUEL" } }.key }
+            place("TESTER-1", symbol)
+            change("TESTER-1") { it.copy(fuel = it.fuel.copy(current = it.fuel.capacity)) }
+
+            // when
+            val refuelled = post("$SHIP/refuel")
+
+            // then
+            refuelled.status shouldBe 200
+            market(symbol).transactions.orEmpty() shouldHaveSize 0
+        }
+
+    @Test
     fun `should refuse the trade when a rule is broken`() =
         playing {
             // given

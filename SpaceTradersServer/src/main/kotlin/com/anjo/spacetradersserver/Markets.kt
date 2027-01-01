@@ -16,6 +16,7 @@ import kotlin.time.DurationUnit
 
 private const val RECOVERY_PER_HOUR = 0.5
 private const val SUPPLY_PER_VOLUME = 4.0
+private const val EXCHANGE_SUPPLY_PER_VOLUME = 1.5
 private const val SELL_SHARE = 0.485
 private const val EXCHANGE_FEE = 4
 private const val EXCHANGE_SELL_SHARE = 0.95
@@ -135,11 +136,13 @@ private fun Turn.trade(
     val volume = Catalog.tradeVolume(good, offer.type)
     if (units > volume) gameError(4604, "The market trades at most $volume $good at once, $units were requested")
     val price = if (type == TransactionType.PURCHASE) purchasePrice(offer) else sellPrice(offer)
-    val change = SUPPLY_PER_VOLUME * units / volume * (if (type == TransactionType.PURCHASE) -1 else 1)
+    val supplyPerVolume = if (offer.type == TradeType.EXCHANGE) EXCHANGE_SUPPLY_PER_VOLUME else SUPPLY_PER_VOLUME
+    val change = supplyPerVolume * units / volume * (if (type == TransactionType.PURCHASE) -1 else 1)
     val updated = goods.map { if (it.symbol == good) it.copy(supply = (it.supply + change).coerceIn(0.0, FULL_SUPPLY)) else it }
     val transaction = transaction(ship, good, type, units, price)
     val previous = checkNotNull(find(Kinds.market, waypoint)).transactions
-    put(Kinds.market, waypoint, MarketRecord(updated, (listOf(transaction) + previous).take(KEPT_TRANSACTIONS)))
+    val transactions = if (units == 0) previous else (listOf(transaction) + previous).take(KEPT_TRANSACTIONS)
+    put(Kinds.market, waypoint, MarketRecord(updated, transactions))
     return transaction
 }
 
