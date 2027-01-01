@@ -108,6 +108,20 @@ class RoutinesTest {
         }
 
     @Test
+    fun `should name the full hold when equipment leaves no space for the contract`() =
+        runTest {
+            // given
+            coEvery { operations.contracts(TOKEN) } returns listOf(contract(good = "IRON"))
+            coEvery { operations.market(IRON_MARKET, TOKEN) } returns market(IRON_MARKET, offers = listOf(offer("IRON", 50, 49)))
+
+            // when
+            val step = contracts.step(ship(at = IRON_MARKET, cargo = mapOf("MODULE_CARGO_HOLD_I" to 40)), TOKEN)
+
+            // then
+            step.status shouldBe "The hold is full of equipment"
+        }
+
+    @Test
     fun `should deliver to the contract before selling when the hold is full`() =
         runTest {
             // given

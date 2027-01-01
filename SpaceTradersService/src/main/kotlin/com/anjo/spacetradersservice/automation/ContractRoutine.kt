@@ -102,6 +102,7 @@ class ContractRoutine(
             if (canMine(ship, delivery)) return mining.step(ship, token)
             return BotStep("$good costs more than the contract pays, waiting for a lower price", PRICE_WAIT)
         }
+        if (ship.freeSpace == 0) return BotStep("The hold is full of equipment", PRICE_WAIT)
         val needed = minOf(delivery.unitsLeft - ship.unitsOf(good), ship.freeSpace, offer.tradeVolume)
         val units = minOf(needed.toLong(), operations.agent(token).credits / offer.purchasePrice).toInt()
         if (units == 0) return BotStep("Not enough credits to buy $good", PRICE_WAIT)
