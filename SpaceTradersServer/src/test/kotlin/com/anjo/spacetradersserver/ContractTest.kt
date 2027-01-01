@@ -19,6 +19,7 @@ class ContractTest {
     @Test
     fun `should match the specification when every operation is called`() =
         playing {
+            // given
             val registered = register()
             val contract = registered.read<Contract>("contract")
             val waypoints = home()
@@ -29,6 +30,7 @@ class ContractTest {
             val command = "/my/ships/TESTER-1"
             world.play { earn("TESTER", 5_000_000) }
 
+            // when & then
             listOf(
                 "",
                 "/systems",

@@ -898,7 +898,7 @@ class FleetControllerTest : IntegrationTest() {
         val token = testAgents.signIn()
         val requestBody = ExtractResourcesRequest(null)
         val jsonRequestBody = Mapper.writeAsString(requestBody)
-        // when
+        // when & then
         given()
             .contentType(ContentType.JSON)
             .body(jsonRequestBody)

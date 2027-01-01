@@ -32,7 +32,10 @@ class AccountTokenServiceTest {
     @Test
     fun `should refuse a new token when the configuration sets one`() =
         runTest {
+            // given
             val service = service(configured = "configured")
+
+            // when & then
             shouldThrow<NonValidActionException> { service.save("other") }
             service.find() shouldBe "configured"
             service.editable shouldBe false
@@ -41,7 +44,10 @@ class AccountTokenServiceTest {
     @Test
     fun `should refuse a token when no file is configured`() =
         runTest {
+            // given
             val service = AccountTokenService(AppProperties(baseUrl = "", tokenKey = ""))
+
+            // when & then
             shouldThrow<NonValidActionException> { service.save("token") }
             service.find() shouldBe null
         }
@@ -50,6 +56,7 @@ class AccountTokenServiceTest {
     @ValueSource(strings = ["", "two words", "line\nbreak"])
     fun `should refuse the token when it has other characters than a token`(token: String) =
         runTest {
+            // when & then
             shouldThrow<NonValidActionException> { service().save(token) }
             service().find() shouldBe null
         }

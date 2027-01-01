@@ -29,21 +29,30 @@ class ShipOperationsTest {
     @Test
     fun `should refuel a small tank when it is more than half empty`() =
         runTest {
+            // when
             depart(fuel = 5, capacity = 80)
+
+            // then
             verify(exactly = 1) { fleetApi.dockShip("SHIP-1", any()) }
         }
 
     @Test
     fun `should refuel when the tank does not cover the flight`() =
         runTest {
+            // when
             depart(fuel = 80, capacity = 100)
+
+            // then
             verify(exactly = 1) { fleetApi.dockShip("SHIP-1", any()) }
         }
 
     @Test
     fun `should not refuel when the tank is almost full and covers the flight`() =
         runTest {
+            // when
             depart(fuel = 350, capacity = 400)
+
+            // then
             verify(exactly = 0) { fleetApi.dockShip(any(), any()) }
         }
 

@@ -21,9 +21,12 @@ class ServerTest {
     @Test
     fun `should keep the documents when the database is opened again`() =
         PostgreSQLContainer("postgres:17-alpine").use { postgres ->
+            // given
             postgres.start()
             val settings = DatabaseSettings(postgres.jdbcUrl, postgres.username, postgres.password)
             val game = Settings(seed = 7, accountToken = ACCOUNT, systems = 10)
+
+            // when & then
             runTest {
                 val saved =
                     openDatabase(settings).use { source ->
@@ -47,11 +50,13 @@ class ServerTest {
     @Test
     fun `should reset the universe and grant credits when the admin asks`() =
         testApplication {
+            // given
             val settings = Settings(seed = 7, accountToken = ACCOUNT, adminToken = ADMIN, systems = 10)
             val world = World(MemoryDocuments(), settings, MovableClock(), Random(1))
             application { gameModule(world, settings) }
             world.play { register(RegisterRequest("TESTER", "COSMIC"), ACCOUNT) }
 
+            // when & then
             client.post("/admin/reset").status shouldBe HttpStatusCode.Unauthorized
             client
                 .post("/admin/agents/TESTER/credits") {
@@ -65,8 +70,11 @@ class ServerTest {
     @Test
     fun `should answer with the error body when the route is unknown`() =
         testApplication {
+            // given
             val settings = Settings(seed = 7, accountToken = ACCOUNT, systems = 10)
             application { gameModule(World(MemoryDocuments(), settings, MovableClock(), Random(1)), settings) }
+
+            // when & then
             client.get("/v2/nothing").bodyAsText() shouldContain """"code":404"""
             client.post("/admin/reset").status shouldBe HttpStatusCode.NotFound
             client.get("/health/ready").status shouldBe HttpStatusCode.OK
@@ -75,6 +83,7 @@ class ServerTest {
 
     @Test
     fun `should list every problem when the configuration is wrong`() {
+        // when
         val problems =
             shouldThrow<IllegalStateException> {
                 loadAppConfig(
@@ -86,6 +95,8 @@ class ServerTest {
                     ),
                 )
             }.message.orEmpty()
+
+        // then
         listOf("database.url", "game.accountToken", "game.seed", "game.systems", "game.timeScale", "game.resetDays").forEach {
             problems shouldContain
                 it

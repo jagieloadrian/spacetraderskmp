@@ -59,14 +59,20 @@ class BotRunnerTest {
     @Test
     fun `should wait for an agent when the server was reset`() =
         runTest {
+            // given
             coEvery { agents.findActiveToken(OWNER) } returns null
+
+            // when & then
             step().status shouldContain "Waiting for an agent"
         }
 
     @Test
     fun `should check for a reset when the game rejects the token`() =
         runTest {
+            // given
             coEvery { operations.ship("SHIP-1", TOKEN) } throws refused(401, "/my/ships/SHIP-1")
+
+            // when & then
             step().wait shouldBe 1.minutes
             coVerify { resets.handleRejectedToken(OWNER) }
         }
@@ -74,7 +80,10 @@ class BotRunnerTest {
     @Test
     fun `should finish when the ship does not exist`() =
         runTest {
+            // given
             coEvery { operations.ship("SHIP-1", TOKEN) } throws refused(403, "/my/ships/SHIP-1")
+
+            // when & then
             step().finished shouldBe true
         }
 
@@ -91,15 +100,21 @@ class BotRunnerTest {
     @Test
     fun `should keep running when the routine fails unexpectedly`() =
         runTest {
+            // given
             coEvery { routine.step(any(), TOKEN) } throws IllegalStateException("bug")
+
+            // when & then
             step() shouldBe BotStep("Stopped by an unexpected error, trying again", 5.minutes)
         }
 
     @Test
     fun `should keep running when the check for a reset fails`() =
         runTest {
+            // given
             coEvery { operations.ship("SHIP-1", TOKEN) } throws refused(401, "/my/ships/SHIP-1")
             coEvery { resets.handleRejectedToken(OWNER) } throws IllegalStateException("database")
+
+            // when & then
             step() shouldBe BotStep("Stopped by an unexpected error, trying again", 5.minutes)
         }
 

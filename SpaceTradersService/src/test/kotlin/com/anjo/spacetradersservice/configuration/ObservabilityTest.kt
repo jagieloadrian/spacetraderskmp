@@ -14,6 +14,7 @@ class ObservabilityTest : IntegrationTest() {
     @ParameterizedTest
     @ValueSource(strings = ["/health/live", "/health/ready"])
     fun `should answer the probe without a sign-in when the service is healthy`(path: String) {
+        // when & then
         get(path).then().statusCode(200).body("status", equalTo("UP"))
     }
 

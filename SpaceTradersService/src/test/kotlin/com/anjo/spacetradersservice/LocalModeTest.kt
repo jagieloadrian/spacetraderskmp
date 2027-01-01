@@ -57,12 +57,14 @@ class LocalModeTest {
 
     @Test
     fun `should refuse a change when another website sends it`() {
+        // when & then
         putToken("https://evil.example.com").then().statusCode(403)
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["/api/agents/me", "/"])
     fun `should refuse the request when a foreign name points at this computer`(path: String) {
+        // when & then
         given()
             .header("Host", "evil.example.com:$port")
             .get(path)
@@ -72,6 +74,7 @@ class LocalModeTest {
 
     @Test
     fun `should look for the web page without a sign-in when it is opened`() {
+        // when & then
         get("/missing.js").then().statusCode(404)
     }
 

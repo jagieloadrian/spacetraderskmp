@@ -31,10 +31,13 @@ class EconomyTest {
     @Test
     fun `should show prices only when a ship is at the market`() =
         playing {
+            // given
             register()
             val symbol = exporter("IRON")
             place("TESTER-1", home().first { it.type == "ASTEROID" }.symbol)
             place("TESTER-2", home().first { it.type == "ASTEROID" }.symbol)
+
+            // when & then
             market(symbol).tradeGoods shouldBe null
             place("TESTER-1", symbol)
             checkNotNull(market(symbol).tradeGoods).forEach { it.sellPrice shouldBeLessThan it.purchasePrice }
@@ -70,9 +73,12 @@ class EconomyTest {
     @Test
     fun `should refuse the trade when a rule is broken`() =
         playing {
+            // given
             register()
             val symbol = exporter("IRON")
             post("$SHIP/orbit")
+
+            // when & then
             post("$SHIP/purchase", "symbol" to "IRON", "units" to 1).errorCode shouldBe 4244
             place("TESTER-1", symbol)
             post("$SHIP/purchase", "symbol" to "IRON", "units" to 0).status shouldBe 422
@@ -121,12 +127,14 @@ class EconomyTest {
     @Test
     fun `should pay the reward once when the contract is fulfilled`() =
         playing {
+            // given
             register()
             val contract = get("/my/contracts").read<List<Contract>>().single()
             val path = "/my/contracts/${contract.id}"
             val delivery = contract.terms.deliver.single()
             val start = credits()
 
+            // when & then
             post("$SHIP/negotiate/contract").errorCode shouldBe 4511
             post("$path/fulfill").errorCode shouldBe 4505
             post("$path/accept").status shouldBe 200
@@ -152,6 +160,7 @@ class EconomyTest {
 
     @Test
     fun `should offer a contract that can be done at home when an agent negotiates`() {
+        // when & then
         repeat(20) { seed ->
             playing(Settings(seed = seed.toLong(), accountToken = ACCOUNT, systems = 10)) {
                 val contract = register().read<Contract>("contract")
@@ -174,8 +183,11 @@ class EconomyTest {
     @Test
     fun `should refuse the contract when the time is over`() =
         playing(Settings(seed = 7, accountToken = ACCOUNT, systems = 20, resetInterval = 60.days)) {
+            // given
             val contract = register().read<Contract>("contract")
             clock.advance(2.days)
+
+            // when & then
             post("/my/contracts/${contract.id}/accept").errorCode shouldBe 4503
             val next = post("$SHIP/negotiate/contract").read<Contract>("contract")
             post("/my/contracts/${next.id}/accept").status shouldBe 200
@@ -186,11 +198,14 @@ class EconomyTest {
     @Test
     fun `should change the ship when the shipyard works on it`() =
         playing {
+            // given
             register()
             val yard = home().first { it.has("SHIPYARD") }.symbol
             place("TESTER-1", yard)
             give("TESTER-1", "MOUNT_MINING_LASER_I", 2)
             val start = credits()
+
+            // when & then
             post("$SHIP/mounts/install", "symbol" to "MOUNT_MINING_LASER_I").status shouldBe 201
             post("$SHIP/mounts/install", "symbol" to "MOUNT_MINING_LASER_I").errorCode shouldBe 4251
             post("$SHIP/modules/remove", "symbol" to "MODULE_CARGO_HOLD_II").errorCode shouldBe 4217

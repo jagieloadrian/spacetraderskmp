@@ -52,12 +52,14 @@ class RoutinesTest {
     @Test
     fun `should fly to the engineered asteroid when the hold is empty`() =
         runTest {
+            // when & then
             mining.step(ship(at = ORE_MARKET), TOKEN).status shouldBe "travel $ASTEROID"
         }
 
     @Test
     fun `should wait when the ship is on cooldown`() =
         runTest {
+            // when & then
             mining.step(ship(cooldown = 40), TOKEN).wait shouldBe 41.seconds
             coVerify(exactly = 0) { operations.extract(any(), TOKEN) }
         }
@@ -170,6 +172,7 @@ class RoutinesTest {
     @Test
     fun `should negotiate at the headquarters when no contract is left`() =
         runTest {
+            // when & then
             contracts.step(ship(), TOKEN).status shouldBe "travel $IRON_MARKET"
             contracts.step(ship(at = IRON_MARKET), TOKEN)
             coVerify { operations.negotiate(any(), TOKEN) }
@@ -308,6 +311,7 @@ class RoutinesTest {
     @Test
     fun `should go on mining when the unsellable good leaves space`() =
         runTest {
+            // when & then
             mining.step(ship(at = ORE_MARKET, cargo = mapOf("FOOD" to 5)), TOKEN).status shouldBe "travel $ASTEROID"
         }
 

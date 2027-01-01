@@ -53,12 +53,14 @@ class EffectsTest {
 
     @Test
     fun `should count to the new amount when credits change`() {
+        // when & then
         between(100, 200, 0.5f) shouldBe 150
         between(1_000_000_007, 1_000_000_000, 1f) shouldBe 1_000_000_000
     }
 
     @Test
     fun `should choose a model of the ship when the game names its frame or type`() {
+        // when & then
         Spacecraft.of("FRAME_HEAVY_FREIGHTER") shouldBe Spacecraft.FREIGHTER
         Spacecraft.of("SHIP_MINING_DRONE") shouldBe Spacecraft.DRONE
         Spacecraft.of("FRAME_FRIGATE") shouldBe Spacecraft.FRIGATE

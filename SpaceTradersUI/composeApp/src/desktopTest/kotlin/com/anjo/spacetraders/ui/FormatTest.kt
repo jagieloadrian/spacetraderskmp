@@ -18,6 +18,7 @@ import kotlin.time.Duration.Companion.minutes
 class FormatTest {
     @Test
     fun `should group digits when a number is long`() {
+        // when & then
         formatNumber(0) shouldBe "0"
         formatNumber(999) shouldBe "999"
         formatNumber(1_234_567) shouldBe "1\u00A0234\u00A0567"
@@ -26,6 +27,7 @@ class FormatTest {
 
     @Test
     fun `should read like a sentence when a symbol is shown`() {
+        // when & then
         readable("IRON_ORE") shouldBe "Iron ore"
         readable("MOUNT_GAS_SIPHON_II") shouldBe "Mount gas siphon II"
         systemOf("X1-UA6-AB1C") shouldBe "X1-UA6"

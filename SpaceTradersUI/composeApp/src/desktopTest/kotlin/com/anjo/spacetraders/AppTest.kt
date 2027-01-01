@@ -25,6 +25,7 @@ class AppTest : StartedAppTest() {
     @Test
     fun `should show the agent and the reset countdown when the local user starts`() =
         startedApp {
+            // when & then
             waitForText("Agent ORION")
             waitForText("Next server reset")
         }
@@ -46,7 +47,10 @@ class AppTest : StartedAppTest() {
 
     @Test
     fun `should return to the login when the session ends`() {
+        // given
         backend.fail("GET /api/agents/me", 401, "Sign in is required")
+
+        // when & then
         startedApp { waitForText("Start") }
     }
 

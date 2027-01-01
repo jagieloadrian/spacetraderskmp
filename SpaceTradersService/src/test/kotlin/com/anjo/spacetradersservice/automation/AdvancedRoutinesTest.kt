@@ -123,6 +123,7 @@ class AdvancedRoutinesTest {
     @Test
     fun `should sell the metal when another batch does not fit`() =
         runTest {
+            // when & then
             refining.step(refiner(at = ORE_MARKET, cargo = mapOf("IRON" to 70)), TOKEN).status shouldBe "travel $IRON_MARKET"
             refining.step(refiner(), TOKEN).status shouldStartWith "Waiting for goods to refine"
             refining.step(ship(), TOKEN).status shouldContain "needs a refinery"

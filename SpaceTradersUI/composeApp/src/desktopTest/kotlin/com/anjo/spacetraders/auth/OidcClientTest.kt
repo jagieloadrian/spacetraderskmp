@@ -18,6 +18,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.http.Url
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -153,14 +154,14 @@ class OidcClientTest {
             // given
             val port = ServerSocket(0).use { it.localPort }
             val pending = PendingSignIn("state", "verifier")
-            val opened = mutableListOf<String>()
-            val browser = LoopbackBrowser(port) { opened += it }
+            val opened = CompletableDeferred<String>()
+            val browser = LoopbackBrowser(port) { opened.complete(it) }
 
             // when
             val callback =
                 withContext(Dispatchers.IO) {
                     launch {
-                        while (opened.isEmpty()) Thread.sleep(10)
+                        opened.await()
                         for ((state, code) in listOf("forged" to "bad", "state" to "good")) {
                             URI("${browser.redirectUri}?state=$state&code=$code").toURL().openStream().close()
                         }

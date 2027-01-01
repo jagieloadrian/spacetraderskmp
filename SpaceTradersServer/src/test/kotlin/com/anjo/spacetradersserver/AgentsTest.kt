@@ -75,8 +75,11 @@ class AgentsTest {
 
     @Test
     fun `should keep the game when the server restarts`() {
+        // given
         val store = MemoryDocuments()
         var token: String? = null
+
+        // when & then
         playing(store = store) {
             register()
             post("/my/ships/TESTER-1/orbit").status shouldBe 200
@@ -91,9 +94,14 @@ class AgentsTest {
 
     @Test
     fun `should build the same universe when the seed is the same`() {
+        // given
         val now = MovableClock().now()
+
+        // when
         val first = generateUniverse(3, 30, now)
         val second = generateUniverse(3, 30, now)
+
+        // then
         first.waypoints shouldBe second.waypoints
         first.gates shouldBe second.gates
         first.waypoints shouldNotBe generateUniverse(4, 30, now).waypoints
@@ -101,6 +109,7 @@ class AgentsTest {
 
     @Test
     fun `should make every system playable when the seed changes`() {
+        // when & then
         repeat(200) { seed ->
             val universe = generateUniverse(seed.toLong(), 20, MovableClock().now())
             val symbols = universe.waypoints.map { it.symbol }
@@ -123,8 +132,11 @@ class AgentsTest {
     @Test
     fun `should split the list into pages when a limit is given`() =
         playing {
+            // when
             val first = get("/systems?limit=12&page=1")
             val second = get("/systems?limit=12&page=2")
+
+            // then
             first.read<List<StarSystem>>() shouldHaveSize 12
             second.read<List<StarSystem>>() shouldHaveSize 8
             gameJson.decodeFromString<Meta>(second.json.getValue("meta").toString()) shouldBe Meta(20, 2, 12)

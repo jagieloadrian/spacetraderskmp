@@ -198,7 +198,10 @@ class ScreenshotTest(
 ) {
     @Test
     fun `should render when the size and font scale change`() {
+        // given
         chooseEffects(false)
+
+        // when & then
         Variant.entries.forEach { variant ->
             val file = File("build/screenshots/$name-${variant.name.lowercase()}.png")
             file.delete()

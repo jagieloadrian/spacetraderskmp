@@ -18,7 +18,10 @@ class FleetTest {
     @Test
     fun `should name equipment without its category when the ship is read`() =
         playing {
+            // given
             register()
+
+            // when & then
             ship("TESTER-1").mounts.map { it.name } shouldContain "Mining laser II"
             ship("TESTER-1").modules.map { it.name } shouldContain "Cargo hold II"
         }
@@ -46,6 +49,7 @@ class FleetTest {
 
     @Test
     fun `should travel faster when time runs faster`() {
+        // when
         val durations =
             listOf(1.0, 10.0).map { scale ->
                 var seconds = 0L
@@ -57,18 +61,22 @@ class FleetTest {
                 }
                 seconds
             }
+
+        // then
         durations[1] shouldBe durations[0] / 10
     }
 
     @Test
     fun `should refuse the flight when it is not possible`() =
         playing {
+            // given
             register()
             post("$SHIP/orbit")
             val here = ship("TESTER-1").nav.waypointSymbol
             val gate = home().first { it.type == "JUMP_GATE" }.symbol
             val foreign = world.play { all(Kinds.waypoint).keys.first { !it.startsWith(here.systemOf()) } }
 
+            // when & then
             post("$SHIP/navigate", "waypointSymbol" to here).errorCode shouldBe 4204
             post("$SHIP/navigate", "waypointSymbol" to foreign).errorCode shouldBe 4202
             post("$SHIP/navigate", "waypointSymbol" to "X1-NONE").errorCode shouldBe 4201
@@ -86,16 +94,20 @@ class FleetTest {
     @Test
     fun `should keep the jump gate closed when it is under construction`() =
         playing {
+            // given
             register()
             val gate = home().first { it.type == "JUMP_GATE" }.symbol
             val target = world.play { checkNotNull(find(Kinds.gate, gate)).connections.first() }
             place("TESTER-1", gate, "IN_ORBIT")
+
+            // when & then
             post("$SHIP/jump", "waypointSymbol" to target).errorCode shouldBe 4256
         }
 
     @Test
     fun `should fill the tank when fuel comes from the market or the cargo`() =
         playing {
+            // given
             register()
             val market = home().first { it.has("MARKETPLACE") }.symbol
             place("TESTER-1", market)
@@ -103,6 +115,7 @@ class FleetTest {
             give("TESTER-1", "FUEL", 1)
             val credits = get("/my/agent").read<Agent>().credits
 
+            // when & then
             call("POST", "$SHIP/refuel", body = """{"units":100,"fromCargo":true}""").read<Fuel>("fuel").current shouldBe 200
             get("/my/agent").read<Agent>().credits shouldBe credits
             ship("TESTER-1").cargo.units shouldBe 0
@@ -115,10 +128,12 @@ class FleetTest {
     @Test
     fun `should mine only a good of the survey when a survey is used`() =
         playing {
+            // given
             register()
             place("TESTER-1", asteroid(), "IN_ORBIT")
             val survey = post("$SHIP/survey").read<List<Survey>>("surveys").first()
 
+            // when & then
             post("$SHIP/extract").status shouldBe 409
             clock.advance(5.minutes)
             val changed = survey.copy(deposits = listOf(Symbol("DIAMONDS")))
@@ -133,10 +148,15 @@ class FleetTest {
     @Test
     fun `should count the cooldown down when time passes`() =
         playing {
+            // given
             register()
             place("TESTER-1", asteroid(), "IN_ORBIT")
+
+            // when
             val cooldown = post("$SHIP/extract").read<Cooldown>("cooldown")
             clock.advance(10.seconds)
+
+            // then
             get("$SHIP/cooldown").read<Cooldown>().remainingSeconds shouldBe cooldown.totalSeconds - 10
             clock.advance(cooldown.totalSeconds.seconds)
             get("$SHIP/cooldown").status shouldBe 204
@@ -150,9 +170,14 @@ class FleetTest {
     @Test
     fun `should warn and then close an asteroid when it is mined too fast`() =
         playing {
+            // given
             register()
             place("TESTER-1", home().first { it.type == "ASTEROID" }.symbol, "IN_ORBIT")
+
+            // when
             val modifiers = List(10) { extractAgain().read<List<Trait>>("modifiers").map { it.symbol } }
+
+            // then
             modifiers.first() shouldBe emptyList()
             modifiers[7] shouldBe listOf("CRITICAL_LIMIT")
             modifiers.last() shouldBe listOf("UNSTABLE")
@@ -164,24 +189,34 @@ class FleetTest {
     @Test
     fun `should report the damage when an event hits the ship`() =
         playing {
+            // given
             register()
             place("TESTER-1", asteroid(), "IN_ORBIT")
             var events = emptyList<ConditionEvent>()
+
+            // when
             while (events.isEmpty()) {
                 clock.advance(1.minutes)
                 events = extractAgain().read("events")
             }
             val ship = ship("TESTER-1")
+
+            // then
             minOf(ship.frame.condition, ship.reactor.condition, ship.engine.condition) shouldBeLessThan 1.0
         }
 
     @Test
     fun `should arrive earlier when the ship speeds up in transit`() =
         playing {
+            // given
             register()
             post("$SHIP/orbit")
             val before = post("$SHIP/navigate", "waypointSymbol" to asteroid()).read<Nav>("nav").route.arrival
+
+            // when
             val faster = call("PATCH", "$SHIP/nav", "flightMode" to "BURN")
+
+            // then
             (faster.read<Nav>("nav").route.arrival < before) shouldBe true
             call("PATCH", "$SHIP/nav", "flightMode" to "DRIFT").errorCode shouldBe 4269
         }
@@ -189,6 +224,7 @@ class FleetTest {
     @Test
     fun `should charge fuel for the distance left when the ship speeds up twice`() =
         playing {
+            // given
             register()
             post("$SHIP/orbit")
             call("PATCH", "$SHIP/nav", "flightMode" to "DRIFT")
@@ -200,6 +236,8 @@ class FleetTest {
             }
             post("$SHIP/navigate", "waypointSymbol" to target.symbol)
             clock.advance(362.seconds)
+
+            // when & then
             call("PATCH", "$SHIP/nav", "flightMode" to "CRUISE").read<Fuel>("fuel").current shouldBe 349
             call("PATCH", "$SHIP/nav", "flightMode" to "BURN").read<Fuel>("fuel").current shouldBe 299
         }
@@ -207,15 +245,19 @@ class FleetTest {
     @Test
     fun `should speed up without fuel when the ship has no tank`() =
         playing {
+            // given
             register()
             post("/my/ships/TESTER-2/orbit")
             post("/my/ships/TESTER-2/navigate", "waypointSymbol" to asteroid())
+
+            // when & then
             call("PATCH", "/my/ships/TESTER-2/nav", "flightMode" to "BURN").status shouldBe 200
         }
 
     @Test
     fun `should charge for the distance between the systems when a warp is sped up`() =
         playing {
+            // given
             register()
             val length =
                 world.play {
@@ -229,17 +271,22 @@ class FleetTest {
                     save(ship.copy(nav = nav, fuel = Fuel(9000, 9000), engine = ship.engine.copy(speed = 25)))
                     length
                 }
+
+            // when & then
             call("PATCH", "$SHIP/nav", "flightMode" to "BURN").read<Fuel>("fuel").current shouldBe 9000 - length
         }
 
     @Test
     fun `should clear the warning when the asteroid recovers`() =
         playing {
+            // given
             register()
             val asteroid = home().first { it.type == "ASTEROID" }.symbol
             place("TESTER-1", asteroid, "IN_ORBIT")
             repeat(10) { extractAgain() }
             val path = "/systems/${asteroid.systemOf()}/waypoints/$asteroid"
+
+            // when & then
             get(path).read<Waypoint>().modifiers.map { it.symbol } shouldBe listOf("UNSTABLE")
             clock.advance(10.minutes)
             get(path).read<Waypoint>().modifiers shouldBe emptyList()
@@ -248,9 +295,12 @@ class FleetTest {
     @Test
     fun `should refuse the work when the place or the equipment is wrong`() =
         playing {
+            // given
             register()
             val planet = home().first { it.type == "PLANET" }.symbol
             place("TESTER-1", planet, "IN_ORBIT")
+
+            // when & then
             post("$SHIP/extract").errorCode shouldBe 4205
             post("$SHIP/siphon").errorCode shouldBe 4259
             post("$SHIP/chart").errorCode shouldBe 4230
@@ -266,9 +316,12 @@ class FleetTest {
     @Test
     fun `should show the traits when an unknown waypoint is charted`() =
         playing {
+            // given
             register()
             val unknown = world.play { all(Kinds.waypoint).values.first { it.waypoint.chart == null }.waypoint }
             val path = "/systems/${unknown.systemSymbol}/waypoints/${unknown.symbol}"
+
+            // when & then
             get(path).read<Waypoint>().traits.map { it.symbol } shouldBe listOf("UNCHARTED")
             place("TESTER-1", unknown.symbol)
             post("$SHIP/chart").status shouldBe 201
