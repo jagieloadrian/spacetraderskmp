@@ -1,5 +1,13 @@
 # Project status
 
+## Completed (2027-01-01, coding standards, branch `feature-15/standards`)
+
+- Every test written for this project since roadmap phase 0 has given, when and then markers. No `!!`, `Thread.sleep` or `runBlocking` is left.
+- The service and the server log through kotlin-logging. Warnings are errors in the service too, except deprecations in the generated client.
+- Open: the squash commit of PR #2 on `main` has four `Co-Authored-By` lines and no Conventional Commits title. Only a force push removes them.
+- Open: the job `image` on `main` fails at "Publish to GHCR". The same build and push work with a local registry, so check the access of the package.
+- Open against the standards: screens have no `@Preview`, the UI does not use Koin, and older service tests have names without "should".
+
 ## Completed (2026-12-31, package for players, branch `feature-14/roadmap`)
 
 - A release has `space-traders-game.zip` with start and stop scripts for Windows, macOS and Linux and a `README.txt` in Polish and English.
