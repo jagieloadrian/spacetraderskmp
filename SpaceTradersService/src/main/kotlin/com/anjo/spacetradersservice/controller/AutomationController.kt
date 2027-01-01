@@ -2,6 +2,7 @@ package com.anjo.spacetradersservice.controller
 
 import com.anjo.spacetradersservice.automation.BotService
 import com.anjo.spacetradersservice.automation.ResetService
+import com.anjo.spacetradersservice.automation.ShipOperations
 import com.anjo.spacetradersservice.configuration.AgentToken
 import com.anjo.spacetradersservice.model.dto.BotRequest
 import com.anjo.spacetradersservice.model.dto.BotResponse
@@ -26,6 +27,7 @@ class AutomationController(
     private val botService: BotService,
     private val resetService: ResetService,
     private val agentsService: AgentsService,
+    private val operations: ShipOperations,
 ) {
     @GetMapping("/bots")
     suspend fun getBots(principal: Principal): List<BotResponse> = botService.list(principal.name).map { it.toResponse() }
@@ -34,8 +36,12 @@ class AutomationController(
     suspend fun startBot(
         @PathVariable @Size(max = 255) shipId: String,
         @RequestBody request: BotRequest,
+        @AgentToken token: String,
         principal: Principal,
-    ): BotResponse = botService.start(principal.name, shipId, request.task).toResponse()
+    ): BotResponse {
+        operations.ship(shipId, token)
+        return botService.start(principal.name, shipId, request.task).toResponse()
+    }
 
     @DeleteMapping("/bots/{shipId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

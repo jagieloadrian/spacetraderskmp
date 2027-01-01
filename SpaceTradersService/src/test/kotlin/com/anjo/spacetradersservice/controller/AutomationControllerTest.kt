@@ -67,20 +67,26 @@ class AutomationControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `should stop the bot when its ship does not exist`() =
-        runTest {
-            // given
-            testAgents.signIn()
-            mockExternalError(mockServerClient, GET, "/my/ships/GHOST", 403, """{"error":{"code":403,"message":"No ship"}}""")
+    fun `should not start a bot when the ship does not exist`() {
+        // given
+        testAgents.signIn()
+        mockExternalError(mockServerClient, GET, "/my/ships/GHOST", 403, """{"error":{"code":403,"message":"No ship"}}""")
 
-            // when
-            startBot("GHOST", "MINING")
+        // when
+        startBot("GHOST", "MINING").then().statusCode(403)
 
-            // then
-            eventuallyInRealTime(10.seconds) {
-                get("/api/automation/bots").asString() shouldContain "\"active\":false"
-            }
-        }
+        // then
+        get("/api/automation/bots").then().field("") { it shouldBe emptyList<Any>() }
+    }
+
+    @Test
+    fun `should not start a bot when the user has no agent`() {
+        // when
+        startBot("SHIP-1", "MINING").then().statusCode(404)
+
+        // then
+        get("/api/automation/bots").then().field("") { it shouldBe emptyList<Any>() }
+    }
 
     @Test
     fun `should return 400 when the ship symbol is too long`() {
