@@ -16,7 +16,7 @@ import kotlin.test.Test
 
 class ContractsControllerTest : IntegrationTest() {
     @Test
-    fun `given auth token when getMyContracts then return response`() {
+    fun `should return the response when getMyContracts is called`() {
         // given
         val token = testAgents.signIn()
         val path = "/my/contracts"
@@ -38,7 +38,7 @@ class ContractsControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given auth token when getMyContract then return response`() {
+    fun `should return the response when getMyContract is called`() {
         // given
         val token = testAgents.signIn()
         val contractId = UUID.randomUUID().toString()
@@ -60,7 +60,7 @@ class ContractsControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given auth token when acceptContract then return response`() {
+    fun `should return the response when acceptContract is called`() {
         // given
         val token = testAgents.signIn()
         val contractId = UUID.randomUUID().toString()
@@ -82,7 +82,7 @@ class ContractsControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given auth token and deliverRequest when deliverCargo then return response`() {
+    fun `should return the response when deliverCargo is called`() {
         // given
         val token = testAgents.signIn()
         val contractId = UUID.randomUUID().toString()
@@ -106,7 +106,7 @@ class ContractsControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given auth token and deliverRequest when deliverCargo and fullfil contract then return response`() {
+    fun `should return the fulfilled contract when deliverCargo and fulfillContract are called`() {
         // given
         val token = testAgents.signIn()
         val contractId = UUID.randomUUID().toString()
@@ -136,7 +136,7 @@ class ContractsControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given auth token and deliverRequest when deliverCargo with null then return response`() {
+    fun `should return the response when the answer to deliverCargo has null fields`() {
         // given
         val token = testAgents.signIn()
         val contractId = UUID.randomUUID().toString()

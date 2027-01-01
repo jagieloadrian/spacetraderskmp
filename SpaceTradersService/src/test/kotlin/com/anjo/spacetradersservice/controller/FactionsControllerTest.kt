@@ -13,7 +13,7 @@ import kotlin.test.Test
 
 class FactionsControllerTest : IntegrationTest() {
     @Test
-    fun `given mock response when getAllFactions then return response`() {
+    fun `should return the response when getAllFactions is called`() {
         // given
         val path = "/factions"
         val jsnoPath = "/jsonresponses/factionsResponse.json"
@@ -34,7 +34,7 @@ class FactionsControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when getFactions then return response`() {
+    fun `should return the response when getFactions is called`() {
         // given
         val token = testAgents.signIn()
         val path = "/factions/string"

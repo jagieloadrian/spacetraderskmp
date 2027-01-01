@@ -46,7 +46,7 @@ class RegisterControllerTest {
     lateinit var registerController: RegisterController
 
     @Test
-    fun `given registerRequest when registerNewUser then return RegisterResponseData`(): Unit =
+    fun `should return the agent when registerNewUser is called`(): Unit =
         runTest {
             // given
             val agent =

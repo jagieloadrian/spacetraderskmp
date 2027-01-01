@@ -20,7 +20,7 @@ import kotlin.test.Test
 
 class SystemControllerTest : IntegrationTest() {
     @Test
-    fun `given mock response when getAllSystems then return response`() {
+    fun `should return the response when getAllSystems is called`() {
         // given
         val path = "/systems"
         val jsonPath = "/jsonresponses/system/systemsResponse.json"
@@ -41,7 +41,7 @@ class SystemControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when getSystem then return response`() {
+    fun `should return the response when getSystem is called`() {
         // given
         val path = "/systems/string"
         val jsonPath = "/jsonresponses/system/systemResponse.json"
@@ -95,7 +95,7 @@ class SystemControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when getSystemWaypoints then return response`() {
+    fun `should return the response when getSystemWaypoints is called`() {
         // given
         val path = "/systems/string/waypoints"
         val jsonPath = "/jsonresponses/system/systemWaypointsResponse.json"
@@ -117,7 +117,7 @@ class SystemControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when getSystemWaypoint then return response`() {
+    fun `should return the response when getSystemWaypoint is called`() {
         // given
         val path = "/systems/string/waypoints/waypoint"
         val jsonPath = "/jsonresponses/system/systemWaypointResponse.json"
@@ -137,7 +137,7 @@ class SystemControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when getMarket then return response`() {
+    fun `should return the response when getMarket is called`() {
         // given
         val path = "/systems/string/waypoints/waypoint/market"
         val jsonPath = "/jsonresponses/system/systemMarketResponse.json"
@@ -157,7 +157,7 @@ class SystemControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when getShipyard then return response`() {
+    fun `should return the response when getShipyard is called`() {
         // given
         val path = "/systems/string/waypoints/waypoint/shipyard"
         val jsonPath = "/jsonresponses/system/systemShipyardResponse.json"
@@ -177,7 +177,7 @@ class SystemControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when getJumpGate then return response`() {
+    fun `should return the response when getJumpGate is called`() {
         // given
         val path = "/systems/string/waypoints/waypoint/jump-gate"
         val jsonPath = "/jsonresponses/system/systemJumpResponse.json"
@@ -197,7 +197,7 @@ class SystemControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when getConstruction then return response`() {
+    fun `should return the response when getConstruction is called`() {
         // given
         val path = "/systems/string/waypoints/waypoint/construction"
         val jsonPath = "/jsonresponses/system/systemConstructionResponse.json"
@@ -217,7 +217,7 @@ class SystemControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when supplyConstruction then return response`() {
+    fun `should return the response when supplyConstruction is called`() {
         // given
         val path = "/systems/string/waypoints/waypoint"
         val token = testAgents.signIn()
@@ -246,7 +246,7 @@ class SystemControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when supplyConstruction and is not under construction then throw error`() {
+    fun `should return the error when supplyConstruction is called for a finished place`() {
         // given
         val errorMessage = "Waypoint is not under construction"
         val path = "/systems/string/waypoints/waypoint"

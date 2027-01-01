@@ -14,7 +14,7 @@ import kotlin.test.Test
 
 class AgentsControllerTest : IntegrationTest() {
     @Test
-    fun `given mockAgent when ask about specific agent then return response`() {
+    fun `should return the agent when its symbol is given`() {
         // given
         val path = "/agents/string"
         val jsonPath = "/jsonresponses/agentResponse.json"
@@ -34,7 +34,7 @@ class AgentsControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mockAgent when ask about myAgent then return response`() {
+    fun `should return the own agent when the user is signed in`() {
         // given
         val token = testAgents.signIn()
         val path = "/my/agent"
@@ -55,7 +55,7 @@ class AgentsControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mockAgents when ask about agents then return response`() {
+    fun `should return the agents when a page is requested`() {
         // given
         val path = "/agents"
         val jsonPath = "/jsonresponses/agentsResponse.json"
@@ -76,7 +76,7 @@ class AgentsControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mockAgents when ask about agents then return 404`() {
+    fun `should return 404 when agents do not exist`() {
         // given
         mockExternalError(mockServerClient, GET, "/agents", 404, "")
 

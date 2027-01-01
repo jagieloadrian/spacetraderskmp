@@ -42,7 +42,7 @@ class RegisterControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mockResponse when call api register then return AgentResponse`(): Unit =
+    fun `should return the agent when register is called`(): Unit =
         runTest {
             // given
             val path = "/register"
@@ -72,7 +72,7 @@ class RegisterControllerTest : IntegrationTest() {
         }
 
     @Test
-    fun `given bad resetDate when call api register then return 400`() {
+    fun `should return 400 when the reset date has passed`() {
         // given
         val path = "/register"
         val requestBody = RegisterRequest(faction = FactionSymbol.CULT, "symbol", "email@example.com")

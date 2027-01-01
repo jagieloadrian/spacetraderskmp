@@ -12,7 +12,7 @@ import kotlin.test.Test
 
 class StatusControllerTest : IntegrationTest() {
     @Test
-    fun `given mockResponse when call api getStatus then return Status`(): Unit =
+    fun `should return the status when getStatus is called`(): Unit =
         runTest {
             // given
             val jsonPath = "/jsonresponses/statusResponse.json"

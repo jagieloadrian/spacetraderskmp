@@ -38,7 +38,7 @@ import kotlin.test.Test
 
 class FleetControllerTest : IntegrationTest() {
     @Test
-    fun `given mock response when getMyShips then return response`() {
+    fun `should return the response when getMyShips is called`() {
         // given
         val token = testAgents.signIn()
         val path = "/my/ships"
@@ -60,7 +60,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when getMyShip then return response`() {
+    fun `should return the response when getMyShip is called`() {
         // given
         val token = testAgents.signIn()
         val path = "/my/ships/string"
@@ -81,7 +81,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when purchaseShip then return response`() {
+    fun `should return the response when purchaseShip is called`() {
         // given
         val token = testAgents.signIn()
         val requestBody = PurchaseShipRequest(shipType = ShipType.SHIP_SURVEYOR, waypointSymbol = "Waypoint")
@@ -107,7 +107,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when orbitMyShip then return response`() {
+    fun `should return the response when orbitMyShip is called`() {
         // given
         val token = testAgents.signIn()
         val path = "/my/ships/string/orbit"
@@ -128,7 +128,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when refineOnShip then return response`() {
+    fun `should return the response when refineOnShip is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -156,7 +156,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when createChart then return response`() {
+    fun `should return the response when createChart is called`() {
         // given
         val token = testAgents.signIn()
         val path = "/my/ships/string/chart"
@@ -188,7 +188,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when getShipCooldown then return response`() {
+    fun `should return the response when getShipCooldown is called`() {
         // given
         val token = testAgents.signIn()
         val path = "/my/ships/string/cooldown"
@@ -212,7 +212,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when dockShip then return response`() {
+    fun `should return the response when dockShip is called`() {
         // given
         val token = testAgents.signIn()
         val path = "/my/ships/string/dock"
@@ -237,7 +237,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when createSurvey then return response`() {
+    fun `should return the response when createSurvey is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -260,7 +260,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when extractResource then return response`() {
+    fun `should return the response when extractResource is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -285,7 +285,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when extractGas then return response`() {
+    fun `should return the response when extractGas is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -310,7 +310,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when extractFromWaypoint then return response`() {
+    fun `should return the response when extractFromWaypoint is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -346,7 +346,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when throwAwayResources then return response`() {
+    fun `should return the response when throwAwayResources is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -373,7 +373,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when jumpByShip then return response`() {
+    fun `should return the response when jumpByShip is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -401,7 +401,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when navigate then return response`() {
+    fun `should return the response when navigate is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -428,7 +428,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when changeFlightMode then return response`() {
+    fun `should return the response when changeFlightMode is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -456,7 +456,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when getNavigation then return response`() {
+    fun `should return the response when getNavigation is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -485,7 +485,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when warpShip then return response`() {
+    fun `should return the response when warpShip is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -511,7 +511,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when sellCargo then return response`() {
+    fun `should return the response when sellCargo is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -538,7 +538,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when scanSystem then return response`() {
+    fun `should return the response when scanSystem is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -561,7 +561,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when scanWaypoints then return response`() {
+    fun `should return the response when scanWaypoints is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -584,7 +584,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when scanShips then return response`() {
+    fun `should return the response when scanShips is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -607,7 +607,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when refuelShip then return response`() {
+    fun `should return the response when refuelShip is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -634,7 +634,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when purchaseCargo then return response`() {
+    fun `should return the response when purchaseCargo is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -661,7 +661,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when transferCargo then return response`() {
+    fun `should return the response when transferCargo is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -688,7 +688,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when negotiateContract then return response`() {
+    fun `should return the response when negotiateContract is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -717,7 +717,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when getShipMounts then return response`() {
+    fun `should return the response when getShipMounts is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -739,7 +739,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when installMount then return response`() {
+    fun `should return the response when installMount is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -767,7 +767,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when removeMount then return response`() {
+    fun `should return the response when removeMount is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -795,7 +795,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when getPossibleValueFromScrapShip then return response`() {
+    fun `should return the response when getPossibleValueFromScrapShip is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -820,7 +820,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when scrapShip then return response`() {
+    fun `should return the response when scrapShip is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -843,7 +843,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when getCostOfRepair then return response`() {
+    fun `should return the response when getCostOfRepair is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -868,7 +868,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response when repairShip then return response`() {
+    fun `should return the response when repairShip is called`() {
         // given
         val shipId = "shipId"
         val token = testAgents.signIn()
@@ -891,7 +891,7 @@ class FleetControllerTest : IntegrationTest() {
     }
 
     @Test
-    fun `given mock response and nonValid request when extractFromWaypoint then throw error`() {
+    fun `should return 400 when extractFromWaypoint has no survey`() {
         // given
         val errorMessage = "This endpoint required properly request body"
         val shipId = "shipId"
