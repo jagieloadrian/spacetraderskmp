@@ -8,7 +8,6 @@
 - Kover fails the build of the service and the server below 80 % of lines or 75 % of branches.
 - The UI keeps the last data when a refresh fails, stays signed in when the identity provider is down for a moment, and a sign-in can be cancelled.
 - Buttons and field borders have a contrast of at least 3:1, a selected chip has a check mark, titles shrink instead of breaking at 200 % text size.
-- `.devops/helm/release.yaml` deploys the service with the shared chart. It renders with the chart, but it was never installed.
 - Decision: only a dark theme, because the game plays in space.
 - Decision: `FleetService` and `ShipOperations` both call the game client. One serves the player's requests, the other plans the steps of a bot.
 - Decision: a contract bot compares prices with the whole payment, including the part already paid, so it finishes accepted contracts.
@@ -233,9 +232,6 @@
 
 - Version 2.4.0 is announced on the staging site. Compare again when the official server runs it.
 - Publish: follow `docs/publishing.md` (push, pull request, variables, tag, public packages). Nothing has been pushed yet.
-- Before the first install on the cluster: publish `spacetraders-service:1.0.0`, create the database and the secret `secret/apps/spacetraders-service` with
-  `DB_PASSWORD` and `SPACETRADERS_TOKEN_KEY`. The web client has no published image, so only the service is deployed.
-- `.devops/helm` is not validated in CI yet: the chart is in a private repository and needs the deploy app credentials here.
 - Register an agent with a real `AccountToken` once. The spec defines `ships` in the response but lists `ship` as required, so the real field name is unconfirmed.
 - Create the Authentik provider in the infra repository: group `spacetraders-user`, `groups` in the access token.
 - First workflow run on GitHub has not been observed yet — check Actions tab after push.

@@ -118,7 +118,6 @@ Components and compose services:
 - Without Docker: `./gradlew runLocal` starts the server with H2 on port 8080 and the service on 8081 (a composite
   Gradle task), and `./gradlew :SpaceTradersUI:composeApp:wasmJsBrowserDevelopmentRun` or the desktop app for the UI.
   The roadmap's existing `runLocal` idea fits here.
-- Homelab later: the same images, a Helm chart, Flux, secrets in Vault, as in the homelab runtime contract.
 - CI: build all modules, run the contract suite against the server container, push images to GHCR on tags, as in
   roadmap phase 7.
 
