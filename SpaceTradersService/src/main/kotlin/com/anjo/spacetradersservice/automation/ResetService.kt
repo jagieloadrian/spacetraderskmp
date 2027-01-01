@@ -5,7 +5,6 @@ import com.anjo.spacetradersservice.generated.models.FactionSymbol
 import com.anjo.spacetradersservice.generated.models.RegisterRequest
 import com.anjo.spacetradersservice.model.AutomaticRegistration
 import com.anjo.spacetradersservice.repository.AutomaticRegistrationRepository
-import com.anjo.spacetradersservice.service.MarketPriceService
 import com.anjo.spacetradersservice.service.RegisterService
 import com.anjo.spacetradersservice.service.RegisteredAgentService
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -15,7 +14,6 @@ import kotlinx.coroutines.withContext
 import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.web.reactive.function.client.WebClientException
-import java.time.Instant
 
 private val logger = KotlinLogging.logger {}
 
@@ -24,8 +22,6 @@ class ResetService(
     private val registrations: AutomaticRegistrationRepository,
     private val registeredAgents: RegisteredAgentService,
     private val registerService: RegisterService,
-    private val prices: MarketPriceService,
-    private val atlas: SystemAtlas,
 ) {
     suspend fun find(ownerSub: String): AutomaticRegistration? = withContext(Dispatchers.IO) { registrations.findByIdOrNull(ownerSub) }
 
@@ -62,10 +58,7 @@ class ResetService(
         try {
             if (registerService.hasPlayableAgent(registration.ownerSub)) return
             val request = RegisterRequest(FactionSymbol.valueOf(registration.faction), registration.symbol)
-            val startedAt = Instant.now()
             registerService.registerNewUser(request, registration.ownerSub)
-            prices.forgetBefore(startedAt)
-            atlas.clear()
             logger.info { "Registered agent ${registration.symbol} after a server reset" }
         } catch (e: CancellationException) {
             throw e
@@ -73,6 +66,8 @@ class ResetService(
             logger.warn { "Could not register agent ${registration.symbol}: ${e.message}" }
         } catch (e: WebClientException) {
             logger.warn { "Could not register agent ${registration.symbol}: ${e.message}" }
+        } catch (e: Exception) {
+            logger.error(e) { "Could not register agent ${registration.symbol}" }
         }
     }
 }

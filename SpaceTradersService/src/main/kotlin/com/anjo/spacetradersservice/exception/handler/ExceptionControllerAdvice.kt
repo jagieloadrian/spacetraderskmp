@@ -5,6 +5,7 @@ import com.anjo.spacetradersservice.exception.MissingAccountTokenException
 import com.anjo.spacetradersservice.exception.NoActiveAgentException
 import com.anjo.spacetradersservice.exception.NonSpaceTraderValidException
 import com.anjo.spacetradersservice.exception.NonValidActionException
+import com.anjo.spacetradersservice.exception.TokenNotSavedException
 import com.anjo.spacetradersservice.exception.parseGameError
 import io.netty.handler.timeout.ReadTimeoutException
 import org.springframework.http.HttpStatus
@@ -47,6 +48,12 @@ class ExceptionControllerAdvice(
     suspend fun handleAlreadyRegistered(registeredExc: AgentAlreadyRegisteredException): ResponseEntity<ErrorMessageModel> {
         val errorResponse = ErrorMessageModel(registeredExc.message ?: "", HttpStatus.CONFLICT.value())
         return ResponseEntity(errorResponse, HttpStatus.CONFLICT)
+    }
+
+    @ExceptionHandler(TokenNotSavedException::class)
+    suspend fun handleTokenNotSaved(notSaved: TokenNotSavedException): ResponseEntity<ErrorMessageModel> {
+        val errorResponse = ErrorMessageModel(notSaved.message ?: "", HttpStatus.INTERNAL_SERVER_ERROR.value())
+        return ResponseEntity(errorResponse, HttpStatus.INTERNAL_SERVER_ERROR)
     }
 
     @ExceptionHandler(WebClientRequestException::class)

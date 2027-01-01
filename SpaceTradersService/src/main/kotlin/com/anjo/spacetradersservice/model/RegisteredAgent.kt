@@ -13,9 +13,9 @@ class RegisteredAgent(
     @Column(nullable = false)
     val ownerSub: String,
     @Column(nullable = false)
-    val symbol: String,
+    var symbol: String,
     @Column(nullable = false)
-    val encryptedToken: String,
+    var encryptedToken: String,
     @Column(nullable = false)
     val resetDate: Instant,
 ) {
