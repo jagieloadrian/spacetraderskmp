@@ -148,6 +148,18 @@ class ServerTest {
         }
 
     @Test
+    fun `should not find the waypoint when the system is another one`() =
+        playing {
+            // given
+            register()
+            val symbol = world.play { all(Kinds.market).keys.first() }
+
+            // when & then
+            listOf("", "/market", "/construction").forEach { get("/systems/X1-NOPE/waypoints/$symbol$it").status shouldBe 404 }
+            get("/systems/${symbol.systemOf()}/waypoints/$symbol/market").status shouldBe 200
+        }
+
+    @Test
     fun `should refuse the configuration when it asks for more systems than there are names`() {
         // given
         val valid =
