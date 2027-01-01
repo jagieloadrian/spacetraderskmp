@@ -45,7 +45,7 @@ enum class Language(
 
     private fun argument(value: String): String {
         CREDITS.matchEntire(value)?.let { return credits(it.groupValues[1].toLong()) }
-        return symbol(value)?.replaceFirstChar(Char::lowercase) ?: value
+        return symbol(value)?.replaceFirstChar(Char::lowercase) ?: gameMessage(value)
     }
 
     companion object {

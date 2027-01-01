@@ -74,6 +74,7 @@ class LanguageTest {
         // when & then
         trGame("Extracted 5 IRON_ORE, cargo 25 of 80") shouldBe "Wydobyto: ruda \u017celaza, 5 szt., \u0142adunek 25 z 80"
         trGame("Bought 5 FUEL for 3 credits to sell at X1-A-B") shouldBe "Kupiono: paliwo, 5 szt. za 3 kredyty, na sprzeda\u017c w X1-A-B"
+        trGame("The game refused: Ship ORION-1 must be docked") shouldBe "Gra odm\u00f3wi\u0142a: ORION-1 musi by\u0107 w doku"
         trGame("A message that nobody translated") shouldBe "A message that nobody translated"
     }
 
