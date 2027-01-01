@@ -21,6 +21,9 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
+import kotlin.io.path.getPosixFilePermissions
+import kotlin.io.path.writeText
 
 @ActiveProfiles("test", "local")
 @SpringBootTest(
@@ -88,8 +91,23 @@ class LocalModeTest {
 
         // then
         tokenKey(file) shouldBe key
+        file.getPosixFilePermissions().let(PosixFilePermissions::toString) shouldBe "rw-------"
         val cipher = TokenCipher(AppProperties(baseUrl = "", tokenKey = key))
         cipher.decrypt(cipher.encrypt("token")) shouldBe "token"
+    }
+
+    @Test
+    fun `should create the token key again when the file is empty`() {
+        // given
+        val file = directory.resolve("empty-key").apply { writeText("\n") }
+
+        // when
+        val key = tokenKey(file)
+
+        // then
+        key.isBlank() shouldBe false
+        file.writeText("$key\n")
+        tokenKey(file) shouldBe key
     }
 
     private fun putToken(origin: String) =

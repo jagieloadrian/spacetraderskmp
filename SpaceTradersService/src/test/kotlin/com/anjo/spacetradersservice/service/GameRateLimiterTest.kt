@@ -1,5 +1,6 @@
 package com.anjo.spacetradersservice.service
 
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -42,4 +43,10 @@ class GameRateLimiterTest {
             // then
             currentTime shouldBe 1000L
         }
+
+    @Test
+    fun `should refuse the limit when it allows no request`() {
+        // when & then
+        shouldThrow<IllegalArgumentException> { GameRateLimiter(requestsPerSecond = 0) }
+    }
 }

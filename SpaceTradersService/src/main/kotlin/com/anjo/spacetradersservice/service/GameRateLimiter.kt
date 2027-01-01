@@ -12,6 +12,10 @@ class GameRateLimiter(
     requestsPerSecond: Int,
     private val timeSource: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) {
+    init {
+        require(requestsPerSecond > 0) { "The limit of requests per second must be positive" }
+    }
+
     private val mutex = Mutex()
     private val windows = listOf(Window(limit = requestsPerSecond, period = 1.seconds), Window(limit = 30, period = 60.seconds))
 
