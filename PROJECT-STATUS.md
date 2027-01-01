@@ -1,5 +1,17 @@
 # Project status
 
+## Completed (2027-01-01, second review round and icon, branch `feature-15/standards`)
+
+- All findings of the second review round are fixed, each bug with a test that failed first.
+- Service: old prices are removed only after the game accepted a registration in a new reset; manual contract actions refresh the contract cache of the bots; secret files are readable only by their owner.
+- UI: a lost ship or place shows an error instead of old data, the galaxy reloads after a reset, signing out during a token refresh stays signed out.
+- The UI build fails below 80 % of lines or 75 % of branches too. Serializable models are not counted, because their branches are generated.
+- The web page, the desktop window and the installers have an icon. The source is `favicon.svg`; `app_icon.png`, `icon.ico` and `icon.icns` are made from it by hand.
+- The homelab release is removed, no deployment there is planned.
+- Decision: a stored token that cannot be read is an error, not "no agent". Registering again waits for the old key or the next reset.
+- Decision: background refreshes do not report errors, only the player's own actions do.
+- Decision: the Gradle build cache is on, the configuration cache is off, because Jib and the Kotlin webpack task do not support it.
+
 ## Completed (2027-01-01, fixes after the review, branch `feature-15/standards`)
 
 - The service and the server answer errors with one body: `error`, `message`, `details`. Metrics are at `/metrics`, readiness checks the database.
@@ -187,7 +199,6 @@
 - The database password of the local edition is fixed, because the database has no published port.
 - `/metrics` needs no sign-in. It holds no tokens or names, and nginx of the Compose stack does not forward it.
 - The Spring BOM is a Gradle platform instead of the `io.spring.dependency-management` plugin, which replaced the Kotlin compiler version inside ktlint.
-- No minimum coverage is enforced.
 - Jib instead of `bootBuildImage` or a Dockerfile, as the coding standards require.
 - GitHub needs no `AccountToken`: nothing is deployed from there. The token lives in the `.env` file next to the Compose stack.
 - GitHub Pages is published only when the variable `BACKEND_URL` is set, because the page is useless without a service.
@@ -201,7 +212,6 @@
 - Goods are dropped only when they were extracted and no market in the system buys them.
 - An optional `@AgentToken` is `null` when the user has no agent, a required one answers 404.
 - Screens reload the ship after every action instead of merging partial responses.
-- No `@Preview` functions: `ScreenshotTest` renders every screen in light, dark and with doubled text.
 - No `shared` module: the UI declares only the fields it shows, the service uses generated models.
 - Access tokens stay in memory. After a page reload the user signs in again through the session of the identity provider.
 - The UI has only a dark theme, because the retro look is built on black. Colours mark states and types, not decoration.
