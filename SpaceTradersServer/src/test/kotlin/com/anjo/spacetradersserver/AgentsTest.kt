@@ -8,6 +8,7 @@ import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
+import kotlin.random.Random
 import kotlin.time.Duration.Companion.days
 
 class AgentsTest {
@@ -72,6 +73,25 @@ class AgentsTest {
             register()
             home() shouldNotBe before
         }
+
+    @Test
+    fun `should save the reset when the first request after it is refused`() {
+        // given
+        val store = MemoryDocuments()
+        playing(store = store) {
+            register()
+            val oldReset = world.play { game.resetId }
+            clock.advance(8.days)
+
+            // when
+            get("/my/agent").errorCode shouldBe 4113
+
+            // then
+            val restarted = World(store, Settings(seed = 7, accountToken = ACCOUNT, systems = 20), MovableClock(), Random(1))
+            restarted.start()
+            restarted.play { game.resetId } shouldNotBe oldReset
+        }
+    }
 
     @Test
     fun `should keep the game when the server restarts`() {

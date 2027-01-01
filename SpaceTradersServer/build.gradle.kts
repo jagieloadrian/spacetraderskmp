@@ -54,6 +54,7 @@ application {
 tasks.test {
     dependsOn("downloadSpec")
     useJUnitPlatform()
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
     inputs.file("../docs/reference/SpaceTraders-2.3.0.json")
 }
 

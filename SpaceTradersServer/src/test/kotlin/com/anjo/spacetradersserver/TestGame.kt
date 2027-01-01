@@ -39,6 +39,10 @@ class MovableClock(
 class MemoryDocuments(
     val saved: MutableMap<DocumentKey, String> = mutableMapOf(),
 ) : DocumentStore {
+    var isAvailable = true
+
+    override suspend fun checkConnection() = check(isAvailable) { "no connection" }
+
     override suspend fun load() = saved.toMap()
 
     override suspend fun save(

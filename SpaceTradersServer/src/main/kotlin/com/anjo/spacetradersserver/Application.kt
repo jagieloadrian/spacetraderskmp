@@ -65,7 +65,14 @@ fun Application.gameModule(
     routing {
         get("/health/live") { call.respondText("ok") }
         get("/health/ready") {
-            world.play { game }
+            try {
+                world.checkStore()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.warn { "The database does not answer: ${e.message}" }
+                gameError(503, "The database does not answer", HttpStatusCode.ServiceUnavailable)
+            }
             call.respondText("ok")
         }
         get("/metrics") { call.respondText(metrics.scrape()) }

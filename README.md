@@ -194,7 +194,7 @@ numbers are estimates, so a strategy tuned here can give other results there.
 | `ST_ACCOUNT_TOKEN` | required | Token that allows the registration of an agent. |
 | `ST_ADMIN_TOKEN` | empty | Turns on `/admin`. Without it the routes do not exist. |
 | `ST_SEED` | `1` | Seed of the universe. |
-| `ST_SYSTEMS` | `50` | Number of systems, at least 10. |
+| `ST_SYSTEMS` | `50` | Number of systems, from 10 to 5000. |
 | `ST_TIME_SCALE` | `1` | Speed of flights, cooldowns and markets. Contract deadlines and the reset use real time. |
 | `ST_RESET_DAYS` | `7` | Days between resets. The local edition uses 365. |
 

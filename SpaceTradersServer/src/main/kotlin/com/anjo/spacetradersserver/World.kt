@@ -103,6 +103,8 @@ data class DocumentKey(
 )
 
 interface DocumentStore {
+    suspend fun checkConnection()
+
     suspend fun load(): Map<DocumentKey, String>
 
     suspend fun save(
@@ -127,19 +129,26 @@ class World(
             }
         }
 
+    suspend fun checkStore() = store.checkConnection()
+
     suspend fun <R> play(block: Turn.() -> R): R =
         mutex.withLock {
-            val turn = Turn(documents, Instant.fromEpochMilliseconds(clock.now().toEpochMilliseconds()), settings, random)
-            turn.resetWhenDue()
-            val result = turn.block()
-            val changed = turn.changes.filterValues { it != null }.mapValues { (key, value) -> encode(key, checkNotNull(value)) }
-            val removed = turn.changes.filterValues { it == null }.keys
-            withContext(NonCancellable) {
-                if (turn.changes.isNotEmpty()) store.save(changed, removed)
-                turn.changes.forEach { (key, value) -> if (value == null) documents.remove(key) else documents[key] = value }
-            }
-            result
+            commit(nextTurn().apply { resetWhenDue() })
+            val turn = nextTurn()
+            turn.block().also { commit(turn) }
         }
+
+    private fun nextTurn() = Turn(documents, Instant.fromEpochMilliseconds(clock.now().toEpochMilliseconds()), settings, random)
+
+    private suspend fun commit(turn: Turn) {
+        if (turn.changes.isEmpty()) return
+        val changed = turn.changes.filterValues { it != null }.mapValues { (key, value) -> encode(key, checkNotNull(value)) }
+        val removed = turn.changes.filterValues { it == null }.keys
+        withContext(NonCancellable) {
+            store.save(changed, removed)
+            turn.changes.forEach { (key, value) -> if (value == null) documents.remove(key) else documents[key] = value }
+        }
+    }
 
     @Suppress("UNCHECKED_CAST")
     private fun encode(

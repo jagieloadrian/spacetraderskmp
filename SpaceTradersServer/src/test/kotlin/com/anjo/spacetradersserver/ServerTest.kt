@@ -82,6 +82,43 @@ class ServerTest {
         }
 
     @Test
+    fun `should not be ready when the database is gone`() =
+        testApplication {
+            // given
+            val settings = Settings(seed = 7, accountToken = ACCOUNT, systems = 10)
+            val store = MemoryDocuments()
+            application { gameModule(World(store, settings, MovableClock(), Random(1)), settings) }
+            client.get("/health/ready").status shouldBe HttpStatusCode.OK
+
+            // when
+            store.isAvailable = false
+
+            // then
+            client.get("/health/ready").status shouldBe HttpStatusCode.ServiceUnavailable
+            client.get("/health/live").status shouldBe HttpStatusCode.OK
+        }
+
+    @Test
+    fun `should refuse the configuration when it asks for more systems than there are names`() {
+        // given
+        val valid =
+            arrayOf(
+                "database.url" to "url",
+                "database.username" to "user",
+                "database.password" to "password",
+                "game.accountToken" to ACCOUNT,
+                "game.seed" to "1",
+                "game.timeScale" to "1",
+                "game.resetDays" to "7",
+            )
+
+        // when & then
+        loadAppConfig(MapApplicationConfig(*valid, "game.systems" to "50")).game.systems shouldBe 50
+        shouldThrow<IllegalStateException> { loadAppConfig(MapApplicationConfig(*valid, "game.systems" to "70000")) }
+            .message shouldBe "Invalid configuration: game.systems is not valid"
+    }
+
+    @Test
     fun `should list every problem when the configuration is wrong`() {
         // when
         val problems =

@@ -4,6 +4,7 @@ import io.ktor.server.config.ApplicationConfig
 import kotlin.time.Duration.Companion.days
 
 private const val MIN_SYSTEMS = 10
+private const val MAX_SYSTEMS = 5_000
 
 data class AppConfig(
     val database: DatabaseSettings,
@@ -29,7 +30,7 @@ fun loadAppConfig(config: ApplicationConfig): AppConfig {
             seed = parsed("game.seed", 0L) { it.toLongOrNull() },
             accountToken = required("game.accountToken"),
             adminToken = text("game.adminToken"),
-            systems = parsed("game.systems", MIN_SYSTEMS) { value -> value.toIntOrNull()?.takeIf { it >= MIN_SYSTEMS } },
+            systems = parsed("game.systems", MIN_SYSTEMS) { value -> value.toIntOrNull()?.takeIf { it in MIN_SYSTEMS..MAX_SYSTEMS } },
             timeScale = parsed("game.timeScale", 1.0) { value -> value.toDoubleOrNull()?.takeIf { it > 0 && it.isFinite() } },
             resetInterval = parsed("game.resetDays", 1.days) { value -> value.toIntOrNull()?.takeIf { it > 0 }?.days },
         )
