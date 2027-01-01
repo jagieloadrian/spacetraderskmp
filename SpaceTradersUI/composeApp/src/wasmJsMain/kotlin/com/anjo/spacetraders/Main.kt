@@ -10,7 +10,7 @@ import kotlinx.browser.document
 fun main() {
     restoreLanguage()
     restoreEffects()
-    ComposeViewport(document.body!!) {
+    ComposeViewport(checkNotNull(document.body) { "The page has no body" }) {
         App()
     }
 }
