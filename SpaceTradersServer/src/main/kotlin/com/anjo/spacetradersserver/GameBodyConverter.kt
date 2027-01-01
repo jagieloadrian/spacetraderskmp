@@ -10,6 +10,8 @@ import io.ktor.utils.io.core.readText
 import io.ktor.utils.io.readBuffer
 import kotlinx.serialization.serializer
 
+private const val MAX_BODY_BYTES = 65_536L
+
 object GameBodyConverter : ContentConverter {
     override suspend fun serialize(
         contentType: ContentType,
@@ -23,7 +25,7 @@ object GameBodyConverter : ContentConverter {
         typeInfo: TypeInfo,
         content: ByteReadChannel,
     ): Any? {
-        val text = content.readBuffer().readText(charset).ifBlank { "{}" }
+        val text = content.readBuffer(MAX_BODY_BYTES).readText(charset).ifBlank { "{}" }
         return gameJson.decodeFromString(serializer(checkNotNull(typeInfo.kotlinType)), text)
     }
 }

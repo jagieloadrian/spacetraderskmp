@@ -135,6 +135,19 @@ class ServerTest {
     }
 
     @Test
+    fun `should refuse the body when it is larger than any request of the game`() =
+        playing {
+            // given
+            val body = """{"symbol":"TESTER","faction":"COSMIC","padding":"${"x".repeat(100_000)}"}"""
+
+            // when
+            val reply = call("POST", "/register", body = body, bearer = ACCOUNT)
+
+            // then
+            reply.status shouldBe 422
+        }
+
+    @Test
     fun `should refuse the configuration when it asks for more systems than there are names`() {
         // given
         val valid =
