@@ -195,6 +195,22 @@ class AdvancedRoutinesTest {
         }
 
     @Test
+    fun `should not jump to a system when it has nothing to trade or chart`() =
+        runTest {
+            // given
+            coEvery { atlas.map("X1-U") } returns SystemMap(neighbour.waypoints, emptyList())
+            coEvery { prices.inSystem("X1-T") } returns
+                listOf(ORE_MARKET, FAR_MARKET, IRON_MARKET).map { price(it, "IRON", buy = 50, sell = 49) }
+
+            // when
+            val step = jumping.step(ship(at = GATE), TOKEN)
+
+            // then
+            step.status shouldBe "No profitable route, prices are current"
+            coVerify(exactly = 0) { operations.jump(any(), any(), TOKEN) }
+        }
+
+    @Test
     fun `should chart the place when nobody described it`() =
         runTest {
             // given

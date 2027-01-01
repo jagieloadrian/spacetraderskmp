@@ -140,7 +140,9 @@ class JumpTradingRoutine(
         val fresh = Instant.now().minus(NEIGHBOUR_LIFETIME.toJavaDuration())
         val seen = known.groupBy { it.systemSymbol }.mapValues { (_, offers) -> offers.maxOf { it.observedAt } }
         val target =
-            region.neighbours.keys
+            region.neighbours
+                .filterValues { it.posts.isNotEmpty() || it.uncharted.isNotEmpty() }
+                .keys
                 .filter { seen[it]?.isAfter(fresh) != true }
                 .minByOrNull { seen[it] ?: Instant.EPOCH }
                 ?: return BotStep("No profitable route, prices are current", SCOUT_WAIT)
