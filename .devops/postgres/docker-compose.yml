@@ -5,7 +5,7 @@ services:
     image: postgres:16
     hostname: localhost
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     environment:
@@ -16,7 +16,7 @@ services:
     image: dpage/pgadmin4:9.20.0
     container_name: pgadmin4_container
     ports:
-      - "5050:80"
+      - "127.0.0.1:5050:80"
     environment:
       PGADMIN_DEFAULT_EMAIL: space_trader_admin@example.com
       PGADMIN_DEFAULT_PASSWORD: password
