@@ -7,14 +7,11 @@ import kotlinx.serialization.json.JsonElement
 
 private const val LEADERS = 15
 
-fun Route.statusRoutes(
-    world: World,
-    settings: Settings,
-) {
-    get("/") { respondJson(world.play { status(settings) }) }
+fun Route.statusRoutes(world: World) {
+    get("/") { respondJson(world.play { status() }) }
 }
 
-private fun Turn.status(settings: Settings): JsonElement {
+private fun Turn.status(): JsonElement {
     val agents = all(Kinds.agent).values
     val leaders = agents.sortedByDescending { it.agent.credits }.take(LEADERS)
     val explorers = agents.sortedByDescending { it.charts }.take(LEADERS)
@@ -28,7 +25,7 @@ private fun Turn.status(settings: Settings): JsonElement {
             fields(
                 "agents" to json(agents.size),
                 "ships" to json(all(Kinds.ship).size),
-                "systems" to json(settings.systems),
+                "systems" to json(all(Kinds.system).size),
                 "waypoints" to json(all(Kinds.waypoint).size),
             ),
         "leaderboards" to
@@ -38,7 +35,7 @@ private fun Turn.status(settings: Settings): JsonElement {
                 "mostSubmittedCharts" to
                     JsonArray(explorers.map { fields("agentSymbol" to json(it.agent.symbol), "chartCount" to json(it.charts)) }),
             ),
-        "serverResets" to fields("next" to json(game.nextReset), "frequency" to json("every ${settings.resetInterval}")),
+        "serverResets" to fields("next" to json(game.nextReset), "frequency" to json("every ${game.nextReset - game.startedAt}")),
         "announcements" to NOTHING,
         "links" to NOTHING,
     )

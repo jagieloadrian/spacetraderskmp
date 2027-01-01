@@ -160,6 +160,23 @@ class ServerTest {
         }
 
     @Test
+    fun `should describe the running universe when the settings changed after a restart`() {
+        // given
+        val store = MemoryDocuments()
+        val first = Settings(seed = 7, accountToken = ACCOUNT, systems = 10)
+        playing(first, store) { get("/").status shouldBe 200 }
+
+        // when
+        playing(first.copy(systems = 20, resetInterval = first.resetInterval * 2), store) {
+            val status = get("/").text
+
+            // then
+            status shouldContain """"systems":10"""
+            status shouldContain "every ${first.resetInterval}"
+        }
+    }
+
+    @Test
     fun `should refuse the configuration when it asks for more systems than there are names`() {
         // given
         val valid =

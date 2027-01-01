@@ -2,11 +2,8 @@ package com.anjo.spacetradersserver
 
 import io.ktor.server.routing.Route
 
-fun Route.gameRoutes(
-    world: World,
-    settings: Settings,
-) {
-    statusRoutes(world, settings)
+fun Route.gameRoutes(world: World) {
+    statusRoutes(world)
     agentRoutes(world)
     factionRoutes(world)
     systemRoutes(world)

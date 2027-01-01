@@ -85,7 +85,7 @@ fun Application.gameModule(
             call.respondText("ok")
         }
         get("/metrics") { call.respondText(metrics.scrape()) }
-        route("/v2") { gameRoutes(world, settings) }
+        route("/v2") { gameRoutes(world) }
         if (settings.adminToken.isNotBlank()) route("/admin") { adminRoutes(world, settings) }
     }
 }
