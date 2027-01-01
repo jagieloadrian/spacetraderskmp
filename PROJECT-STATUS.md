@@ -4,9 +4,11 @@
 
 - Every test written for this project since roadmap phase 0 has given, when and then markers. No `!!`, `Thread.sleep` or `runBlocking` is left.
 - The service and the server log through kotlin-logging. Warnings are errors in the service too, except deprecations in the generated client.
-- Open: the squash commit of PR #2 on `main` has four `Co-Authored-By` lines and no Conventional Commits title. Only a force push removes them.
+- Every screen and shared component has a `@Preview` in `desktopDev`, which is not shipped with the game. The screenshot tests render the same previews. There is no light preview, because the game has only a dark theme.
+- The UI gets its services and view models from Koin with the Koin Compiler Plugin 1.3.0-Beta1, because no stable version supports Kotlin 2.5.0. Move to 1.3.0 when it is out.
+- All service tests have names with "should". The empty context test is gone, because every integration test starts the context.
+- The squash commit of PR #2 was rewritten locally without `Co-Authored-By` lines and with a Conventional Commits title. It still needs a force push to `main`.
 - Open: the job `image` on `main` fails at "Publish to GHCR". The same build and push work with a local registry, so check the access of the package.
-- Open against the standards: screens have no `@Preview`, the UI does not use Koin, and older service tests have names without "should".
 
 ## Completed (2026-12-31, package for players, branch `feature-14/roadmap`)
 
