@@ -114,10 +114,13 @@ fun nextStep(
 ): NextStep {
     val working = dashboard.bots.filter { it.active }
     val free = dashboard.ships.filter { ship -> working.none { it.shipSymbol == ship.symbol } }
-    val carriers = dashboard.ships.filter { it.cargo.capacity > 0 }
     val contract = dashboard.contract
     val contractBot = working.firstOrNull { it.task == BotTask.CONTRACTS }
     val delivery = contract?.terms?.deliver?.firstOrNull { it.unitsLeft > 0 }
+    val carriers =
+        dashboard.ships.filter { ship ->
+            ship.cargo.capacity > 0 && delivery?.let { systemOf(it.destinationSymbol) == ship.nav.systemSymbol } == true
+        }
     return when {
         contractBot != null && contract != null -> NextStep.WatchBot(contractBot)
         contract?.accepted == false -> NextStep.Accept(contract)

@@ -54,6 +54,16 @@ class NextStepTest : StartedAppTest() {
     }
 
     @Test
+    fun `should leave the contract to the ships of its system when another ship is free elsewhere`() {
+        // given
+        val distant = loaded.copy(symbol = "ORION-9", nav = loaded.nav.copy(systemSymbol = "X1-ZZ9", waypointSymbol = "X1-ZZ9-A1"))
+
+        // when & then
+        step(distant, empty) shouldBe NextStep.FlyToSeller(Samples.delivery, empty, seller)
+        step(distant) shouldBe NextStep.StartBot(distant)
+    }
+
+    @Test
     fun `should buy only what fits and is still missing when the hold carries something`() {
         // given
         val delivery = Samples.delivery
