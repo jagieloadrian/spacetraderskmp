@@ -60,6 +60,7 @@ class ShipOperationsTest {
 
             // then
             verify(exactly = 0) { fleetApi.dockShip(any(), any()) }
+            verify(exactly = 1) { fleetApi.orbitShip("SHIP-1", any()) }
         }
 
     @Test

@@ -102,7 +102,7 @@ class FleetControllerTest : IntegrationTest() {
             .field("transaction") { it shouldNotBe null }
 
         // then
-        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships", 1)
+        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships", 1, jsonRequestBody)
     }
 
     @Test
@@ -151,7 +151,7 @@ class FleetControllerTest : IntegrationTest() {
             .field("consumed") { it shouldNotBe null }
 
         // then
-        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/refine", 1)
+        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/refine", 1, jsonRequestBody)
     }
 
     @Test
@@ -285,7 +285,7 @@ class FleetControllerTest : IntegrationTest() {
             .field("events") { it shouldNotBe null }
 
         // then
-        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/extract/survey", 1)
+        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/extract/survey", 1, """{"signature":"signature"}""")
     }
 
     @Test
@@ -312,7 +312,7 @@ class FleetControllerTest : IntegrationTest() {
             .field("inventory") { it shouldNotBe null }
 
         // then
-        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/jettison", 1)
+        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/jettison", 1, jsonRequestBody)
     }
 
     @Test
@@ -340,7 +340,7 @@ class FleetControllerTest : IntegrationTest() {
             .field("agent") { it shouldNotBe null }
 
         // then
-        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/jump", 1)
+        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/jump", 1, jsonRequestBody)
     }
 
     @Test
@@ -367,7 +367,7 @@ class FleetControllerTest : IntegrationTest() {
             .field("events") { it shouldNotBe null }
 
         // then
-        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/navigate", 1)
+        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/navigate", 1, jsonRequestBody)
     }
 
     @Test
@@ -395,7 +395,7 @@ class FleetControllerTest : IntegrationTest() {
             .field("events.size()") { it shouldBe 0 }
 
         // then
-        mockServerClient.verifyMockServerRequest(PATCH.name, "/my/ships/$shipId/nav", 1)
+        mockServerClient.verifyMockServerRequest(PATCH.name, "/my/ships/$shipId/nav", 1, jsonRequestBody)
     }
 
     @Test
@@ -421,7 +421,7 @@ class FleetControllerTest : IntegrationTest() {
             .field("fuel") { it shouldNotBe null }
 
         // then
-        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/warp", 1)
+        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/warp", 1, jsonRequestBody)
     }
 
     @Test
@@ -448,7 +448,7 @@ class FleetControllerTest : IntegrationTest() {
             .field("transaction") { it shouldNotBe null }
 
         // then
-        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/sell", 1)
+        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/sell", 1, jsonRequestBody)
     }
 
     @Test
@@ -475,7 +475,7 @@ class FleetControllerTest : IntegrationTest() {
             .field("transaction") { it shouldNotBe null }
 
         // then
-        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/refuel", 1)
+        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/refuel", 1, jsonRequestBody)
     }
 
     @Test
@@ -502,7 +502,7 @@ class FleetControllerTest : IntegrationTest() {
             .field("transaction") { it shouldNotBe null }
 
         // then
-        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/purchase", 1)
+        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/purchase", 1, jsonRequestBody)
     }
 
     @Test
@@ -559,7 +559,7 @@ class FleetControllerTest : IntegrationTest() {
             .field("transaction") { it shouldNotBe null }
 
         // then
-        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/mounts/install", 1)
+        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/mounts/install", 1, jsonRequestBody)
     }
 
     @Test
@@ -587,7 +587,7 @@ class FleetControllerTest : IntegrationTest() {
             .field("transaction") { it shouldNotBe null }
 
         // then
-        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/mounts/remove", 1)
+        mockServerClient.verifyMockServerRequest(POST.name, "/my/ships/$shipId/mounts/remove", 1, jsonRequestBody)
     }
 
     @Test
