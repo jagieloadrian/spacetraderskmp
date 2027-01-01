@@ -83,6 +83,15 @@ class AutomationControllerTest : IntegrationTest() {
         }
 
     @Test
+    fun `should return 400 when the ship symbol is too long`() {
+        // given
+        testAgents.signIn()
+
+        // when & then
+        startBot("S".repeat(256), "MINING").then().statusCode(400)
+    }
+
+    @Test
     fun `should reject the request when the task is unknown`() {
         // given
         testAgents.signIn()

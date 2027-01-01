@@ -8,6 +8,7 @@ import com.anjo.spacetradersservice.model.dto.BotResponse
 import com.anjo.spacetradersservice.model.dto.RegistrationSettings
 import com.anjo.spacetradersservice.model.dto.toResponse
 import com.anjo.spacetradersservice.service.AgentsService
+import jakarta.validation.constraints.Size
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -31,7 +32,7 @@ class AutomationController(
 
     @PutMapping("/bots/{shipId}")
     suspend fun startBot(
-        @PathVariable shipId: String,
+        @PathVariable @Size(max = 255) shipId: String,
         @RequestBody request: BotRequest,
         principal: Principal,
     ): BotResponse = botService.start(principal.name, shipId, request.task).toResponse()
