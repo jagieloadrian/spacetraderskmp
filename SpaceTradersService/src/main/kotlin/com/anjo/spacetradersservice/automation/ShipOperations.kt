@@ -33,7 +33,6 @@ import kotlinx.coroutines.reactor.awaitSingle
 import org.springframework.stereotype.Component
 import org.springframework.web.reactive.function.client.WebClientResponseException
 import java.time.Instant
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.ceil
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -67,7 +66,7 @@ class ShipOperations(
     private val systemService: SystemService,
     private val atlas: SystemAtlas,
 ) {
-    private val contracts = ConcurrentHashMap<String, Cached<List<Contract>>>()
+    private val contracts = CachedByKey<List<Contract>>(CONTRACTS_LIFETIME)
 
     suspend fun ship(
         symbol: String,
@@ -222,8 +221,7 @@ class ShipOperations(
         fleetApi.createChart(ship.symbol, prepareToken(token)).awaitSingle()
     }
 
-    suspend fun contracts(token: String): List<Contract> =
-        contracts.computeIfAbsent(token) { Cached(CONTRACTS_LIFETIME) }.get { fetchContracts(token) }
+    suspend fun contracts(token: String): List<Contract> = contracts.get(token) { fetchContracts(token) }
 
     suspend fun accept(
         contract: Contract,

@@ -9,7 +9,6 @@ import com.anjo.spacetradersservice.utils.Constants.MAX_PAGE_SIZE
 import com.anjo.spacetradersservice.utils.systemOf
 import kotlinx.coroutines.reactor.awaitSingle
 import org.springframework.stereotype.Component
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.hypot
 import kotlin.time.Duration.Companion.hours
 
@@ -57,14 +56,13 @@ class SystemMap(
 class SystemAtlas(
     private val systemsApi: SystemsApi,
 ) {
-    private val systems = ConcurrentHashMap<String, Cached<SystemMap>>()
-    private val gates = ConcurrentHashMap<String, Cached<List<String>>>()
+    private val systems = CachedByKey<SystemMap>(LIFETIME)
+    private val gates = CachedByKey<List<String>>(LIFETIME)
 
-    suspend fun map(systemSymbol: String): SystemMap =
-        systems.computeIfAbsent(systemSymbol) { Cached(LIFETIME) }.get { fetch(systemSymbol) }
+    suspend fun map(systemSymbol: String): SystemMap = systems.get(systemSymbol) { fetch(systemSymbol) }
 
     suspend fun connections(gate: String): List<String> =
-        gates.computeIfAbsent(gate) { Cached(LIFETIME) }.get {
+        gates.get(gate) {
             systemsApi
                 .getJumpGate(systemOf(gate), gate)
                 .awaitSingle()
