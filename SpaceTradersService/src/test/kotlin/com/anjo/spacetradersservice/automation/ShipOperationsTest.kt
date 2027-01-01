@@ -1,9 +1,14 @@
 package com.anjo.spacetradersservice.automation
 
+import com.anjo.spacetradersservice.automation.GameSamples.contract
 import com.anjo.spacetradersservice.automation.GameSamples.map
 import com.anjo.spacetradersservice.automation.GameSamples.market
 import com.anjo.spacetradersservice.automation.GameSamples.ship
+import com.anjo.spacetradersservice.generated.apis.ContractsApi
 import com.anjo.spacetradersservice.generated.apis.FleetApi
+import com.anjo.spacetradersservice.generated.models.ContractsResponse
+import com.anjo.spacetradersservice.generated.models.Meta
+import io.kotest.assertions.throwables.shouldThrow
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -16,8 +21,9 @@ class ShipOperationsTest {
     private class Refuelled : RuntimeException()
 
     private val fleetApi = mockk<FleetApi>()
+    private val contractsApi = mockk<ContractsApi>()
     private val atlas = mockk<SystemAtlas>()
-    private val operations = ShipOperations(fleetApi, mockk(), mockk(), mockk(), atlas)
+    private val operations = ShipOperations(fleetApi, contractsApi, mockk(), mockk(), atlas)
 
     init {
         val station = TradingPost(map.waypoints.first { it.symbol == ORE_MARKET }, market(ORE_MARKET, exports = listOf("FUEL")))
@@ -54,6 +60,24 @@ class ShipOperationsTest {
 
             // then
             verify(exactly = 0) { fleetApi.dockShip(any(), any()) }
+        }
+
+    @Test
+    fun `should read the contracts again only when one of them changed`() =
+        runTest {
+            // given
+            val accepted = contract()
+            every { contractsApi.getContracts(any(), any(), any()) } returns Mono.just(ContractsResponse(listOf(accepted), Meta(1, 1, 20)))
+            every { contractsApi.fulfillContract(accepted.id, any()) } returns Mono.error(IllegalStateException("no answer"))
+            repeat(3) { operations.contracts(TOKEN) }
+            verify(exactly = 1) { contractsApi.getContracts(any(), any(), any()) }
+
+            // when
+            shouldThrow<IllegalStateException> { operations.fulfill(accepted, TOKEN) }
+            operations.contracts(TOKEN)
+
+            // then
+            verify(exactly = 2) { contractsApi.getContracts(any(), any(), any()) }
         }
 
     private suspend fun depart(

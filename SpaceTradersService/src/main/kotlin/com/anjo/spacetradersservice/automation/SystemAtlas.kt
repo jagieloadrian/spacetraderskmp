@@ -8,13 +8,10 @@ import com.anjo.spacetradersservice.generated.models.WaypointType
 import com.anjo.spacetradersservice.utils.Constants.MAX_PAGE_SIZE
 import com.anjo.spacetradersservice.utils.systemOf
 import kotlinx.coroutines.reactor.awaitSingle
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import org.springframework.stereotype.Component
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.hypot
-import kotlin.time.ComparableTimeMark
 import kotlin.time.Duration.Companion.hours
-import kotlin.time.TimeSource
 
 private val LIFETIME = 6.hours
 
@@ -60,31 +57,28 @@ class SystemMap(
 class SystemAtlas(
     private val systemsApi: SystemsApi,
 ) {
-    private class Entry(
-        val map: SystemMap,
-        val createdAt: ComparableTimeMark,
-    )
-
-    private val loading = Mutex()
-    private val systems = mutableMapOf<String, Entry>()
+    private val systems = ConcurrentHashMap<String, Cached<SystemMap>>()
+    private val gates = ConcurrentHashMap<String, Cached<List<String>>>()
 
     suspend fun map(systemSymbol: String): SystemMap =
-        loading.withLock {
-            systems[systemSymbol]?.takeIf { it.createdAt.elapsedNow() < LIFETIME }?.map
-                ?: fetch(systemSymbol).also { systems[systemSymbol] = Entry(it, TimeSource.Monotonic.markNow()) }
-        }
+        systems.computeIfAbsent(systemSymbol) { Cached(LIFETIME) }.get { fetch(systemSymbol) }
 
     suspend fun connections(gate: String): List<String> =
-        systemsApi
-            .getJumpGate(systemOf(gate), gate)
-            .awaitSingle()
-            .data.connections
+        gates.computeIfAbsent(gate) { Cached(LIFETIME) }.get {
+            systemsApi
+                .getJumpGate(systemOf(gate), gate)
+                .awaitSingle()
+                .data.connections
+        }
 
-    suspend fun forget(systemSymbol: String) {
-        loading.withLock { systems.remove(systemSymbol) }
+    fun forget(systemSymbol: String) {
+        systems.remove(systemSymbol)
     }
 
-    suspend fun clear() = loading.withLock { systems.clear() }
+    fun clear() {
+        systems.clear()
+        gates.clear()
+    }
 
     private suspend fun fetch(systemSymbol: String): SystemMap {
         val waypoints = mutableListOf<Waypoint>()

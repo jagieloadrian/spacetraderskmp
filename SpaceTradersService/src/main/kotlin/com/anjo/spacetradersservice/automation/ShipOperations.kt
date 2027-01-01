@@ -28,17 +28,23 @@ import com.anjo.spacetradersservice.generated.models.TransferCargoRequest
 import com.anjo.spacetradersservice.service.SystemService
 import com.anjo.spacetradersservice.utils.Constants.MAX_PAGE_SIZE
 import com.anjo.spacetradersservice.utils.prepareToken
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.reactor.awaitSingle
 import org.springframework.stereotype.Component
 import org.springframework.web.reactive.function.client.WebClientResponseException
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.ceil
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toKotlinDuration
 
+private val logger = KotlinLogging.logger {}
+
 private const val FUEL = "FUEL"
 private const val FUEL_UNIT = 100
+private val CONTRACTS_LIFETIME = 1.minutes
 private val ARRIVAL_MARGIN = 1.seconds
 
 fun timeUntil(moment: Instant): Duration =
@@ -61,6 +67,8 @@ class ShipOperations(
     private val systemService: SystemService,
     private val atlas: SystemAtlas,
 ) {
+    private val contracts = ConcurrentHashMap<String, Cached<List<Contract>>>()
+
     suspend fun ship(
         symbol: String,
         token: String,
@@ -214,21 +222,14 @@ class ShipOperations(
         fleetApi.createChart(ship.symbol, prepareToken(token)).awaitSingle()
     }
 
-    suspend fun contracts(token: String): List<Contract> {
-        val contracts = mutableListOf<Contract>()
-        var page = 1
-        do {
-            val response = contractsApi.getContracts(prepareToken(token), page++, MAX_PAGE_SIZE).awaitSingle()
-            contracts += response.data
-        } while (response.data.isNotEmpty() && contracts.size < response.meta.total)
-        return contracts
-    }
+    suspend fun contracts(token: String): List<Contract> =
+        contracts.computeIfAbsent(token) { Cached(CONTRACTS_LIFETIME) }.get { fetchContracts(token) }
 
     suspend fun accept(
         contract: Contract,
         token: String,
     ) {
-        contractsApi.acceptContract(contract.id, prepareToken(token)).awaitSingle()
+        changingContracts(token) { contractsApi.acceptContract(contract.id, prepareToken(token)).awaitSingle() }
     }
 
     suspend fun deliver(
@@ -238,27 +239,51 @@ class ShipOperations(
         units: Int,
         token: String,
     ): Contract =
-        contractsApi
-            .deliverContract(contract.id, prepareToken(token), DeliverContractRequest(ship.symbol, good, units))
-            .awaitSingle()
-            .data
-            .contract
+        changingContracts(token) {
+            contractsApi
+                .deliverContract(contract.id, prepareToken(token), DeliverContractRequest(ship.symbol, good, units))
+                .awaitSingle()
+                .data
+                .contract
+        }
 
     suspend fun fulfill(
         contract: Contract,
         token: String,
     ) {
-        contractsApi.fulfillContract(contract.id, prepareToken(token)).awaitSingle()
+        changingContracts(token) { contractsApi.fulfillContract(contract.id, prepareToken(token)).awaitSingle() }
     }
 
     suspend fun negotiate(
         ship: Ship,
         token: String,
     ): Contract =
-        fleetApi
-            .negotiateContract(ship.symbol, prepareToken(token))
-            .awaitSingle()
-            .data.contract
+        changingContracts(token) {
+            fleetApi
+                .negotiateContract(ship.symbol, prepareToken(token))
+                .awaitSingle()
+                .data.contract
+        }
+
+    private suspend fun <T> changingContracts(
+        token: String,
+        change: suspend () -> T,
+    ): T =
+        try {
+            change()
+        } finally {
+            contracts.remove(token)
+        }
+
+    private suspend fun fetchContracts(token: String): List<Contract> {
+        val contracts = mutableListOf<Contract>()
+        var page = 1
+        do {
+            val response = contractsApi.getContracts(prepareToken(token), page++, MAX_PAGE_SIZE).awaitSingle()
+            contracts += response.data
+        } while (response.data.isNotEmpty() && contracts.size < response.meta.total)
+        return contracts
+    }
 
     private suspend fun refuel(
         ship: Ship,
@@ -276,7 +301,8 @@ class ShipOperations(
                 .refuelShip(ship.symbol, prepareToken(token), RefuelShipRequest())
                 .awaitSingle()
                 .data.fuel.current
-        } catch (_: WebClientResponseException) {
+        } catch (e: WebClientResponseException) {
+            logger.warn { "Ship ${ship.symbol} flies without refuelling, the game answered ${e.statusCode}" }
             ship.fuel.current
         }
     }
