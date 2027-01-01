@@ -39,7 +39,10 @@ fun App(session: Session = koinInject()) {
                 composable<SplashRoute> {
                     SplashScreen(
                         onFinished = {
-                            navigation.navigate(LoginRoute) { popUpTo(SplashRoute) { inclusive = true } }
+                            navigation.navigate(LoginRoute) {
+                                popUpTo(SplashRoute) { inclusive = true }
+                                launchSingleTop = true
+                            }
                         },
                     )
                 }

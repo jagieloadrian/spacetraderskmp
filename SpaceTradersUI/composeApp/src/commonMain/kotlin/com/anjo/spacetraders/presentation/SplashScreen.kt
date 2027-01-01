@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.anjo.spacetraders.ui.effectsOn
 import com.anjo.spacetraders.ui.quickSilver
 import com.anjo.spacetraders.ui.tr
 import com.anjo.spacetraders.utils.Constants
@@ -45,7 +46,7 @@ fun SplashScreen(onFinished: () -> Unit) {
     val progress = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
-        progress.animateTo(1f, tween(LINES_MILLIS, easing = LinearEasing))
+        if (effectsOn) progress.animateTo(1f, tween(LINES_MILLIS, easing = LinearEasing))
         onFinished()
     }
 

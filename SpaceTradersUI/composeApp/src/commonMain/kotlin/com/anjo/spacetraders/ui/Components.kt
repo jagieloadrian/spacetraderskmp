@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
@@ -66,8 +67,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -194,6 +200,11 @@ fun LanguageMenu() {
             DropdownMenuItem(
                 { Text(tr("Animations")) },
                 onClick = { chooseEffects(!effectsOn) },
+                modifier =
+                    Modifier.semantics {
+                        role = Role.Switch
+                        toggleableState = ToggleableState(effectsOn)
+                    },
                 trailingIcon = { Switch(effectsOn, onCheckedChange = null) },
             )
         }
@@ -412,6 +423,16 @@ fun UnitsDialog(
 ) {
     var text by remember { mutableStateOf(max.toString()) }
     var error by remember { mutableStateOf<String?>(null) }
+
+    fun submit() {
+        val units = text.trim().toIntOrNull()?.takeIf { it in 1..max }
+        if (units == null) {
+            error = tr("Enter a number from 1 to {0}", max)
+        } else {
+            onDismiss()
+            onConfirm(units)
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -423,21 +444,12 @@ fun UnitsDialog(
                 isError = error != null,
                 supportingText = { Text(error ?: tr("From 1 to {0}{1}", max, hint)) },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
             )
         },
         confirmButton = {
-            Button(
-                onClick = {
-                    val units = text.trim().toIntOrNull()?.takeIf { it in 1..max }
-                    if (units == null) {
-                        error = tr("Enter a number from 1 to {0}", max)
-                    } else {
-                        onDismiss()
-                        onConfirm(units)
-                    }
-                },
-            ) { Text(confirmLabel) }
+            Button(onClick = ::submit) { Text(confirmLabel) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
@@ -500,6 +512,14 @@ fun SymbolDialog(
 ) {
     var symbol by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
+
+    fun submit() {
+        error = symbol.count { it == '-' } != 2
+        if (!error) {
+            onDismiss()
+            onConfirm(symbol.trim().uppercase())
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -513,18 +533,12 @@ fun SymbolDialog(
                     Text(if (error) tr("Use three parts with hyphens, for example X1-UA6-AB1C") else tr("For example X1-UA6-AB1C"))
                 },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
             )
         },
         confirmButton = {
-            Button(
-                onClick = {
-                    error = symbol.count { it == '-' } != 2
-                    if (!error) {
-                        onDismiss()
-                        onConfirm(symbol.trim().uppercase())
-                    }
-                },
-            ) { Text(confirmLabel) }
+            Button(onClick = ::submit) { Text(confirmLabel) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )

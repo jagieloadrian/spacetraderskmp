@@ -3,6 +3,8 @@ package com.anjo.spacetraders.ui
 val POLISH_MESSAGES =
     mapOf(
         "Animations" to "Animacje",
+        "Zoom in" to "Przybliż",
+        "Zoom out" to "Oddal",
         "Expired" to "Wygasł",
         "Time to accept" to "Czas na przyjęcie",
         "This gate is not connected to another system" to "Te wrota nie łączą się z innym układem",
