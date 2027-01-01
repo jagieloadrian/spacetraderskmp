@@ -9,14 +9,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.springframework.beans.factory.DisposableBean
 import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.context.event.EventListener
@@ -30,6 +32,8 @@ private val logger = KotlinLogging.logger {}
 
 private const val STATUS_LENGTH = 500
 private val MIN_WAIT = 1.seconds
+private val STOP_TIMEOUT = 5.seconds
+private val RESUME_RETRY_WAIT = 2.seconds
 private val RESET_CHECK_INTERVAL = 5.minutes
 
 @Service
@@ -49,13 +53,7 @@ class BotService(
 
     @EventListener(ApplicationReadyEvent::class)
     fun resume() {
-        scope.launch {
-            lock.withLock {
-                withContext(Dispatchers.IO) { repository.findByActiveTrue() }
-                    .filter { Key(it.ownerSub, it.shipSymbol) !in jobs }
-                    .forEach(::launchBot)
-            }
-        }
+        scope.launch { while (!resumeBots()) delay(RESUME_RETRY_WAIT) }
         scope.launch {
             while (isActive) {
                 try {
@@ -106,8 +104,22 @@ class BotService(
     }
 
     override fun destroy() {
-        scope.cancel()
+        val stopped = runBlocking { withTimeoutOrNull(STOP_TIMEOUT) { scope.coroutineContext.job.cancelAndJoin() } }
+        if (stopped == null) logger.warn { "Some bots did not stop within $STOP_TIMEOUT" }
     }
+
+    private suspend fun resumeBots(): Boolean =
+        try {
+            lock.withLock {
+                withContext(Dispatchers.IO) { repository.findByActiveTrue() }
+                    .filter { Key(it.ownerSub, it.shipSymbol) !in jobs }
+                    .forEach(::launchBot)
+            }
+            true
+        } catch (e: NestedRuntimeException) {
+            logger.error(e) { "Could not load the bots, trying again" }
+            false
+        }
 
     private fun launchBot(bot: ShipBot) {
         jobs[Key(bot.ownerSub, bot.shipSymbol)] = scope.launch { run(bot) }

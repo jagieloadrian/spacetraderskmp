@@ -5,15 +5,22 @@ import com.anjo.spacetradersservice.model.ShipBot
 import com.anjo.spacetradersservice.repository.ShipBotRepository
 import io.kotest.assertions.nondeterministic.continually
 import io.kotest.assertions.nondeterministic.eventually
+import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.springframework.transaction.CannotCreateTransactionException
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -60,5 +67,44 @@ class BotServiceTest {
 
             // then
             eventually(5.seconds) { coVerify(atLeast = 3) { runner.step("owner", "SHIP-1", BotTask.MINING) } }
+        }
+
+    @Test
+    fun `should resume the bots when the database answers later`() =
+        runTest {
+            // given
+            coEvery { runner.step("owner", "SHIP-1", BotTask.MINING) } returns BotStep("mining", 1.hours)
+            every { repository.findByActiveTrue() } throws CannotCreateTransactionException("no connection") andThen listOf(bot)
+
+            // when
+            service.resume()
+
+            // then
+            eventually(10.seconds) { coVerify(atLeast = 1) { runner.step("owner", "SHIP-1", BotTask.MINING) } }
+        }
+
+    @Test
+    fun `should let the running step clean up when the service stops`() =
+        runTest {
+            // given
+            val started = CompletableDeferred<Unit>()
+            val cleaned = AtomicBoolean()
+            coEvery { runner.step("owner", "SHIP-1", BotTask.MINING) } coAnswers {
+                try {
+                    started.complete(Unit)
+                    awaitCancellation()
+                } finally {
+                    withContext(NonCancellable) { delay(200.milliseconds) }
+                    cleaned.set(true)
+                }
+            }
+            service.start("owner", "SHIP-1", BotTask.MINING)
+            started.await()
+
+            // when
+            service.destroy()
+
+            // then
+            cleaned.get() shouldBe true
         }
 }
