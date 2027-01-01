@@ -267,15 +267,9 @@ class GameApi(
         val response =
             try {
                 val token = session.accessToken()
-                http.request {
-                    this.method = method
-                    url {
-                        takeFrom(baseUrl)
-                        appendPathSegments(listOf("api") + path)
-                    }
-                    token?.let(::bearerAuth)
-                    configure()
-                }
+                val first = request(method, path, token, configure)
+                val renewed = token?.takeIf { first.status == HttpStatusCode.Unauthorized }?.let { session.renewedToken(it) }
+                if (renewed == null) first else request(method, path, renewed, configure)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -287,6 +281,21 @@ class GameApi(
         }
         if (response.status == HttpStatusCode.Unauthorized) session.signOut()
         throw response.toException()
+    }
+
+    private suspend fun request(
+        method: HttpMethod,
+        path: List<String>,
+        token: String?,
+        configure: HttpRequestBuilder.() -> Unit,
+    ) = http.request {
+        this.method = method
+        url {
+            takeFrom(baseUrl)
+            appendPathSegments(listOf("api") + path)
+        }
+        token?.let(::bearerAuth)
+        configure()
     }
 
     private suspend fun HttpResponse.toException(): ApiException {

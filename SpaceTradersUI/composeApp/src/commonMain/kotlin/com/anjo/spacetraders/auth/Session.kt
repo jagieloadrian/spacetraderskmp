@@ -71,6 +71,12 @@ class Session(
             tokens?.accessToken
         }
 
+    suspend fun renewedToken(refused: String): String? =
+        lock.withLock {
+            tokens?.takeIf { it.accessToken == refused }?.let { refresh(it) }
+            tokens?.accessToken?.takeIf { it != refused }
+        }
+
     private suspend fun refresh(current: Tokens) {
         val refreshToken = current.refreshToken
         if (oidc == null || refreshToken == null) return signOut()

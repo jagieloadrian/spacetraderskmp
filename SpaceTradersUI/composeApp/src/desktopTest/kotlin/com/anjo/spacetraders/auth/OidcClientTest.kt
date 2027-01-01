@@ -1,6 +1,9 @@
 package com.anjo.spacetraders.auth
 
 import com.anjo.spacetraders.LoopbackBrowser
+import com.anjo.spacetraders.STATUS_JSON
+import com.anjo.spacetraders.api.ApiException
+import com.anjo.spacetraders.api.GameApi
 import com.anjo.spacetraders.api.jsonDefaults
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldHaveSize
@@ -200,6 +203,47 @@ class OidcClientTest {
                 session.signedIn.value shouldBe false
             }
         }
+
+    @Test
+    fun `should refresh and ask again when the service refuses a token that looks valid`() =
+        runTest {
+            // given
+            val session = Session(client, FakeBrowser(), time)
+            session.signIn()
+            tokenResponse = { json(tokens("access-2")) }
+
+            // when
+            api(session) { it == "Bearer access-2" }.status().version shouldBe "v2.3.0"
+
+            // then
+            session.signedIn.value shouldBe true
+        }
+
+    @Test
+    fun `should sign out when the service refuses the new token too`() =
+        runTest {
+            // given
+            val session = Session(client, FakeBrowser(), time)
+            session.signIn()
+            tokenResponse = { json(tokens("access-2")) }
+
+            // when
+            shouldThrow<ApiException> { api(session) { false }.status() }
+
+            // then
+            session.signedIn.value shouldBe false
+        }
+
+    private fun api(
+        session: Session,
+        accepts: (String?) -> Boolean,
+    ): GameApi {
+        val service =
+            MockEngine { request ->
+                if (accepts(request.headers["Authorization"])) json(STATUS_JSON) else respond("", HttpStatusCode.Unauthorized)
+            }
+        return GameApi(HttpClient(service) { jsonDefaults() }, "http://backend", session)
+    }
 
     @Test
     fun `should stay signed out when a refresh ends after the sign-out`() =
