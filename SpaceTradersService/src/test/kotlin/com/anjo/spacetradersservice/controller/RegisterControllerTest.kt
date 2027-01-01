@@ -71,7 +71,7 @@ class RegisterControllerTest : IntegrationTest() {
         }
 
     @Test
-    fun `should return 400 when the reset date has passed`() {
+    fun `should return 503 when the reset date has passed`() {
         // given
         val path = "/register"
         val requestBody = RegisterRequest(faction = FactionSymbol.CULT, "symbol", "email@example.com")
@@ -85,8 +85,8 @@ class RegisterControllerTest : IntegrationTest() {
             .body(jsonRequestBody)
             .post("/api/register")
             .then()
-            .statusCode(400)
-            .field("message") { it shouldBe "Non valid resetDate" }
+            .statusCode(503)
+            .field("message") { it shouldBe "The game is being reset, try again later" }
 
         // then
 

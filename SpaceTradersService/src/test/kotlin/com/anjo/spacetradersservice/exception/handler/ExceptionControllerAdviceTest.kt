@@ -10,6 +10,7 @@ import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.web.reactive.function.client.WebClientRequestException
+import org.springframework.web.reactive.function.client.WebClientResponseException
 import tools.jackson.databind.ObjectMapper
 import java.net.ConnectException
 import java.net.URI
@@ -48,6 +49,16 @@ class ExceptionControllerAdviceTest {
         runTest {
             // when & then
             shouldThrow<CancellationException> { advice.handleUnexpected(CancellationException("gone")) }
+        }
+
+    @Test
+    fun `should return 502 when the answer of the game breaks off`() =
+        runTest {
+            // given
+            val broken = WebClientResponseException.create(200, "OK", HttpHeaders(), ByteArray(0), null)
+
+            // when & then
+            advice.handleGameError(broken).statusCode shouldBe HttpStatus.BAD_GATEWAY
         }
 
     private fun requestException(cause: Throwable) = WebClientRequestException(cause, HttpMethod.GET, URI("http://game"), HttpHeaders())

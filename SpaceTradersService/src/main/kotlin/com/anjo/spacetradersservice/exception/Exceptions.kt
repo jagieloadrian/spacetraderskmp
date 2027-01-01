@@ -4,7 +4,7 @@ sealed class SpaceTraderException(
     message: String,
 ) : RuntimeException(message)
 
-class NonSpaceTraderValidException(
+class GameResetException(
     message: String,
 ) : SpaceTraderException(message)
 

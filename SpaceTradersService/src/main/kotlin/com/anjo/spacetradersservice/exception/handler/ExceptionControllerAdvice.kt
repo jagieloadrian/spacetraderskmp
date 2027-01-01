@@ -1,9 +1,9 @@
 package com.anjo.spacetradersservice.exception.handler
 
 import com.anjo.spacetradersservice.exception.AgentAlreadyRegisteredException
+import com.anjo.spacetradersservice.exception.GameResetException
 import com.anjo.spacetradersservice.exception.MissingAccountTokenException
 import com.anjo.spacetradersservice.exception.NoActiveAgentException
-import com.anjo.spacetradersservice.exception.NonSpaceTraderValidException
 import com.anjo.spacetradersservice.exception.NonValidActionException
 import com.anjo.spacetradersservice.exception.SpaceTraderException
 import com.anjo.spacetradersservice.exception.TokenNotSavedException
@@ -36,10 +36,10 @@ class ExceptionControllerAdvice(
     suspend fun handleRefusal(refusal: SpaceTraderException): ResponseEntity<ErrorBody> {
         val status =
             when (refusal) {
-                is NonSpaceTraderValidException, is NonValidActionException -> HttpStatus.BAD_REQUEST
+                is NonValidActionException -> HttpStatus.BAD_REQUEST
                 is NoActiveAgentException -> HttpStatus.NOT_FOUND
                 is AgentAlreadyRegisteredException -> HttpStatus.CONFLICT
-                is MissingAccountTokenException -> HttpStatus.SERVICE_UNAVAILABLE
+                is GameResetException, is MissingAccountTokenException -> HttpStatus.SERVICE_UNAVAILABLE
                 is TokenNotSavedException, is UnreadableTokenException -> HttpStatus.INTERNAL_SERVER_ERROR
             }
         return answer(status, refusal.message.orEmpty())
@@ -54,6 +54,7 @@ class ExceptionControllerAdvice(
 
     @ExceptionHandler(WebClientResponseException::class)
     suspend fun handleGameError(response: WebClientResponseException): ResponseEntity<ErrorBody> {
+        if (!response.statusCode.isError) return answer(HttpStatus.BAD_GATEWAY, "The game API is not available")
         val status = if (response.statusCode == HttpStatus.UNAUTHORIZED) HttpStatus.BAD_GATEWAY else response.statusCode
         return answer(status, gameMessageOf(response, objectMapper))
     }

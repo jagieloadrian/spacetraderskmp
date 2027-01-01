@@ -2,8 +2,8 @@ package com.anjo.spacetradersservice.service
 
 import com.anjo.spacetradersservice.automation.SystemAtlas
 import com.anjo.spacetradersservice.exception.AgentAlreadyRegisteredException
+import com.anjo.spacetradersservice.exception.GameResetException
 import com.anjo.spacetradersservice.exception.MissingAccountTokenException
-import com.anjo.spacetradersservice.exception.NonSpaceTraderValidException
 import com.anjo.spacetradersservice.exception.TokenNotSavedException
 import com.anjo.spacetradersservice.generated.apis.GlobalApi
 import com.anjo.spacetradersservice.generated.models.RegisterRequest
@@ -51,7 +51,7 @@ class RegisterService(
             }
             val nextReset = fetchNextReset()
             if (nextReset.isBefore(Instant.now())) {
-                throw NonSpaceTraderValidException("Non valid resetDate")
+                throw GameResetException("The game is being reset, try again later")
             }
             withContext(NonCancellable) { registerAndSave(accountToken, request, ownerSub, nextReset) }
         }
