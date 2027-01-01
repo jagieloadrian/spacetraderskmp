@@ -18,6 +18,11 @@ import com.anjo.spacetraders.api.AccountTokenState
 import com.anjo.spacetraders.api.Bot
 import com.anjo.spacetraders.api.Extraction
 import com.anjo.spacetraders.ui.chooseEffects
+import org.koin.core.context.startKoin
+import org.koin.core.context.stopKoin
+import org.koin.dsl.module
+import org.koin.plugin.module.dsl.module
+import kotlin.test.AfterTest
 
 @OptIn(ExperimentalTestApi::class)
 abstract class StartedAppTest {
@@ -39,12 +44,24 @@ abstract class StartedAppTest {
             .on("GET /api/market/places/X1-UA6", Samples.places)
             .on("GET /api/market/supply-chain", mapOf("IRON" to listOf("IRON_ORE")))
 
+    @AfterTest
+    fun stopServices() = stopKoin()
+
     protected fun startedApp(block: ComposeUiTest.() -> Unit) =
         runDesktopComposeUiTest(1000, 2400) {
             chooseEffects(false)
             val services = backend.services()
             mainClock.autoAdvance = false
-            setContent { App(services) }
+            startKoin {
+                module<AppModule>()
+                modules(
+                    module {
+                        single { services.session }
+                        single { services.api }
+                    },
+                )
+            }
+            setContent { App() }
             mainClock.advanceTimeByFrame()
             runOnUiThread { onRoot().performClick() }
             mainClock.autoAdvance = true

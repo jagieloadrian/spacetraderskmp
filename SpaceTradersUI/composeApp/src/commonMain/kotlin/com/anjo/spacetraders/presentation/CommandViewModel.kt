@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.koin.core.annotation.KoinViewModel
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
@@ -84,6 +85,7 @@ data class ShipDuty(
         }
 }
 
+@KoinViewModel
 class CommandViewModel(
     private val api: GameApi,
     private val clock: Clock = Clock.System,

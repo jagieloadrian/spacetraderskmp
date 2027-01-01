@@ -16,6 +16,8 @@ import com.anjo.spacetraders.ui.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.koin.core.annotation.InjectedParam
+import org.koin.core.annotation.KoinViewModel
 import kotlin.time.Clock
 
 data class ShipState(
@@ -30,9 +32,10 @@ data class ServiceOffer(
     val price: Long,
 )
 
+@KoinViewModel
 class ShipViewModel(
     private val api: GameApi,
-    private val symbol: String,
+    @InjectedParam private val symbol: String,
     private val clock: Clock = Clock.System,
 ) : GameViewModel() {
     private val mutableState = MutableStateFlow<Loadable<ShipState>>(Loadable.Loading)

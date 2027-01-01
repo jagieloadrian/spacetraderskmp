@@ -15,6 +15,7 @@ import com.anjo.spacetraders.ui.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.koin.core.annotation.KoinViewModel
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -49,6 +50,7 @@ fun currentContract(
     .filter { !it.fulfilled && it.terms.deadline > now }
     .maxByOrNull { it.accepted }
 
+@KoinViewModel
 class HomeViewModel(
     private val api: GameApi,
 ) : GameViewModel() {

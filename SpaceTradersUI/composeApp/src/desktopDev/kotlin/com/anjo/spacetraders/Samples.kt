@@ -35,7 +35,6 @@ import com.anjo.spacetraders.api.TradeGood
 import com.anjo.spacetraders.api.TradingPlace
 import com.anjo.spacetraders.api.Trait
 import com.anjo.spacetraders.api.Waypoint
-import kotlinx.serialization.json.Json
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.time.Clock
@@ -185,10 +184,3 @@ object Samples {
             "CRUISE",
         )
 }
-
-inline fun <reified T> FakeBackend.on(
-    route: String,
-    body: T,
-) = on(route, Json.encodeToString(body))
-
-fun <T> pageOf(vararg items: T) = Page(items.toList(), Meta(items.size, 1, 20))

@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraphBuilder
@@ -34,7 +33,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import com.anjo.spacetraders.api.GameApi
 import com.anjo.spacetraders.api.systemOf
 import com.anjo.spacetraders.presentation.CommandNavigation
 import com.anjo.spacetraders.presentation.CommandPanel
@@ -66,6 +64,8 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.serialization.Serializable
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 import spacetradersui.composeapp.generated.resources.Res
 import spacetradersui.composeapp.generated.resources.ic_contracts
 import spacetradersui.composeapp.generated.resources.ic_fleet
@@ -135,12 +135,12 @@ private enum class Tab(
 }
 
 @Composable
-fun MainNavigation(api: GameApi) {
+fun MainNavigation() {
     val navigation = rememberNavController()
     val entry by navigation.currentBackStackEntryAsState()
     val current = Tab.entries.firstOrNull { tab -> entry?.destination?.hierarchy?.any { it.hasRoute(tab.route::class) } == true }
 
-    val commandModel = viewModel { CommandViewModel(api) }
+    val commandModel = koinViewModel<CommandViewModel>()
     val command by commandModel.command.collectAsStateWithLifecycle()
 
     fun open(tab: Tab) = navigation.navigate(tab.route) { launchSingleTop = true }
@@ -152,7 +152,7 @@ fun MainNavigation(api: GameApi) {
         val showsPanel = maxWidth >= PANEL_MIN_WIDTH
         if (maxWidth < COMPACT_WIDTH) {
             Column {
-                Screens(navigation, api, commandModel, links, Modifier.weight(1f))
+                Screens(navigation, commandModel, links, Modifier.weight(1f))
                 command?.let { CommandStrip(it, links::openHome) }
                 NavigationBar(containerColor = Color.Black.copy(alpha = BAR_ALPHA)) {
                     Tab.entries.forEach { tab ->
@@ -171,7 +171,7 @@ fun MainNavigation(api: GameApi) {
                     if (current != Tab.HOME) command?.let { CommandPanel(it, commandModel, links) }
                 }
                 Column(Modifier.weight(1f)) {
-                    Screens(navigation, api, commandModel, links, Modifier.weight(1f))
+                    Screens(navigation, commandModel, links, Modifier.weight(1f))
                     if (!showsPanel) command?.let { CommandStrip(it, links::openHome) }
                 }
             }
@@ -202,7 +202,6 @@ private fun TabIcon(tab: Tab) {
 @Composable
 private fun Screens(
     navigation: NavHostController,
-    api: GameApi,
     commandModel: CommandViewModel,
     links: CommandNavigation,
     modifier: Modifier,
@@ -225,7 +224,7 @@ private fun Screens(
             popExitTransition = { fadeOut(motion(SCREEN_MILLIS)) + scaleOut(motion(SCREEN_MILLIS), FAR) },
         ) {
             composable<HomeRoute> {
-                val model = viewModel { HomeViewModel(api) }
+                val model = koinViewModel<HomeViewModel>()
                 val status by model.status.collectAsStateWithLifecycle()
                 val player by model.player.collectAsStateWithLifecycle()
                 val registration by model.registration.collectAsStateWithLifecycle()
@@ -237,7 +236,7 @@ private fun Screens(
                 }
             }
             composable<ContractsRoute> {
-                val model = viewModel { ContractsViewModel(api) }
+                val model = koinViewModel<ContractsViewModel>()
                 val state by model.state.collectAsStateWithLifecycle()
                 ModelScreen(
                     tr("Contracts"),
@@ -249,7 +248,7 @@ private fun Screens(
                 }
             }
             composable<FleetRoute> {
-                val model = viewModel { FleetViewModel(api) }
+                val model = koinViewModel<FleetViewModel>()
                 val state by model.state.collectAsStateWithLifecycle()
                 ModelScreen(
                     tr("Fleet"),
@@ -262,7 +261,7 @@ private fun Screens(
             }
             composable<ShipRoute> { entry ->
                 val symbol = entry.toRoute<ShipRoute>().symbol
-                val model = viewModel { ShipViewModel(api, symbol) }
+                val model = koinViewModel<ShipViewModel> { parametersOf(symbol) }
                 val state by model.state.collectAsStateWithLifecycle()
                 val jumps by model.jumps.collectAsStateWithLifecycle()
                 val offer by model.offer.collectAsStateWithLifecycle()
@@ -285,14 +284,13 @@ private fun Screens(
                     if (jumps.isNotEmpty()) JumpDialog(jumps, model::jump, model::closeJumps)
                 }
             }
-            systemScreens(navigation, api, commandModel, ::openWaypoint)
+            systemScreens(navigation, commandModel, ::openWaypoint)
         }
     }
 }
 
 private fun NavGraphBuilder.systemScreens(
     navigation: NavHostController,
-    api: GameApi,
     commandModel: CommandViewModel,
     onOpenWaypoint: (String) -> Unit,
 ) {
@@ -303,7 +301,7 @@ private fun NavGraphBuilder.systemScreens(
     fun openGalaxy() = navigation.navigate(GalaxyRoute)
 
     composable<MapRoute> {
-        val model = viewModel { SystemViewModel(api, null) }
+        val model = koinViewModel<SystemViewModel> { parametersOf(null) }
         val state by model.state.collectAsStateWithLifecycle()
         ModelScreen(tr("Map"), model, model::refresh) {
             SystemContent(state, null, model, onOpenWaypoint, ::openShip, ::openGalaxy, ::openSystem)
@@ -312,7 +310,7 @@ private fun NavGraphBuilder.systemScreens(
     composable<FinderRoute> { entry ->
         val mining = entry.toRoute<FinderRoute>().mining
         val filter = if (mining) MapFilter.MINING else MapFilter.SHIPYARDS
-        val model = viewModel { SystemViewModel(api, null) }
+        val model = koinViewModel<SystemViewModel> { parametersOf(null) }
         val state by model.state.collectAsStateWithLifecycle()
         val hint =
             when {
@@ -324,7 +322,7 @@ private fun NavGraphBuilder.systemScreens(
         }
     }
     composable<GalaxyRoute> {
-        val model = viewModel { GalaxyViewModel(api) }
+        val model = koinViewModel<GalaxyViewModel>()
         val state by model.state.collectAsStateWithLifecycle()
         ModelScreen(
             tr("Galaxy"),
@@ -337,7 +335,7 @@ private fun NavGraphBuilder.systemScreens(
     }
     composable<SystemRoute> { entry ->
         val route = entry.toRoute<SystemRoute>()
-        val model = viewModel { SystemViewModel(api, route.symbol) }
+        val model = koinViewModel<SystemViewModel> { parametersOf(route.symbol) }
         val state by model.state.collectAsStateWithLifecycle()
         ModelScreen(route.symbol, model, model::refresh) {
             SystemContent(state, route.ship, model, onOpenWaypoint, ::openShip, ::openGalaxy, ::openSystem, route.place)
@@ -345,7 +343,7 @@ private fun NavGraphBuilder.systemScreens(
     }
     composable<WaypointRoute> { entry ->
         val symbol = entry.toRoute<WaypointRoute>().symbol
-        val model = viewModel { WaypointViewModel(api, symbol) }
+        val model = koinViewModel<WaypointViewModel> { parametersOf(symbol) }
         val state by model.state.collectAsStateWithLifecycle()
         val command by commandModel.command.collectAsStateWithLifecycle()
         ModelScreen(symbol, model, model::refresh) {

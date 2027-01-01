@@ -19,6 +19,8 @@ import com.anjo.spacetraders.ui.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.koin.core.annotation.InjectedParam
+import org.koin.core.annotation.KoinViewModel
 
 data class WaypointState(
     val waypoint: Waypoint,
@@ -31,9 +33,10 @@ data class WaypointState(
     val construction: Construction? = null,
 )
 
+@KoinViewModel
 class WaypointViewModel(
     private val api: GameApi,
-    private val symbol: String,
+    @InjectedParam private val symbol: String,
 ) : GameViewModel() {
     private val mutableState = MutableStateFlow<Loadable<WaypointState>>(Loadable.Loading)
 

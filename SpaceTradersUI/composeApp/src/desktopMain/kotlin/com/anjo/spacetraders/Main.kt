@@ -8,6 +8,7 @@ import com.anjo.spacetraders.ui.restoreEffects
 import com.anjo.spacetraders.ui.restoreLanguage
 
 fun main() {
+    startServices()
     restoreLanguage()
     restoreEffects()
     application {

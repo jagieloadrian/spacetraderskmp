@@ -9,6 +9,7 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.buildkonfig)
+    alias(libs.plugins.koinCompiler)
     alias(libs.plugins.kover)
     alias(libs.plugins.ktlint)
 }
@@ -34,7 +35,8 @@ kotlin {
 
     jvmToolchain(21)
 
-    jvm("desktop")
+    val desktop = jvm("desktop")
+    desktop.compilations.matching { it.name == "dev" }.all { desktop.compilations.getByName("test").associateWith(this) }
 
     compilerOptions {
         allWarningsAsErrors = true
@@ -55,6 +57,8 @@ kotlin {
             implementation(libs.compose.ui)
             implementation(libs.compose.components.resources)
             implementation(libs.compose.uiToolingPreview)
+            implementation(libs.koin.annotations)
+            implementation(libs.koin.compose.viewmodel)
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.contentNegotiation)
             implementation(libs.ktor.serialization.json)

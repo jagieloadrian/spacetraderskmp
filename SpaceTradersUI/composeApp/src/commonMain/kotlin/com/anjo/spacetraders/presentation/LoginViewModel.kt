@@ -10,12 +10,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.koin.core.annotation.KoinViewModel
 
 data class LoginState(
     val inProgress: Boolean = false,
     val error: String? = null,
 )
 
+@KoinViewModel
 class LoginViewModel(
     private val session: Session,
 ) : ViewModel() {

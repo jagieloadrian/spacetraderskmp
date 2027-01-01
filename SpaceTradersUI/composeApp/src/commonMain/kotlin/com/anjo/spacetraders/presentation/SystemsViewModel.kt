@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.koin.core.annotation.InjectedParam
+import org.koin.core.annotation.KoinViewModel
 
 private const val PAGES_AT_ONCE = 3
 
@@ -22,6 +24,7 @@ data class GalaxyState(
     val ships: List<Ship> = emptyList(),
 )
 
+@KoinViewModel
 class GalaxyViewModel(
     private val api: GameApi,
 ) : GameViewModel() {
@@ -63,9 +66,10 @@ data class SystemState(
     val ships = fleet.filter { it.nav.systemSymbol == system.symbol }
 }
 
+@KoinViewModel
 class SystemViewModel(
     private val api: GameApi,
-    private val symbol: String?,
+    @InjectedParam private val symbol: String?,
 ) : GameViewModel() {
     private val mutableState = MutableStateFlow<Loadable<SystemState>>(Loadable.Loading)
 

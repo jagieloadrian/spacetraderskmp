@@ -9,6 +9,7 @@ import com.anjo.spacetraders.ui.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.koin.core.annotation.KoinViewModel
 
 data class FleetState(
     val ships: List<Ship>,
@@ -18,6 +19,7 @@ data class FleetState(
     val lostBots = bots.filter { bot -> ships.none { it.symbol == bot.shipSymbol } }
 }
 
+@KoinViewModel
 class FleetViewModel(
     private val api: GameApi,
 ) : GameViewModel() {
