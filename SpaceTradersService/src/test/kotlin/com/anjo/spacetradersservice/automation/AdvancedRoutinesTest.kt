@@ -224,6 +224,99 @@ class AdvancedRoutinesTest {
             jumping.step(ship(at = GATE, cargo = mapOf("IRON" to 20)), TOKEN).status shouldBe "travel $IRON_MARKET"
         }
 
+    @Test
+    fun `should explain why it does not trade when the ship or the gate does not allow it`() =
+        runTest {
+            // given
+            val closedNeighbour = waypoint(OTHER_GATE, WaypointType.JUMP_GATE, 0, isUnderConstruction = true)
+
+            // when & then
+            jumping.step(ship(capacity = 0), TOKEN).status shouldBe "The ship has no cargo hold"
+            coEvery { atlas.map("X1-U") } returns SystemMap(listOf(closedNeighbour), emptyList())
+            jumping.step(ship(), TOKEN).status shouldBe "No open jump gate is connected to $GATE"
+            coEvery { atlas.map("X1-T") } returns GameSamples.map
+            jumping.step(ship(), TOKEN).status shouldBe "This system has no jump gate"
+        }
+
+    @Test
+    fun `should wait at the gate when the jump drive cools down`() =
+        runTest {
+            // given
+            coEvery { prices.inSystem("X1-U") } returns listOf(price(OTHER_MARKET, "IRON", 2_100, 2_000))
+
+            // when
+            val step = jumping.step(ship(at = GATE, cargo = mapOf("IRON" to 20), cooldown = 30), TOKEN)
+
+            // then
+            step shouldBe BotStep("Waiting for the cooldown", 31.seconds)
+            coVerify(exactly = 0) { operations.jump(any(), any(), TOKEN) }
+        }
+
+    @Test
+    fun `should wait when all prices in both systems are current`() =
+        runTest {
+            // given
+            coEvery { prices.inSystem("X1-T") } returns
+                listOf(ORE_MARKET, IRON_MARKET, FAR_MARKET).map { price(it, "IRON", 100, 90) }
+            coEvery { prices.inSystem("X1-U") } returns listOf(price(OTHER_MARKET, "IRON", 100, 90))
+
+            // when & then
+            jumping.step(ship(at = GATE), TOKEN).status shouldBe "No profitable route, prices are current"
+        }
+
+    @Test
+    fun `should go back through the gate when the best route starts in the other system`() =
+        runTest {
+            // given
+            coEvery { prices.inSystem("X1-T") } returns listOf(price(IRON_MARKET, "IRON", 9_100, 9_000))
+            coEvery { prices.inSystem("X1-U") } returns listOf(price(OTHER_MARKET, "IRON", 100, 90))
+
+            // when & then
+            jumping.step(ship(at = GATE), TOKEN).status shouldBe "Jumped to X1-U"
+        }
+
+    @Test
+    fun `should refine fuel from gas when the ship carries a fuel refinery`() =
+        runTest {
+            // given
+            val fuelRefinery = listOf(ShipModule.Symbol.MODULE_FUEL_REFINERY_I)
+            val loaded = ship(cargo = mapOf("HYDROCARBON" to 100), capacity = 160, mounts = emptyList(), modules = fuelRefinery)
+            val waiting =
+                ship(cargo = mapOf("HYDROCARBON" to 100), capacity = 160, cooldown = 4, mounts = emptyList(), modules = fuelRefinery)
+            coEvery { operations.refine(loaded, Produce.FUEL, TOKEN) } returns
+                ShipRefineResponseData(
+                    loaded.cargo,
+                    Cooldown("SHIP-1", 60, 60),
+                    listOf(ShipRefineResponseDataProducedInner("FUEL", 10)),
+                    emptyList(),
+                )
+
+            // when & then
+            refining.step(loaded, TOKEN).status shouldBe "Refined 10 FUEL from 100 HYDROCARBON"
+            refining.step(waiting, TOKEN).status shouldBe "Waiting for the cooldown"
+            val siphoner = ship(at = ORE_MARKET, capacity = 160, mounts = siphon, modules = fuelRefinery)
+            refining.step(siphoner, TOKEN).status shouldBe "travel $GAS_GIANT"
+        }
+
+    @Test
+    fun `should mine the ore itself when the refiner has a laser`() =
+        runTest {
+            // when & then
+            refining.step(ship(at = ORE_MARKET, capacity = 160, modules = refinery), TOKEN).status shouldBe "travel $ASTEROID"
+        }
+
+    @Test
+    fun `should explain why it does not siphon when the system or the hold does not allow it`() =
+        runTest {
+            // given
+            coEvery { atlas.map("X1-T") } returns GameSamples.map
+
+            // when & then
+            siphoning.step(ship(at = ORE_MARKET, mounts = siphon), TOKEN).status shouldBe "This system has no gas giant"
+            val full = ship(at = GAS_GIANT, cargo = mapOf("MODULE_CREW_QUARTERS_I" to 40), mounts = siphon)
+            siphoning.step(full, TOKEN).status shouldBe "The hold is full of equipment"
+        }
+
     private fun refiner(
         at: String = ASTEROID,
         cargo: Map<String, Int> = emptyMap(),

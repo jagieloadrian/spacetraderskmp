@@ -1,5 +1,6 @@
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
+import kotlinx.kover.gradle.plugin.dsl.CoverageUnit
 import org.springframework.boot.gradle.plugin.SpringBootPlugin
 import org.springframework.boot.gradle.tasks.run.BootRun
 import java.util.Properties
@@ -114,6 +115,10 @@ kover {
             excludes {
                 packages("com.anjo.spacetradersservice.generated")
             }
+        }
+        verify {
+            rule("lines") { minBound(80, CoverageUnit.LINE) }
+            rule("branches") { minBound(75, CoverageUnit.BRANCH) }
         }
     }
 }
