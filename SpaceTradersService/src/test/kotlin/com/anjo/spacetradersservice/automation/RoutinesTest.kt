@@ -17,6 +17,7 @@ import com.anjo.spacetradersservice.generated.models.SurveyDeposit
 import com.anjo.spacetradersservice.generated.models.SurveyShipResponseData
 import com.anjo.spacetradersservice.generated.models.TradeSymbol
 import com.anjo.spacetradersservice.service.MarketPriceService
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.mockk.coEvery
@@ -26,6 +27,8 @@ import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.springframework.http.HttpHeaders
+import org.springframework.web.reactive.function.client.WebClientResponseException
 import java.time.Instant
 import java.time.OffsetDateTime
 import kotlin.time.Duration.Companion.seconds
@@ -83,6 +86,25 @@ class RoutinesTest {
             surveyed.wait shouldBe 61.seconds
             mined.status shouldContain "Extracted 5 IRON_ORE"
             coVerify(exactly = 1) { operations.survey(miner, TOKEN) }
+        }
+
+    @Test
+    fun `should keep the other surveys when one of them is refused`() =
+        runTest {
+            // given
+            val miner = ship(mounts = listOf(ShipMount.Symbol.MOUNT_MINING_LASER_I, ShipMount.Symbol.MOUNT_SURVEYOR_I))
+            val (used, other) = listOf(survey("used", "IRON_ORE"), survey("other", "IRON_ORE"))
+            coEvery { operations.survey(miner, TOKEN) } returns SurveyShipResponseData(Cooldown("SHIP-1", 60, 60), listOf(used, other))
+            coEvery { operations.extract(miner, used, TOKEN) } throws
+                WebClientResponseException.create(409, "Conflict", HttpHeaders(), ByteArray(0), null)
+            mining.step(miner, TOKEN)
+            shouldThrow<WebClientResponseException> { mining.step(miner, TOKEN) }
+
+            // when
+            mining.step(miner, TOKEN)
+
+            // then
+            coVerify(exactly = 1) { operations.extract(miner, other, TOKEN) }
         }
 
     @Test

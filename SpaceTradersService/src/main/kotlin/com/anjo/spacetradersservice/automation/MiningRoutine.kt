@@ -60,11 +60,12 @@ class MiningRoutine(
             surveys[here] = preferContractGoods(ship, result.surveys, token)
             return BotStep("Surveyed $here", (result.cooldown.remainingSeconds + 1).seconds)
         }
+        val survey = valid.firstOrNull()
         val result =
             try {
-                valid.firstOrNull()?.let { operations.extract(ship, it, token) } ?: operations.extract(ship, token)
+                survey?.let { operations.extract(ship, it, token) } ?: operations.extract(ship, token)
             } catch (e: WebClientResponseException) {
-                if (valid.isNotEmpty()) surveys.remove(here)
+                if (survey != null) surveys.computeIfPresent(here) { _, known -> known - survey }
                 throw e
             }
         val yield = result.extraction.yield
