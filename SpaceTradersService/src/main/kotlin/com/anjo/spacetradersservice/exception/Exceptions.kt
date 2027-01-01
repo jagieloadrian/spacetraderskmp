@@ -4,7 +4,7 @@ sealed class SpaceTraderException(
     message: String,
 ) : RuntimeException(message)
 
-class NonSpaceTraderValidException(
+class GameResetException(
     message: String,
 ) : SpaceTraderException(message)
 
@@ -21,5 +21,13 @@ class MissingAccountTokenException(
 ) : SpaceTraderException(message)
 
 class AgentAlreadyRegisteredException(
+    message: String,
+) : SpaceTraderException(message)
+
+class UnreadableTokenException(
+    message: String,
+) : SpaceTraderException(message)
+
+class TokenNotSavedException(
     message: String,
 ) : SpaceTraderException(message)

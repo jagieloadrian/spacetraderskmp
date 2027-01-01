@@ -1,5 +1,16 @@
 package com.anjo.spacetradersserver
 
+import com.anjo.spacetradersserver.model.Agent
+import com.anjo.spacetradersserver.model.Module
+import com.anjo.spacetradersserver.model.Mount
+import com.anjo.spacetradersserver.model.NavStatus
+import com.anjo.spacetradersserver.model.ServiceTransaction
+import com.anjo.spacetradersserver.model.Ship
+import com.anjo.spacetradersserver.model.ShipTypeReference
+import com.anjo.spacetradersserver.model.Shipyard
+import com.anjo.spacetradersserver.model.ShipyardCrew
+import com.anjo.spacetradersserver.model.ShipyardShip
+import com.anjo.spacetradersserver.model.ShipyardTransaction
 import kotlin.math.roundToInt
 
 private const val MODIFICATION_FEE = 100
@@ -12,7 +23,7 @@ private const val KEPT_TRANSACTIONS = 20
 private fun Turn.isPresent(
     owner: String,
     waypoint: String,
-) = fleet(owner).any { it.nav.waypointSymbol == waypoint && it.nav.status != "IN_TRANSIT" }
+) = fleet(owner).any { it.nav.waypointSymbol == waypoint && it.nav.status != NavStatus.IN_TRANSIT }
 
 private fun shipPrice(model: ShipModel) = (model.value * SHIP_MARKUP).roundToInt()
 
@@ -62,7 +73,7 @@ fun Turn.purchaseShip(
     if (record == null || type !in record.types) gameError(4605, "The shipyard at $at does not sell $type")
     val price = shipPrice(Catalog.ships.getValue(type))
     pay(owner, price, 4216)
-    val ship = buildShip(owner, type, at, "DOCKED")
+    val ship = buildShip(owner, type, at, NavStatus.DOCKED)
     val transaction = ShipyardTransaction(at, ship.symbol, type, price, owner, now)
     put(Kinds.shipyard, at, record.copy(transactions = (listOf(transaction) + record.transactions).take(KEPT_TRANSACTIONS)))
     return BoughtShip(agent(owner).agent, ship, transaction)

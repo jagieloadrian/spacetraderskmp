@@ -1,9 +1,7 @@
 package com.anjo.spacetradersservice.controller
 
 import com.anjo.spacetradersservice.configuration.AgentToken
-import com.anjo.spacetradersservice.generated.models.ChartShipResponseData
 import com.anjo.spacetradersservice.generated.models.Contract
-import com.anjo.spacetradersservice.generated.models.Cooldown
 import com.anjo.spacetradersservice.generated.models.ExtractResourcesRequest
 import com.anjo.spacetradersservice.generated.models.ExtractShipResponseData
 import com.anjo.spacetradersservice.generated.models.InstallModuleResponseData
@@ -26,15 +24,12 @@ import com.anjo.spacetradersservice.generated.models.RemoveMountResponseData
 import com.anjo.spacetradersservice.generated.models.RemoveShipModuleRequest
 import com.anjo.spacetradersservice.generated.models.RepairShipResponseData
 import com.anjo.spacetradersservice.generated.models.RepairTransaction
-import com.anjo.spacetradersservice.generated.models.ScanShipResponseData
 import com.anjo.spacetradersservice.generated.models.ScrapShipResponseData
 import com.anjo.spacetradersservice.generated.models.ScrapTransaction
 import com.anjo.spacetradersservice.generated.models.SellCargoRequest
 import com.anjo.spacetradersservice.generated.models.SellShipResponseData
 import com.anjo.spacetradersservice.generated.models.Ship
 import com.anjo.spacetradersservice.generated.models.ShipCargo
-import com.anjo.spacetradersservice.generated.models.ShipModule
-import com.anjo.spacetradersservice.generated.models.ShipMount
 import com.anjo.spacetradersservice.generated.models.ShipNav
 import com.anjo.spacetradersservice.generated.models.ShipPurchaseResponseData
 import com.anjo.spacetradersservice.generated.models.ShipRefineRequest
@@ -43,12 +38,8 @@ import com.anjo.spacetradersservice.generated.models.ShipsResponse
 import com.anjo.spacetradersservice.generated.models.SiphonShipResponseData
 import com.anjo.spacetradersservice.generated.models.SurveyExtractShipResponseData
 import com.anjo.spacetradersservice.generated.models.SurveyShipResponseData
-import com.anjo.spacetradersservice.generated.models.SystemScanShipResponseData
-import com.anjo.spacetradersservice.generated.models.TransferCargoRequest
 import com.anjo.spacetradersservice.generated.models.WarpShipResponseData
-import com.anjo.spacetradersservice.generated.models.WaypointScanShipResponseData
 import com.anjo.spacetradersservice.service.FleetService
-import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
@@ -62,7 +53,7 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @RequestMapping("/api/fleet")
 class FleetController(
-    val fleetService: FleetService,
+    private val fleetService: FleetService,
 ) {
     @GetMapping
     suspend fun getMyShips(
@@ -94,19 +85,6 @@ class FleetController(
         @AgentToken token: String,
         @RequestBody request: ShipRefineRequest,
     ): ShipRefineResponseData = fleetService.refineOnShip(shipId, token, request)
-
-    @PostMapping("/{shipId}/create-chart")
-    suspend fun createChart(
-        @PathVariable shipId: String,
-        @AgentToken token: String,
-    ): ChartShipResponseData = fleetService.createChart(shipId, token)
-
-    @GetMapping("/{shipId}/cooldown")
-    suspend fun cooldown(
-        @PathVariable shipId: String,
-        @AgentToken token: String,
-    ): ResponseEntity<Cooldown> =
-        fleetService.getShipCooldown(shipId, token)?.let { ResponseEntity.ok(it) } ?: ResponseEntity.noContent().build()
 
     @PostMapping("/{shipId}/dock")
     suspend fun dockShip(
@@ -167,12 +145,6 @@ class FleetController(
         @RequestBody request: PatchShipNavRequest,
     ): NavShipPatchResponseData = fleetService.changeFlightMode(shipId, token, request)
 
-    @GetMapping("/{shipId}/navigation")
-    suspend fun getNavigation(
-        @PathVariable shipId: String,
-        @AgentToken token: String,
-    ): ShipNav = fleetService.getNavShipStatus(shipId, token)
-
     @PostMapping("/{shipId}/warp")
     suspend fun warpShip(
         @PathVariable shipId: String,
@@ -186,24 +158,6 @@ class FleetController(
         @AgentToken token: String,
         @RequestBody request: SellCargoRequest,
     ): SellShipResponseData = fleetService.sellCargo(shipId, token, request)
-
-    @PostMapping("/{shipId}/scan-system")
-    suspend fun scanSystem(
-        @PathVariable shipId: String,
-        @AgentToken token: String,
-    ): SystemScanShipResponseData = fleetService.scanSystems(shipId, token)
-
-    @PostMapping("/{shipId}/scan-waypoints")
-    suspend fun scanWaypoints(
-        @PathVariable shipId: String,
-        @AgentToken token: String,
-    ): WaypointScanShipResponseData = fleetService.scanSystemsWaypoints(shipId, token)
-
-    @PostMapping("/{shipId}/scan-ships")
-    suspend fun scanShips(
-        @PathVariable shipId: String,
-        @AgentToken token: String,
-    ): ScanShipResponseData = fleetService.scanShips(shipId, token)
 
     @PostMapping("/{shipId}/refuel-ship")
     suspend fun refuelShip(
@@ -219,24 +173,11 @@ class FleetController(
         @RequestBody request: PurchaseCargoRequest,
     ): SellShipResponseData = fleetService.purchaseCargo(shipId, token, request)
 
-    @PostMapping("/{shipId}/transfer-cargo")
-    suspend fun transferCargo(
-        @PathVariable shipId: String,
-        @AgentToken token: String,
-        @RequestBody request: TransferCargoRequest,
-    ): ShipCargo = fleetService.transferCargo(shipId, token, request)
-
     @PostMapping("/{shipId}/negotiate-contract")
     suspend fun negotiateContract(
         @PathVariable shipId: String,
         @AgentToken token: String,
     ): Contract = fleetService.negotiateContract(shipId, token)
-
-    @GetMapping("/{shipId}/mount")
-    suspend fun getShipMounts(
-        @PathVariable shipId: String,
-        @AgentToken token: String,
-    ): List<ShipMount> = fleetService.getMounts(shipId, token)
 
     @PostMapping("/{shipId}/mount")
     suspend fun installMount(
@@ -251,12 +192,6 @@ class FleetController(
         @AgentToken token: String,
         @RequestBody request: RemoveMountRequest,
     ): RemoveMountResponseData = fleetService.removeMount(shipId, token, request)
-
-    @GetMapping("/{shipId}/module")
-    suspend fun getShipModules(
-        @PathVariable shipId: String,
-        @AgentToken token: String,
-    ): List<ShipModule> = fleetService.getModules(shipId, token)
 
     @PostMapping("/{shipId}/module")
     suspend fun installModule(

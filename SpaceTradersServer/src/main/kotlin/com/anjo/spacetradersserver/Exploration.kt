@@ -1,5 +1,14 @@
 package com.anjo.spacetradersserver
 
+import com.anjo.spacetradersserver.model.Agent
+import com.anjo.spacetradersserver.model.Chart
+import com.anjo.spacetradersserver.model.Construction
+import com.anjo.spacetradersserver.model.NavStatus
+import com.anjo.spacetradersserver.model.ScannedShip
+import com.anjo.spacetradersserver.model.ScannedSystem
+import com.anjo.spacetradersserver.model.Ship
+import com.anjo.spacetradersserver.model.Symbol
+import com.anjo.spacetradersserver.model.Waypoint
 import kotlin.math.roundToInt
 
 private const val CHART_REWARD = 1500
@@ -49,7 +58,7 @@ fun Turn.nearbyShips(ship: Ship): List<ScannedShip> =
     all(Kinds.ship)
         .values
         .map(::reconcile)
-        .filter { it.symbol != ship.symbol && it.nav.waypointSymbol == ship.nav.waypointSymbol }
+        .filter { it.symbol != ship.symbol && it.nav.status != NavStatus.IN_TRANSIT && it.nav.waypointSymbol == ship.nav.waypointSymbol }
         .map { other ->
             ScannedShip(
                 other.symbol,

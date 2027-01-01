@@ -1,5 +1,8 @@
 package com.anjo.spacetradersserver
 
+import com.anjo.spacetradersserver.model.Agent
+import com.anjo.spacetradersserver.model.Construction
+import com.anjo.spacetradersserver.model.Contract
 import io.kotest.assertions.assertSoftly
 import io.kotest.assertions.withClue
 import io.kotest.matchers.shouldBe
@@ -54,6 +57,9 @@ class OfficialErrorsTest {
                     Case("POST", "$ship/navigate", 400, 4236, mapOf("waypointSymbol" to rock)),
                     Case("POST", "$ship/survey", 400, 4223),
                     Case("POST", "$ship/sell", 422, 3001, mapOf("symbol" to "NOPE", "units" to 1)),
+                    Case("POST", "$ship/sell", 422, 3001, mapOf("symbol" to "FOOD", "units" to 0)),
+                    Case("POST", "$ship/refuel", 422, 3001, mapOf("units" to -1)),
+                    Case("POST", "$ship/transfer", 422, 3001, mapOf("shipSymbol" to "TESTER-2", "tradeSymbol" to "FOOD", "units" to 0)),
                     Case("POST", "$ship/transfer", 400, 4233, mapOf("shipSymbol" to "TESTER-1", "tradeSymbol" to "FOOD", "units" to 1)),
                     Case("POST", "$ship/transfer", 400, 4231, mapOf("shipSymbol" to "NOPE-9", "tradeSymbol" to "FOOD", "units" to 1)),
                     Case("POST", "$ship/transfer", 400, 4234, mapOf("shipSymbol" to "TESTER-2", "tradeSymbol" to "FOOD", "units" to 1)),

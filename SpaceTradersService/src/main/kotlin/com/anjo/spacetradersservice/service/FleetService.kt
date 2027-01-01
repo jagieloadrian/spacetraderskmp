@@ -1,10 +1,9 @@
 package com.anjo.spacetradersservice.service
 
+import com.anjo.spacetradersservice.automation.ShipOperations
 import com.anjo.spacetradersservice.exception.NonValidActionException
 import com.anjo.spacetradersservice.generated.apis.FleetApi
-import com.anjo.spacetradersservice.generated.models.ChartShipResponseData
 import com.anjo.spacetradersservice.generated.models.Contract
-import com.anjo.spacetradersservice.generated.models.Cooldown
 import com.anjo.spacetradersservice.generated.models.ExtractResourcesRequest
 import com.anjo.spacetradersservice.generated.models.ExtractShipResponseData
 import com.anjo.spacetradersservice.generated.models.InstallModuleResponseData
@@ -27,15 +26,12 @@ import com.anjo.spacetradersservice.generated.models.RemoveMountResponseData
 import com.anjo.spacetradersservice.generated.models.RemoveShipModuleRequest
 import com.anjo.spacetradersservice.generated.models.RepairShipResponseData
 import com.anjo.spacetradersservice.generated.models.RepairTransaction
-import com.anjo.spacetradersservice.generated.models.ScanShipResponseData
 import com.anjo.spacetradersservice.generated.models.ScrapShipResponseData
 import com.anjo.spacetradersservice.generated.models.ScrapTransaction
 import com.anjo.spacetradersservice.generated.models.SellCargoRequest
 import com.anjo.spacetradersservice.generated.models.SellShipResponseData
 import com.anjo.spacetradersservice.generated.models.Ship
 import com.anjo.spacetradersservice.generated.models.ShipCargo
-import com.anjo.spacetradersservice.generated.models.ShipModule
-import com.anjo.spacetradersservice.generated.models.ShipMount
 import com.anjo.spacetradersservice.generated.models.ShipNav
 import com.anjo.spacetradersservice.generated.models.ShipPurchaseResponseData
 import com.anjo.spacetradersservice.generated.models.ShipRefineRequest
@@ -44,10 +40,7 @@ import com.anjo.spacetradersservice.generated.models.ShipsResponse
 import com.anjo.spacetradersservice.generated.models.SiphonShipResponseData
 import com.anjo.spacetradersservice.generated.models.SurveyExtractShipResponseData
 import com.anjo.spacetradersservice.generated.models.SurveyShipResponseData
-import com.anjo.spacetradersservice.generated.models.SystemScanShipResponseData
-import com.anjo.spacetradersservice.generated.models.TransferCargoRequest
 import com.anjo.spacetradersservice.generated.models.WarpShipResponseData
-import com.anjo.spacetradersservice.generated.models.WaypointScanShipResponseData
 import com.anjo.spacetradersservice.utils.Constants.MAX_PAGE_SIZE
 import com.anjo.spacetradersservice.utils.prepareToken
 import kotlinx.coroutines.reactor.awaitSingle
@@ -56,6 +49,7 @@ import org.springframework.stereotype.Service
 @Service
 class FleetService(
     private val fleetApi: FleetApi,
+    private val operations: ShipOperations,
 ) {
     suspend fun getMyShips(
         page: Int,
@@ -102,25 +96,6 @@ class FleetService(
             .shipRefine(shipId, prepareToken(token), shipRefineRequest)
             .awaitSingle()
             .data
-
-    suspend fun createChart(
-        shipId: String,
-        token: String,
-    ): ChartShipResponseData =
-        fleetApi
-            .createChart(shipId, prepareToken(token))
-            .awaitSingle()
-            .data
-
-    suspend fun getShipCooldown(
-        shipId: String,
-        token: String,
-    ): Cooldown? =
-        fleetApi
-            .getShipCooldownWithHttpInfo(shipId, prepareToken(token))
-            .awaitSingle()
-            .body
-            ?.data
 
     suspend fun dockShip(
         shipId: String,
@@ -212,15 +187,6 @@ class FleetService(
             .awaitSingle()
             .data
 
-    suspend fun getNavShipStatus(
-        shipId: String,
-        token: String,
-    ): ShipNav =
-        fleetApi
-            .getShipNav(shipId, prepareToken(token))
-            .awaitSingle()
-            .data
-
     suspend fun warpShip(
         shipId: String,
         token: String,
@@ -238,33 +204,6 @@ class FleetService(
     ): SellShipResponseData =
         fleetApi
             .sellCargo(shipId, prepareToken(token), request)
-            .awaitSingle()
-            .data
-
-    suspend fun scanSystems(
-        shipId: String,
-        token: String,
-    ): SystemScanShipResponseData =
-        fleetApi
-            .createShipSystemScan(shipId, prepareToken(token))
-            .awaitSingle()
-            .data
-
-    suspend fun scanSystemsWaypoints(
-        shipId: String,
-        token: String,
-    ): WaypointScanShipResponseData =
-        fleetApi
-            .createShipWaypointScan(shipId, prepareToken(token))
-            .awaitSingle()
-            .data
-
-    suspend fun scanShips(
-        shipId: String,
-        token: String,
-    ): ScanShipResponseData =
-        fleetApi
-            .createShipShipScan(shipId, prepareToken(token))
             .awaitSingle()
             .data
 
@@ -288,35 +227,17 @@ class FleetService(
             .awaitSingle()
             .data
 
-    suspend fun transferCargo(
-        shipId: String,
-        token: String,
-        transferCargoRequest: TransferCargoRequest,
-    ): ShipCargo =
-        fleetApi
-            .transferCargo(shipId, prepareToken(token), transferCargoRequest)
-            .awaitSingle()
-            .data
-            .cargo
-
     suspend fun negotiateContract(
         shipId: String,
         token: String,
     ): Contract =
-        fleetApi
-            .negotiateContract(shipId, prepareToken(token))
-            .awaitSingle()
-            .data
-            .contract
-
-    suspend fun getMounts(
-        shipId: String,
-        token: String,
-    ): List<ShipMount> =
-        fleetApi
-            .getMounts(shipId, prepareToken(token))
-            .awaitSingle()
-            .data
+        operations.changingContracts(token) {
+            fleetApi
+                .negotiateContract(shipId, prepareToken(token))
+                .awaitSingle()
+                .data
+                .contract
+        }
 
     suspend fun installMount(
         shipId: String,
@@ -335,15 +256,6 @@ class FleetService(
     ): RemoveMountResponseData =
         fleetApi
             .removeMount(shipId, prepareToken(token), removeMountRequest)
-            .awaitSingle()
-            .data
-
-    suspend fun getModules(
-        shipId: String,
-        token: String,
-    ): List<ShipModule> =
-        fleetApi
-            .getShipModules(shipId, prepareToken(token))
             .awaitSingle()
             .data
 

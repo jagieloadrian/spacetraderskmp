@@ -8,9 +8,10 @@ import kotlinx.browser.document
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
+    startServices()
     restoreLanguage()
     restoreEffects()
-    ComposeViewport(document.body!!) {
+    ComposeViewport(checkNotNull(document.body) { "The page has no body" }) {
         App()
     }
 }

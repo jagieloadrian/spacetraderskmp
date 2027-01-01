@@ -194,7 +194,7 @@ numbers are estimates, so a strategy tuned here can give other results there.
 | `ST_ACCOUNT_TOKEN` | required | Token that allows the registration of an agent. |
 | `ST_ADMIN_TOKEN` | empty | Turns on `/admin`. Without it the routes do not exist. |
 | `ST_SEED` | `1` | Seed of the universe. |
-| `ST_SYSTEMS` | `50` | Number of systems, at least 10. |
+| `ST_SYSTEMS` | `50` | Number of systems, from 10 to 5000. |
 | `ST_TIME_SCALE` | `1` | Speed of flights, cooldowns and markets. Contract deadlines and the reset use real time. |
 | `ST_RESET_DAYS` | `7` | Days between resets. The local edition uses 365. |
 
@@ -217,7 +217,7 @@ Outside `runLocal` the service reads these environment variables and does not st
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | yes | PostgreSQL connection, `DB_URL` in JDBC form. |
 | `OIDC_ISSUER_URI` | yes | Issuer of the access tokens, for example the Authentik provider. |
 | `OIDC_AUDIENCE` | yes | Expected `aud` claim, the client ID of the app. |
-| `SPACETRADERS_TOKEN_KEY` | yes | 32 random bytes in Base64 (`openssl rand -base64 32`). Encrypts agent tokens. After a change, stored agents cannot be used. |
+| `SPACETRADERS_TOKEN_KEY` | yes | 32 random bytes in Base64 (`openssl rand -base64 32`). Encrypts agent tokens. After a change, stored agents cannot be used until the old key is back. |
 | `SPACETRADERS_ACCOUNT_TOKEN` | no | Needed for `POST /api/register`. |
 | `APP_ACCOUNTTOKENFILE` | no | File where a token entered in the UI is stored. Used by the local edition; without it the UI cannot change the token. |
 | `CORS_ALLOWED_ORIGINS` | no | Comma-separated origins of the web UI. |
@@ -299,7 +299,7 @@ The service reads the `AccountToken` from the `SPACETRADERS_ACCOUNT_TOKEN` envir
 ## Monitoring
 
 The service writes JSON logs in the ECS format; `runLocal` writes plain text. Prometheus reads
-`/actuator/prometheus`, which needs no sign-in and is not reachable through the nginx of the Compose stack:
+`/metrics`, which needs no sign-in and is not reachable through the nginx of the Compose stack:
 
 | Metric | Meaning |
 |--------|---------|

@@ -1,6 +1,8 @@
 spring:
   application:
     name: "SpaceTradersService"
+  lifecycle:
+    timeout-per-shutdown-phase: 10s
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}
@@ -27,6 +29,9 @@ logging:
 management:
   endpoints:
     web:
+      base-path: /
+      path-mapping:
+        prometheus: metrics
       exposure:
         include: health,prometheus
   endpoint:
@@ -34,10 +39,8 @@ management:
       group:
         live:
           include: livenessState
-          additional-path: "server:/health/live"
         ready:
           include: readinessState,db
-          additional-path: "server:/health/ready"
 
 springdoc:
   api-docs:

@@ -5,6 +5,7 @@ import org.mockserver.client.MockServerClient
 import org.mockserver.model.Header
 import org.mockserver.model.HttpRequest.request
 import org.mockserver.model.HttpResponse.response
+import org.mockserver.model.JsonBody.json
 import org.mockserver.verify.VerificationTimes
 import org.springframework.core.io.ClassPathResource
 
@@ -16,9 +17,11 @@ fun MockServerClient.verifyMockServerRequest(
     method: String,
     path: String,
     times: Int,
+    body: String? = null,
 ) {
+    val expected = request().withMethod(method).withPath(path)
     this.verify(
-        request().withMethod(method).withPath(path),
+        if (body == null) expected else expected.withBody(json(body)),
         VerificationTimes.exactly(times),
     )
 }

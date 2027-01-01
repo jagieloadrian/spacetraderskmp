@@ -3,6 +3,7 @@ package com.anjo.spacetraders.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.anjo.spacetraders.announceLanguage
 import com.anjo.spacetraders.loadSetting
 import com.anjo.spacetraders.saveSetting
 import com.anjo.spacetraders.systemLanguage
@@ -44,7 +45,7 @@ enum class Language(
 
     private fun argument(value: String): String {
         CREDITS.matchEntire(value)?.let { return credits(it.groupValues[1].toLong()) }
-        return symbol(value)?.replaceFirstChar(Char::lowercase) ?: value
+        return symbol(value)?.replaceFirstChar(Char::lowercase) ?: gameMessage(value)
     }
 
     companion object {
@@ -57,10 +58,12 @@ var language by mutableStateOf(Language.ENGLISH)
 
 fun restoreLanguage() {
     language = Language.ofCode(loadSetting(LANGUAGE_SETTING)) ?: Language.ofCode(systemLanguage()) ?: Language.ENGLISH
+    announceLanguage(language.code)
 }
 
 fun chooseLanguage(chosen: Language) {
     language = chosen
+    announceLanguage(chosen.code)
     saveSetting(LANGUAGE_SETTING, chosen.code)
 }
 

@@ -3,23 +3,19 @@ package com.anjo.spacetraders
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.anjo.spacetraders.api.GameApi
-import com.anjo.spacetraders.api.jsonDefaults
-import com.anjo.spacetraders.auth.OidcClient
 import com.anjo.spacetraders.auth.Session
 import com.anjo.spacetraders.presentation.LoginScreen
 import com.anjo.spacetraders.presentation.LoginViewModel
 import com.anjo.spacetraders.presentation.SplashScreen
 import com.anjo.spacetraders.ui.SpaceBackdrop
 import com.anjo.spacetraders.ui.SpaceTradersTheme
-import io.ktor.client.HttpClient
 import kotlinx.serialization.Serializable
+import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 @Serializable
 data object SplashRoute
@@ -30,35 +26,23 @@ data object LoginRoute
 @Serializable
 data object MainRoute
 
-class AppServices(
-    val session: Session,
-    val api: GameApi,
-)
-
-fun createServices(): AppServices {
-    val http = HttpClient { jsonDefaults() }
-    val oidc =
-        BuildKonfig.oidcIssuer
-            .takeIf { it.isNotBlank() }
-            ?.let { OidcClient(http, it, BuildKonfig.oidcClientId) }
-    val session = Session(oidc, signInBrowser())
-    return AppServices(session, GameApi(http, BuildKonfig.backendUrl.ifBlank { sameOriginUrl }, session))
-}
-
 @Composable
-fun App(services: AppServices = remember { createServices() }) {
+fun App(session: Session = koinInject()) {
     SpaceTradersTheme {
         SpaceBackdrop {
             val navigation = rememberNavController()
-            val signedIn by services.session.signedIn.collectAsStateWithLifecycle()
-            val login = viewModel { LoginViewModel(services.session) }
+            val signedIn by session.signedIn.collectAsStateWithLifecycle()
+            val login = koinViewModel<LoginViewModel>()
 
             LaunchedEffect(Unit) { login.resume() }
             NavHost(navigation, startDestination = SplashRoute) {
                 composable<SplashRoute> {
                     SplashScreen(
                         onFinished = {
-                            navigation.navigate(LoginRoute) { popUpTo(SplashRoute) { inclusive = true } }
+                            navigation.navigate(LoginRoute) {
+                                popUpTo(SplashRoute) { inclusive = true }
+                                launchSingleTop = true
+                            }
                         },
                     )
                 }
@@ -67,13 +51,13 @@ fun App(services: AppServices = remember { createServices() }) {
                     LaunchedEffect(signedIn) {
                         if (signedIn) navigation.navigate(MainRoute) { popUpTo(LoginRoute) { inclusive = true } }
                     }
-                    LoginScreen(state, login.requiresAccount, login::signIn)
+                    LoginScreen(state, login.requiresAccount, login::signIn, login::cancel)
                 }
                 composable<MainRoute> {
                     LaunchedEffect(signedIn) {
                         if (!signedIn) navigation.navigate(LoginRoute) { popUpTo(MainRoute) { inclusive = true } }
                     }
-                    MainNavigation(services.api)
+                    MainNavigation()
                 }
             }
         }

@@ -17,6 +17,7 @@ import com.anjo.spacetradersservice.generated.models.SurveyDeposit
 import com.anjo.spacetradersservice.generated.models.SurveyShipResponseData
 import com.anjo.spacetradersservice.generated.models.TradeSymbol
 import com.anjo.spacetradersservice.service.MarketPriceService
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.mockk.coEvery
@@ -26,6 +27,8 @@ import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.springframework.http.HttpHeaders
+import org.springframework.web.reactive.function.client.WebClientResponseException
 import java.time.Instant
 import java.time.OffsetDateTime
 import kotlin.time.Duration.Companion.seconds
@@ -52,12 +55,14 @@ class RoutinesTest {
     @Test
     fun `should fly to the engineered asteroid when the hold is empty`() =
         runTest {
+            // when & then
             mining.step(ship(at = ORE_MARKET), TOKEN).status shouldBe "travel $ASTEROID"
         }
 
     @Test
     fun `should wait when the ship is on cooldown`() =
         runTest {
+            // when & then
             mining.step(ship(cooldown = 40), TOKEN).wait shouldBe 41.seconds
             coVerify(exactly = 0) { operations.extract(any(), TOKEN) }
         }
@@ -81,6 +86,39 @@ class RoutinesTest {
             surveyed.wait shouldBe 61.seconds
             mined.status shouldContain "Extracted 5 IRON_ORE"
             coVerify(exactly = 1) { operations.survey(miner, TOKEN) }
+        }
+
+    @Test
+    fun `should keep the other surveys when one of them is refused`() =
+        runTest {
+            // given
+            val miner = ship(mounts = listOf(ShipMount.Symbol.MOUNT_MINING_LASER_I, ShipMount.Symbol.MOUNT_SURVEYOR_I))
+            val (used, other) = listOf(survey("used", "IRON_ORE"), survey("other", "IRON_ORE"))
+            coEvery { operations.survey(miner, TOKEN) } returns SurveyShipResponseData(Cooldown("SHIP-1", 60, 60), listOf(used, other))
+            coEvery { operations.extract(miner, used, TOKEN) } throws
+                WebClientResponseException.create(409, "Conflict", HttpHeaders(), ByteArray(0), null)
+            mining.step(miner, TOKEN)
+            shouldThrow<WebClientResponseException> { mining.step(miner, TOKEN) }
+
+            // when
+            mining.step(miner, TOKEN)
+
+            // then
+            coVerify(exactly = 1) { operations.extract(miner, other, TOKEN) }
+        }
+
+    @Test
+    fun `should name the full hold when equipment leaves no space for the contract`() =
+        runTest {
+            // given
+            coEvery { operations.contracts(TOKEN) } returns listOf(contract(good = "IRON"))
+            coEvery { operations.market(IRON_MARKET, TOKEN) } returns market(IRON_MARKET, offers = listOf(offer("IRON", 50, 49)))
+
+            // when
+            val step = contracts.step(ship(at = IRON_MARKET, cargo = mapOf("MODULE_CARGO_HOLD_I" to 40)), TOKEN)
+
+            // then
+            step.status shouldBe "The hold is full of equipment"
         }
 
     @Test
@@ -170,6 +208,7 @@ class RoutinesTest {
     @Test
     fun `should negotiate at the headquarters when no contract is left`() =
         runTest {
+            // when & then
             contracts.step(ship(), TOKEN).status shouldBe "travel $IRON_MARKET"
             contracts.step(ship(at = IRON_MARKET), TOKEN)
             coVerify { operations.negotiate(any(), TOKEN) }
@@ -308,6 +347,7 @@ class RoutinesTest {
     @Test
     fun `should go on mining when the unsellable good leaves space`() =
         runTest {
+            // when & then
             mining.step(ship(at = ORE_MARKET, cargo = mapOf("FOOD" to 5)), TOKEN).status shouldBe "travel $ASTEROID"
         }
 
@@ -332,6 +372,39 @@ class RoutinesTest {
         // then
         bestRoute(known, map, ORE_MARKET, capacity = 40, budget = 100_000) shouldBe null
     }
+
+    @Test
+    fun `should leave equipment out of the routes when it promises a profit`() {
+        // given
+        val known = listOf(price(ORE_MARKET, "MOUNT_SURVEYOR_I", 100, 90), price(IRON_MARKET, "MOUNT_SURVEYOR_I", 9_000, 8_000))
+
+        // then
+        bestRoute(known, map, ORE_MARKET, capacity = 40, budget = 100_000) shouldBe null
+    }
+
+    @Test
+    fun `should wait before buying when the contract belongs to another system`() =
+        runTest {
+            // given
+            coEvery { operations.contracts(TOKEN) } returns listOf(contract(good = "IRON", destination = OTHER_MARKET))
+
+            // when
+            val step = contracts.step(ship(at = IRON_MARKET), TOKEN)
+
+            // then
+            step.status shouldBe "The contract needs a ship in the system X1-U"
+            coVerify(exactly = 0) { operations.buy(any(), any(), any(), TOKEN) }
+        }
+
+    @Test
+    fun `should sell the ore when its contract belongs to another system`() =
+        runTest {
+            // given
+            coEvery { operations.contracts(TOKEN) } returns listOf(contract(destination = OTHER_MARKET))
+
+            // when & then
+            mining.step(ship(cargo = mapOf("IRON_ORE" to 40)), TOKEN).status shouldBe "travel $ORE_MARKET"
+        }
 
     private fun sellerOf(good: String): TradingPost {
         val waypoint = map.waypoints.first { it.symbol == IRON_MARKET }

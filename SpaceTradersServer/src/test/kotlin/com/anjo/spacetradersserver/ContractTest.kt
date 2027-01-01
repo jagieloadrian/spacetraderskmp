@@ -1,5 +1,10 @@
 package com.anjo.spacetradersserver
 
+import com.anjo.spacetradersserver.model.Cargo
+import com.anjo.spacetradersserver.model.Contract
+import com.anjo.spacetradersserver.model.Fuel
+import com.anjo.spacetradersserver.model.NavStatus
+import com.anjo.spacetradersserver.model.Survey
 import io.kotest.assertions.withClue
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
@@ -19,6 +24,7 @@ class ContractTest {
     @Test
     fun `should match the specification when every operation is called`() =
         playing {
+            // given
             val registered = register()
             val contract = registered.read<Contract>("contract")
             val waypoints = home()
@@ -29,6 +35,7 @@ class ContractTest {
             val command = "/my/ships/TESTER-1"
             world.play { earn("TESTER", 5_000_000) }
 
+            // when & then
             listOf(
                 "",
                 "/systems",
@@ -100,13 +107,13 @@ class ContractTest {
             read("$command/cooldown")
             clock.advance(1.hours)
             succeed("$command/extract")
-            place("TESTER-1", waypoints.first { it.type == "GAS_GIANT" }.symbol, "IN_ORBIT")
+            place("TESTER-1", waypoints.first { it.type == "GAS_GIANT" }.symbol, NavStatus.IN_ORBIT)
             succeed("$command/siphon")
             listOf("systems", "waypoints", "ships").forEach {
                 clock.advance(1.hours)
                 succeed("$command/scan/$it")
             }
-            place("TESTER-1", asteroid, "IN_ORBIT")
+            place("TESTER-1", asteroid, NavStatus.IN_ORBIT)
             succeed("$command/dock")
             succeed("$command/refuel")
 
@@ -138,7 +145,7 @@ class ContractTest {
 
     private suspend fun TestGame.refineChartAndWarp(command: String) {
         val uncharted = world.play { all(Kinds.waypoint).values.first { it.waypoint.chart == null }.waypoint }
-        place("TESTER-1", uncharted.symbol, "IN_ORBIT")
+        place("TESTER-1", uncharted.symbol, NavStatus.IN_ORBIT)
         change("TESTER-1") { ship ->
             val extra = listOf("MODULE_ORE_REFINERY_I", "MODULE_WARP_DRIVE_I", "MODULE_CARGO_HOLD_III").map { Catalog.modules.getValue(it) }
             ship.copy(modules = ship.modules + extra, cargo = Cargo(120), fuel = Fuel(9000, 9000)).load("IRON_ORE", 100)

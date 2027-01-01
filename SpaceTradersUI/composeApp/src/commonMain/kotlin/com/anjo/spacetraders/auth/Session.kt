@@ -1,10 +1,12 @@
 package com.anjo.spacetraders.auth
 
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -69,13 +71,22 @@ class Session(
             tokens?.accessToken
         }
 
+    suspend fun renewedToken(refused: String): String? =
+        lock.withLock {
+            tokens?.takeIf { it.accessToken == refused }?.let { refresh(it) }
+            tokens?.accessToken?.takeIf { it != refused }
+        }
+
     private suspend fun refresh(current: Tokens) {
         val refreshToken = current.refreshToken
         if (oidc == null || refreshToken == null) return signOut()
         try {
-            store(oidc.refresh(refreshToken))
+            withContext(NonCancellable) {
+                val received = oidc.refresh(refreshToken)
+                if (tokens === current) store(received)
+            }
         } catch (_: SignInException) {
-            signOut()
+            if (tokens === current) signOut()
         }
     }
 

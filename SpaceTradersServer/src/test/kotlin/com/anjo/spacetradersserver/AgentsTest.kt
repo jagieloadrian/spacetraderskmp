@@ -1,5 +1,13 @@
 package com.anjo.spacetradersserver
 
+import com.anjo.spacetradersserver.model.Agent
+import com.anjo.spacetradersserver.model.Contract
+import com.anjo.spacetradersserver.model.Faction
+import com.anjo.spacetradersserver.model.Meta
+import com.anjo.spacetradersserver.model.NavStatus
+import com.anjo.spacetradersserver.model.Ship
+import com.anjo.spacetradersserver.model.StarSystem
+import com.anjo.spacetradersserver.model.TradeType
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.longs.shouldBeGreaterThan
@@ -8,6 +16,7 @@ import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import org.junit.jupiter.api.Test
+import kotlin.random.Random
 import kotlin.time.Duration.Companion.days
 
 class AgentsTest {
@@ -74,9 +83,31 @@ class AgentsTest {
         }
 
     @Test
+    fun `should save the reset when the first request after it is refused`() {
+        // given
+        val store = MemoryDocuments()
+        playing(store = store) {
+            register()
+            val oldReset = world.play { game.resetId }
+            clock.advance(8.days)
+
+            // when
+            get("/my/agent").errorCode shouldBe 4113
+
+            // then
+            val restarted = World(store, Settings(seed = 7, accountToken = ACCOUNT, systems = 20), MovableClock(), Random(1))
+            restarted.start()
+            restarted.play { game.resetId } shouldNotBe oldReset
+        }
+    }
+
+    @Test
     fun `should keep the game when the server restarts`() {
+        // given
         val store = MemoryDocuments()
         var token: String? = null
+
+        // when & then
         playing(store = store) {
             register()
             post("/my/ships/TESTER-1/orbit").status shouldBe 200
@@ -85,15 +116,20 @@ class AgentsTest {
         }
         playing(store = store) {
             this.token = token
-            ship("TESTER-1").nav.status shouldBe "IN_ORBIT"
+            ship("TESTER-1").nav.status shouldBe NavStatus.IN_ORBIT
         }
     }
 
     @Test
     fun `should build the same universe when the seed is the same`() {
+        // given
         val now = MovableClock().now()
+
+        // when
         val first = generateUniverse(3, 30, now)
         val second = generateUniverse(3, 30, now)
+
+        // then
         first.waypoints shouldBe second.waypoints
         first.gates shouldBe second.gates
         first.waypoints shouldNotBe generateUniverse(4, 30, now).waypoints
@@ -101,6 +137,7 @@ class AgentsTest {
 
     @Test
     fun `should make every system playable when the seed changes`() {
+        // when & then
         repeat(200) { seed ->
             val universe = generateUniverse(seed.toLong(), 20, MovableClock().now())
             val symbols = universe.waypoints.map { it.symbol }
@@ -114,8 +151,8 @@ class AgentsTest {
                 val sold = universe.shipyards.filterKeys { it.startsWith("$home-") }.flatMap { it.value.types }
                 sold.toSet() shouldBe Catalog.ships.keys
                 val offers = universe.markets.filterKeys { it.startsWith("$home-") }.flatMap { (_, market) -> market.goods }
-                offers.count { it.type == "EXPORT" && it.symbol == "IRON" }.toLong() shouldBeGreaterThan 0
-                offers.count { it.type == "IMPORT" && it.symbol == "IRON_ORE" }.toLong() shouldBeGreaterThan 0
+                offers.count { it.type == TradeType.EXPORT && it.symbol == "IRON" }.toLong() shouldBeGreaterThan 0
+                offers.count { it.type == TradeType.IMPORT && it.symbol == "IRON_ORE" }.toLong() shouldBeGreaterThan 0
             }
         }
     }
@@ -123,8 +160,11 @@ class AgentsTest {
     @Test
     fun `should split the list into pages when a limit is given`() =
         playing {
+            // when
             val first = get("/systems?limit=12&page=1")
             val second = get("/systems?limit=12&page=2")
+
+            // then
             first.read<List<StarSystem>>() shouldHaveSize 12
             second.read<List<StarSystem>>() shouldHaveSize 8
             gameJson.decodeFromString<Meta>(second.json.getValue("meta").toString()) shouldBe Meta(20, 2, 12)

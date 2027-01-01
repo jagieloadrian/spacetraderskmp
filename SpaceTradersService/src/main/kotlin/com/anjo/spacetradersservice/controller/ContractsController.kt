@@ -16,19 +16,13 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @RequestMapping("/api/contracts")
 class ContractsController(
-    val contractsService: ContractsService,
+    private val contractsService: ContractsService,
 ) {
     @GetMapping
     suspend fun getMyContracts(
         @AgentToken token: String,
         @RequestParam(required = false) page: Int = 1,
     ): ContractsResponse = contractsService.getMyContracts(token, page)
-
-    @GetMapping("/{contractId}")
-    suspend fun getMyContract(
-        @PathVariable contractId: String,
-        @AgentToken token: String,
-    ): Contract = contractsService.getMyContract(contractId, token)
 
     @PostMapping("/{contractId}/accept")
     suspend fun acceptNewContract(

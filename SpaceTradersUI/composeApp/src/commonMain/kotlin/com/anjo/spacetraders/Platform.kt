@@ -9,6 +9,8 @@ expect fun signInBrowser(): SignInBrowser
 
 expect fun systemLanguage(): String
 
+expect fun announceLanguage(code: String)
+
 expect fun prefersReducedMotion(): Boolean
 
 expect fun loadSetting(key: String): String?

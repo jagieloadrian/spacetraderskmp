@@ -7,6 +7,7 @@ import com.anjo.spacetraders.auth.AuthorizationCallback
 import com.anjo.spacetraders.auth.PendingSignIn
 import com.anjo.spacetraders.auth.SignInBrowser
 import io.ktor.http.parseQueryString
+import kotlinx.browser.document
 import kotlinx.browser.localStorage
 import kotlinx.browser.sessionStorage
 import kotlinx.browser.window
@@ -23,6 +24,10 @@ actual suspend fun bindHistory(navigation: NavController) = navigation.bindToBro
 actual fun goBack(navigation: NavController) = window.history.back()
 
 actual fun systemLanguage(): String = window.navigator.language.substringBefore('-')
+
+actual fun announceLanguage(code: String) {
+    document.documentElement?.setAttribute("lang", code)
+}
 
 actual fun prefersReducedMotion() = window.matchMedia("(prefers-reduced-motion: reduce)").matches
 

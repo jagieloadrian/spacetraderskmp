@@ -24,6 +24,7 @@ import com.anjo.spacetradersservice.generated.models.ShipRegistration
 import com.anjo.spacetradersservice.generated.models.ShipRequirements
 import com.anjo.spacetradersservice.generated.models.ShipRole
 import com.anjo.spacetradersservice.generated.models.WaypointType
+import com.anjo.spacetradersservice.model.dto.RegisterAgentRequest
 import com.anjo.spacetradersservice.model.dto.RegistrationResult
 import com.anjo.spacetradersservice.service.RegisterService
 import io.kotest.matchers.shouldBe
@@ -46,7 +47,7 @@ class RegisterControllerTest {
     lateinit var registerController: RegisterController
 
     @Test
-    fun `given registerRequest when registerNewUser then return RegisterResponseData`(): Unit =
+    fun `should return the agent when registerNewUser is called`(): Unit =
         runTest {
             // given
             val agent =
@@ -162,7 +163,7 @@ class RegisterControllerTest {
             coEvery { registerService.registerNewUser(registerRequest, "sub") } returns expected
 
             // when
-            val actual = registerController.register(registerRequest) { "sub" }
+            val actual = registerController.register(RegisterAgentRequest(FactionSymbol.CULT, "symbol", "email@example.com")) { "sub" }
             testScheduler.advanceUntilIdle()
 
             // then

@@ -12,7 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -28,8 +27,10 @@ import com.anjo.spacetraders.api.Ship
 import com.anjo.spacetraders.api.SystemWaypoint
 import com.anjo.spacetraders.api.Trait
 import com.anjo.spacetraders.api.Waypoint
+import com.anjo.spacetraders.ui.ARRIVAL_CHECK
 import com.anjo.spacetraders.ui.Accent
 import com.anjo.spacetraders.ui.ActionRow
+import com.anjo.spacetraders.ui.ChoiceChip
 import com.anjo.spacetraders.ui.ItemRow
 import com.anjo.spacetraders.ui.Loadable
 import com.anjo.spacetraders.ui.LoadableContent
@@ -113,7 +114,10 @@ fun SystemContent(
         LaunchedEffect(arrival) {
             if (arrival != null) {
                 delay((arrival - clock.now()).coerceAtLeast(Duration.ZERO) + 1.seconds)
-                actions.refresh()
+                while (true) {
+                    actions.poll().join()
+                    delay(ARRIVAL_CHECK)
+                }
             }
         }
 
@@ -140,7 +144,7 @@ fun SystemContent(
         Column {
             Box(Modifier.padding(horizontal = Spacing.medium)) {
                 ActionRow {
-                    MapFilter.entries.forEach { FilterChip(it == filter, { filter = it }, { Text(it.label()) }) }
+                    MapFilter.entries.forEach { ChoiceChip(it.label(), it == filter) { filter = it } }
                     if (current.fleet.isNotEmpty()) FilledTonalButton(onClick = ::findShip) { Text(tr("Find my ship")) }
                     OutlinedButton(onClick = onOpenGalaxy) { Text(tr("Show the galaxy")) }
                 }

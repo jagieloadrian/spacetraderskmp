@@ -3,10 +3,13 @@ package com.anjo.spacetradersservice.automation
 import com.anjo.spacetradersservice.generated.models.Contract
 import com.anjo.spacetradersservice.generated.models.ContractDeliverGood
 import com.anjo.spacetradersservice.generated.models.Ship
+import com.anjo.spacetradersservice.utils.systemOf
 import org.springframework.stereotype.Component
 import java.time.OffsetDateTime
 
 val ContractDeliverGood.unitsLeft: Int get() = unitsRequired - unitsFulfilled
+
+fun ContractDeliverGood.isWithinReachOf(ship: Ship): Boolean = systemOf(destinationSymbol) == ship.nav.systemSymbol
 
 fun Contract.openDelivery(): ContractDeliverGood? = terms.deliver.orEmpty().firstOrNull { it.unitsLeft > 0 }
 
@@ -17,6 +20,11 @@ class ContractDesk(
     fun active(contracts: List<Contract>): Contract? =
         contracts.firstOrNull { it.accepted && !it.fulfilled && it.terms.deadline.isAfter(OffsetDateTime.now()) }
 
+    suspend fun wantedGood(
+        ship: Ship,
+        token: String,
+    ): String? = active(operations.contracts(token))?.openDelivery()?.takeIf { it.isWithinReachOf(ship) }?.tradeSymbol
+
     suspend fun deliverCarried(
         ship: Ship,
         token: String,
@@ -25,7 +33,7 @@ class ContractDesk(
         val delivery =
             contract.terms.deliver
                 .orEmpty()
-                .firstOrNull { it.unitsLeft > 0 && ship.unitsOf(it.tradeSymbol) > 0 }
+                .firstOrNull { it.unitsLeft > 0 && it.isWithinReachOf(ship) && ship.unitsOf(it.tradeSymbol) > 0 }
         return delivery?.let { deliver(ship, contract, it, token) }
     }
 

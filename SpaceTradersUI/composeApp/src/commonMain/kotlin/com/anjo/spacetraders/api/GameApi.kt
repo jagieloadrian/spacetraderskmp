@@ -34,7 +34,6 @@ import kotlinx.serialization.json.JsonObject
 class ApiException(
     message: String,
     val status: Int? = null,
-    val gameErrorCode: Int? = null,
 ) : Exception(message)
 
 fun HttpClientConfig<*>.jsonDefaults() {
@@ -268,15 +267,9 @@ class GameApi(
         val response =
             try {
                 val token = session.accessToken()
-                http.request {
-                    this.method = method
-                    url {
-                        takeFrom(baseUrl)
-                        appendPathSegments(listOf("api") + path)
-                    }
-                    token?.let(::bearerAuth)
-                    configure()
-                }
+                val first = request(method, path, token, configure)
+                val renewed = token?.takeIf { first.status == HttpStatusCode.Unauthorized }?.let { session.renewedToken(it) }
+                if (renewed == null) first else request(method, path, renewed, configure)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -290,6 +283,21 @@ class GameApi(
         throw response.toException()
     }
 
+    private suspend fun request(
+        method: HttpMethod,
+        path: List<String>,
+        token: String?,
+        configure: HttpRequestBuilder.() -> Unit,
+    ) = http.request {
+        this.method = method
+        url {
+            takeFrom(baseUrl)
+            appendPathSegments(listOf("api") + path)
+        }
+        token?.let(::bearerAuth)
+        configure()
+    }
+
     private suspend fun HttpResponse.toException(): ApiException {
         val error =
             try {
@@ -297,8 +305,8 @@ class GameApi(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                ApiError(tr("The server answered with status {0}", status.value), status.value)
+                ApiError(tr("The server answered with status {0}", status.value))
             }
-        return ApiException(trGame(error.errorMessage), status.value, error.gameErrorCode)
+        return ApiException((listOf(error.message) + error.details).joinToString(": ", transform = ::trGame), status.value)
     }
 }

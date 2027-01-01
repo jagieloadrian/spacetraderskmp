@@ -1,6 +1,9 @@
 package com.anjo.spacetradersservice.controller
 
+import com.anjo.spacetradersservice.model.dto.AccountTokenRequest
+import com.anjo.spacetradersservice.model.dto.AccountTokenState
 import com.anjo.spacetradersservice.service.AccountTokenService
+import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PutMapping
@@ -8,15 +11,6 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
-
-class AccountTokenRequest(
-    val token: String,
-)
-
-data class AccountTokenState(
-    val configured: Boolean,
-    val editable: Boolean,
-)
 
 @RestController
 @RequestMapping("/api/account-token")
@@ -29,7 +23,7 @@ class AccountTokenController(
     @PutMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     suspend fun save(
-        @RequestBody request: AccountTokenRequest,
+        @Valid @RequestBody request: AccountTokenRequest,
     ) {
         accountTokenService.save(request.token.trim())
     }

@@ -32,6 +32,8 @@ private val settings = Preferences.userRoot().node("com/anjo/spacetraders")
 
 actual fun systemLanguage(): String = Locale.getDefault().language
 
+actual fun announceLanguage(code: String) = Unit
+
 actual fun prefersReducedMotion() = false
 
 actual fun loadSetting(key: String): String? = settings.get(key, null)
@@ -58,11 +60,18 @@ class LoopbackBrowser(
             val server = HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), port), 0)
             server.createContext(CALLBACK_PATH) { exchange ->
                 val query = parseQueryString(exchange.requestURI.rawQuery.orEmpty())
-                val page = tr("Signed in. You can close this tab and return to Space Traders.").encodeToByteArray()
+                val isOwn = query["state"] == pending.state
+                val text =
+                    if (isOwn && query["code"] != null) {
+                        tr("Signed in. You can close this tab and return to Space Traders.")
+                    } else {
+                        tr("The sign-in did not succeed. Return to Space Traders and try again.")
+                    }
+                val page = text.encodeToByteArray()
                 exchange.responseHeaders.add("Content-Type", "text/plain; charset=utf-8")
                 exchange.sendResponseHeaders(200, page.size.toLong())
                 exchange.responseBody.use { it.write(page) }
-                if (query["state"] == pending.state) {
+                if (isOwn) {
                     received.complete(AuthorizationCallback(query["code"], query["state"], query["error"]))
                 }
             }

@@ -37,7 +37,7 @@ class RefiningRoutine(
         if (products.isEmpty() || ship.cargo.capacity < BATCH) {
             return BotStep("The ship needs a refinery and a hold for $BATCH units", IDLE_WAIT)
         }
-        val ordered = contracts.active(operations.contracts(token))?.openDelivery()?.tradeSymbol
+        val ordered = contracts.wantedGood(ship, token)
         val usable = products.filter { it.input != ordered }
         usable.firstOrNull { ship.unitsOf(it.input) >= BATCH }?.let { return refine(ship, it, token) }
         return when {

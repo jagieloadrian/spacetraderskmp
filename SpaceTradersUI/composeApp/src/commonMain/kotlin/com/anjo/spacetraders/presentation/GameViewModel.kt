@@ -24,8 +24,13 @@ suspend fun GameApi.ensureDocked(ship: Ship) {
     if (!ship.nav.isDocked) dock(ship.symbol)
 }
 
+private const val NOT_FOUND = 404
+
+val ApiException.isNotFound get() = status == NOT_FOUND
+
 abstract class GameViewModel : ViewModel() {
     private val mutableBusy = MutableStateFlow(false)
+    private val loads = mutableMapOf<Any, Job>()
     private val messageChannel = Channel<String>(Channel.BUFFERED)
 
     val busy: StateFlow<Boolean> = mutableBusy.asStateFlow()
@@ -33,17 +38,25 @@ abstract class GameViewModel : ViewModel() {
 
     protected fun <T> load(
         target: MutableStateFlow<Loadable<T>>,
+        isQuiet: Boolean = false,
         fetch: suspend () -> T,
-    ): Job =
-        viewModelScope.launch {
-            if (target.value is Loadable.Failed) target.value = Loadable.Loading
-            target.value =
+    ): Job {
+        loads[target]?.cancel()
+        val job =
+            viewModelScope.launch {
+                if (target.value is Loadable.Failed) target.value = Loadable.Loading
                 try {
-                    Loadable.Ready(fetch())
+                    target.value = Loadable.Ready(fetch())
                 } catch (e: ApiException) {
-                    Loadable.Failed(e.message.orEmpty())
+                    when {
+                        target.value !is Loadable.Ready || e.isNotFound -> target.value = Loadable.Failed(e.message.orEmpty())
+                        !isQuiet -> report(e.message.orEmpty())
+                    }
                 }
-        }
+            }
+        loads[target] = job
+        return job
+    }
 
     protected suspend fun report(message: String) = messageChannel.send(message)
 

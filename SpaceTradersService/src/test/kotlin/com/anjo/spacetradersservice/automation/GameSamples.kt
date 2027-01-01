@@ -108,6 +108,7 @@ object GameSamples {
         fulfilledUnits: Int = 0,
         accepted: Boolean = true,
         payment: Int = 10_000,
+        destination: String = ORE_MARKET,
     ) = Contract(
         id = "contract",
         factionSymbol = "COSMIC",
@@ -116,7 +117,7 @@ object GameSamples {
             ContractTerms(
                 OffsetDateTime.now().plusDays(2),
                 ContractPayment(1_000, payment),
-                listOf(ContractDeliverGood(good, ORE_MARKET, required, fulfilledUnits)),
+                listOf(ContractDeliverGood(good, destination, required, fulfilledUnits)),
             ),
         accepted = accepted,
         fulfilled = false,

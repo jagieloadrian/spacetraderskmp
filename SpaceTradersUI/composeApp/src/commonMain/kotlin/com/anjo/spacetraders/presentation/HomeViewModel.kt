@@ -15,6 +15,7 @@ import com.anjo.spacetraders.ui.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.koin.core.annotation.KoinViewModel
 import kotlin.time.Clock
 import kotlin.time.Instant
 
@@ -42,13 +43,16 @@ fun callsignError(callsign: String): String? =
         else -> null
     }
 
+val Contract.nextDeadline get() = if (accepted) terms.deadline else deadlineToAccept ?: terms.deadline
+
 fun currentContract(
     contracts: List<Contract>,
     now: Instant,
 ) = contracts
-    .filter { !it.fulfilled && it.terms.deadline > now }
+    .filter { !it.fulfilled && it.terms.deadline > now && it.nextDeadline > now }
     .maxByOrNull { it.accepted }
 
+@KoinViewModel
 class HomeViewModel(
     private val api: GameApi,
 ) : GameViewModel() {
@@ -63,6 +67,11 @@ class HomeViewModel(
     fun refresh() {
         load(mutableStatus) { api.status() }
         loadPlayer()
+    }
+
+    fun follow(agent: String?) {
+        val shown = (mutablePlayer.value as? Loadable.Ready)?.value ?: return
+        if ((shown as? Player.Registered)?.agent?.symbol != agent) refresh()
     }
 
     fun register(

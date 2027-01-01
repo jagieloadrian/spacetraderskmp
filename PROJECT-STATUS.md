@@ -1,5 +1,51 @@
 # Project status
 
+## Completed (2027-01-01, third review round, branch `feature-15/standards`)
+
+- The service, the server and the UI were reviewed again against the coding standards. Bugs got a test that failed first where a test can show them.
+- Server: selling and buying back exchange goods no longer earns credits; the progress is read again after a failed save; a request body has at most 64 KB; a waypoint under a wrong system is 404.
+- Service: a bot keeps running when a change cannot be saved; an answer of the game that breaks off is 502; a reset in progress is 503; no `runBlocking` is left.
+- UI: the side panel opens the right ship and place, a refused token is refreshed once before signing out, Home and the market follow a reset and an arrival, expired contracts offer no actions.
+- UI: Enter confirms the dialogs, the maps have zoom buttons, a screen reader tells whether animations are on. Without animations the intro is skipped.
+- Compose: the game waits until its server is ready; the developer database listens only on `localhost`.
+- Decision: the map reads the places again only with the refresh button, because every read costs several game requests.
+- The caches of the service forget a key whose load failed. A bot starts only for a ship that the game knows, which costs one more game request.
+- The images of still bodies are limited by their memory (8 million pixels) instead of their number, so a large system is not drawn again in every frame.
+
+## Completed (2027-01-01, second review round and icon, branch `feature-15/standards`)
+
+- All findings of the second review round are fixed, each bug with a test that failed first.
+- Service: old prices are removed only after the game accepted a registration in a new reset; manual contract actions refresh the contract cache of the bots; secret files are readable only by their owner.
+- UI: a lost ship or place shows an error instead of old data, the galaxy reloads after a reset, signing out during a token refresh stays signed out.
+- The UI build fails below 80 % of lines or 75 % of branches too. Serializable models are not counted, because their branches are generated.
+- The web page, the desktop window and the installers have an icon. The source is `favicon.svg`; `app_icon.png`, `icon.ico` and `icon.icns` are made from it by hand.
+- The homelab release is removed, no deployment there is planned.
+- Decision: a stored token that cannot be read is an error, not "no agent". Registering again waits for the old key or the next reset.
+- Decision: background refreshes do not report errors, only the player's own actions do.
+- Decision: the Gradle build cache is on, the configuration cache is off, because Jib and the Kotlin webpack task do not support it.
+
+## Completed (2027-01-01, fixes after the review, branch `feature-15/standards`)
+
+- The service and the server answer errors with one body: `error`, `message`, `details`. Metrics are at `/metrics`, readiness checks the database.
+- Stored entities have versions (`V3__add_entity_versions.sql`), so a slow bot step cannot overwrite a newer change. Old data stays readable.
+- The server keeps a reset after a restart and reports a lost database instead of losing progress. Routes, models and validation have their own files.
+- Kover fails the build of the service and the server below 80 % of lines or 75 % of branches.
+- The UI keeps the last data when a refresh fails, stays signed in when the identity provider is down for a moment, and a sign-in can be cancelled.
+- Buttons and field borders have a contrast of at least 3:1, a selected chip has a check mark, titles shrink instead of breaking at 200 % text size.
+- Decision: only a dark theme, because the game plays in space.
+- Decision: `FleetService` and `ShipOperations` both call the game client. One serves the player's requests, the other plans the steps of a bot.
+- Decision: a contract bot compares prices with the whole payment, including the part already paid, so it finishes accepted contracts.
+
+## Completed (2027-01-01, coding standards, branch `feature-15/standards`)
+
+- Every test written for this project since roadmap phase 0 has given, when and then markers. No `!!`, `Thread.sleep` or `runBlocking` is left.
+- The service and the server log through kotlin-logging. Warnings are errors in the service too, except deprecations in the generated client.
+- Every screen and shared component has a `@Preview` in `desktopDev`, which is not shipped with the game. The screenshot tests render the same previews. There is no light preview, because the game has only a dark theme.
+- The UI gets its services and view models from Koin with the Koin Compiler Plugin 1.3.0-Beta1, because no stable version supports Kotlin 2.5.0. Move to 1.3.0 when it is out.
+- All service tests have names with "should". The empty context test is gone, because every integration test starts the context.
+- The squash commit of PR #2 was rewritten locally without `Co-Authored-By` lines and with a Conventional Commits title. It still needs a force push to `main`.
+- Open: the job `image` on `main` fails at "Publish to GHCR". The same build and push work with a local registry, so check the access of the package.
+
 ## Completed (2026-12-31, package for players, branch `feature-14/roadmap`)
 
 - A release has `space-traders-game.zip` with start and stop scripts for Windows, macOS and Linux and a `README.txt` in Polish and English.
@@ -163,9 +209,8 @@
 - The sign-in without a password lives in the source set `local` and only in the image `spacetraders-local`. The server image does not contain it.
 - The local edition answers only requests addressed to `localhost` and refuses changes sent by other websites.
 - The database password of the local edition is fixed, because the database has no published port.
-- `/actuator/prometheus` needs no sign-in. It holds no tokens or names, and nginx of the Compose stack does not forward it.
+- `/metrics` needs no sign-in. It holds no tokens or names, and nginx of the Compose stack does not forward it.
 - The Spring BOM is a Gradle platform instead of the `io.spring.dependency-management` plugin, which replaced the Kotlin compiler version inside ktlint.
-- No minimum coverage is enforced.
 - Jib instead of `bootBuildImage` or a Dockerfile, as the coding standards require.
 - GitHub needs no `AccountToken`: nothing is deployed from there. The token lives in the `.env` file next to the Compose stack.
 - GitHub Pages is published only when the variable `BACKEND_URL` is set, because the page is useless without a service.
@@ -179,12 +224,10 @@
 - Goods are dropped only when they were extracted and no market in the system buys them.
 - An optional `@AgentToken` is `null` when the user has no agent, a required one answers 404.
 - Screens reload the ship after every action instead of merging partial responses.
-- No `@Preview` functions: `ScreenshotTest` renders every screen in light, dark and with doubled text.
 - No `shared` module: the UI declares only the fields it shows, the service uses generated models.
 - Access tokens stay in memory. After a page reload the user signs in again through the session of the identity provider.
 - The UI has only a dark theme, because the retro look is built on black. Colours mark states and types, not decoration.
 - The system map uses a square-root scale, otherwise the inner planets cover each other.
-- The UI has no DI framework, one object graph is created in `createServices()`.
 - The service uses the Kotlin version managed by Spring Boot; the UI uses the latest one.
 - The generator has no Jackson 3 support for WebClient, so its own `Serializer` stays on Jackson 2 and is not used. The service reads game responses with Jackson 3.
 - Enum constants keep the full API name (`MODULE_WARP_DRIVE_I`); the generator no longer strips the prefix.
@@ -211,7 +254,6 @@
 
 - Version 2.4.0 is announced on the staging site. Compare again when the official server runs it.
 - Publish: follow `docs/publishing.md` (push, pull request, variables, tag, public packages). Nothing has been pushed yet.
-- A HelmRelease for the homelab cluster does not exist.
 - Register an agent with a real `AccountToken` once. The spec defines `ships` in the response but lists `ship` as required, so the real field name is unconfirmed.
 - Create the Authentik provider in the infra repository: group `spacetraders-user`, `groups` in the access token.
 - First workflow run on GitHub has not been observed yet — check Actions tab after push.

@@ -18,6 +18,7 @@ import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import javax.sql.DataSource
 
 private const val SCHEMA = "game_server"
+private const val CONNECTION_TIMEOUT_MILLIS = 5_000L
 
 private object Documents : Table("game_document") {
     val kind = varchar("kind", 20)
@@ -41,6 +42,7 @@ fun openDatabase(settings: DatabaseSettings): HikariDataSource {
                 password = settings.password
                 schema = SCHEMA
                 maximumPoolSize = 2
+                connectionTimeout = CONNECTION_TIMEOUT_MILLIS
                 addDataSourceProperty("connectTimeout", "2")
                 addDataSourceProperty("socketTimeout", "60")
             },
@@ -58,6 +60,10 @@ class PostgresDocuments(
     source: DataSource,
 ) : DocumentStore {
     private val database = Database.connect(source)
+
+    override suspend fun checkConnection() {
+        inTransaction { exec("SELECT 1") }
+    }
 
     override suspend fun load(): Map<DocumentKey, String> =
         inTransaction { Documents.selectAll().associate { DocumentKey(it[Documents.kind], it[Documents.id]) to it[Documents.content] } }

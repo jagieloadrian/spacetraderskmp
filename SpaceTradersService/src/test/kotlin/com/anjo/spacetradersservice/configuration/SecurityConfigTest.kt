@@ -3,6 +3,7 @@ package com.anjo.spacetradersservice.configuration
 import com.anjo.spacetradersservice.TestcontainersConfiguration
 import com.anjo.spacetradersservice.generated.infrastructure.RequestMethod.GET
 import com.anjo.spacetradersservice.testutils.TestMockServer
+import com.anjo.spacetradersservice.testutils.field
 import com.anjo.spacetradersservice.testutils.mockExternalQuery
 import com.nimbusds.jose.JWSAlgorithm
 import com.nimbusds.jose.JWSHeader
@@ -12,10 +13,9 @@ import com.nimbusds.jose.jwk.RSAKey
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
 import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.SignedJWT
+import io.kotest.matchers.shouldBe
 import io.restassured.RestAssured
 import io.restassured.RestAssured.given
-import org.hamcrest.CoreMatchers.`is`
-import org.hamcrest.CoreMatchers.nullValue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
@@ -81,18 +81,17 @@ class SecurityConfigTest {
             .get("/api/status")
             .then()
             .statusCode(401)
-            .body("errorMessage", `is`("Sign in is required"))
+            .field("message") { it shouldBe "Sign in is required" }
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["/api/status", "/api/fleet", "/api/register", "/api/auth/email", "/actuator/env"])
+    @ValueSource(strings = ["/api/status", "/api/fleet", "/api/register", "/api/fleet/SHIP-1/dock", "/actuator/env"])
     fun `should return 401 when there is no token`(path: String) {
         // when & then
         given()
             .get(path)
             .then()
             .statusCode(401)
-            .body("httpStatusCode", `is`(401))
     }
 
     @Test
@@ -104,7 +103,7 @@ class SecurityConfigTest {
             .get("/api/status")
             .then()
             .statusCode(403)
-            .body("errorMessage", `is`("Role spacetraders-user is required"))
+            .field("message") { it shouldBe "Role spacetraders-user is required" }
     }
 
     @Test
@@ -116,11 +115,11 @@ class SecurityConfigTest {
     @Test
     fun `should reject the preflight request when the origin is unknown`() {
         // when & then
-        preflight("http://evil.example.com").statusCode(403).header("Access-Control-Allow-Origin", nullValue())
+        preflight("http://evil.example.com").statusCode(403).extract().header("Access-Control-Allow-Origin") shouldBe null
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["/actuator/health", "/v3/api-docs"])
+    @ValueSource(strings = ["/health", "/metrics", "/v3/api-docs"])
     fun `should be public when the path holds no user data`(path: String) {
         // when & then
         given().get(path).then().statusCode(200)

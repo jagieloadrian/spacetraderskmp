@@ -24,7 +24,7 @@ class StatusControllerTest {
     lateinit var statusController: StatusController
 
     @Test
-    fun `given status response when getStatus then return properly Status`(): Unit =
+    fun `should return the status when getStatus is called`(): Unit =
         runTest {
             // given
             val stats = DefaultSystemResponseStats(agents = 1, ships = 1, systems = 1, waypoints = 1)

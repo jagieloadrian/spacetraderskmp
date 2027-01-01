@@ -5,6 +5,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
+import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.isSuccess
 import io.ktor.http.parameters
@@ -13,6 +14,9 @@ import io.ktor.util.generateNonceSuspend
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.io.encoding.Base64
+
+private val CLIENT_ERRORS = 400..499
+private val TEMPORARY_ERRORS = setOf(HttpStatusCode.RequestTimeout, HttpStatusCode.TooManyRequests)
 
 @Serializable
 data class PendingSignIn(
@@ -34,6 +38,10 @@ private data class Discovery(
 )
 
 class SignInException(
+    message: String,
+) : Exception(message)
+
+class ProviderUnavailableException(
     message: String,
 ) : Exception(message)
 
@@ -89,16 +97,23 @@ class OidcClient(
                     fields.forEach { (name, value) -> append(name, value) }
                 },
             )
-        if (!response.status.isSuccess()) throw SignInException(tr("The identity provider rejected the sign-in"))
+        if (!response.status.isSuccess()) throw refusal(response.status)
         return response.body()
     }
 
     private suspend fun discover(): Discovery =
         discovery ?: http
             .get("${issuer.trimEnd('/')}/.well-known/openid-configuration")
-            .also { if (!it.status.isSuccess()) throw SignInException(tr("The identity provider is not available")) }
+            .also { if (!it.status.isSuccess()) throw refusal(it.status) }
             .body<Discovery>()
             .also { discovery = it }
+
+    private fun refusal(status: HttpStatusCode) =
+        if (status.value in CLIENT_ERRORS && status !in TEMPORARY_ERRORS) {
+            SignInException(tr("The identity provider rejected the sign-in"))
+        } else {
+            ProviderUnavailableException(tr("The identity provider is not available"))
+        }
 
     private suspend fun challenge(verifier: String): String {
         val digest = Digest("SHA-256")

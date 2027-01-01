@@ -28,9 +28,8 @@ data class Agent(
 
 @Serializable
 data class ApiError(
-    val errorMessage: String,
-    val httpStatusCode: Int,
-    val gameErrorCode: Int? = null,
+    val message: String,
+    val details: List<String> = emptyList(),
 )
 
 @Serializable
@@ -428,3 +427,21 @@ data class AccountTokenState(
 class AccountTokenRequest(
     val token: String,
 )
+
+object FlightMode {
+    const val DRIFT = "DRIFT"
+    const val STEALTH = "STEALTH"
+    const val CRUISE = "CRUISE"
+    const val BURN = "BURN"
+
+    val all = listOf(DRIFT, STEALTH, CRUISE, BURN)
+}
+
+object BotTask {
+    const val CONTRACTS = "CONTRACTS"
+    const val MINING = "MINING"
+    const val SIPHONING = "SIPHONING"
+    const val REFINING = "REFINING"
+    const val TRADING = "TRADING"
+    const val JUMP_TRADING = "JUMP_TRADING"
+}

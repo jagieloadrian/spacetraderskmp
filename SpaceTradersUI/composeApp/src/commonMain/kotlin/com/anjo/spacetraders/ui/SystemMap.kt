@@ -7,6 +7,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -213,20 +214,22 @@ fun SystemMap(
             }
         }
         shown.sortedBy { WaypointKind.of(it.type).isLandmark }.forEach { waypoint ->
-            MapNode(
-                { position(waypoint) },
-                "${readable(waypoint.type)} ${shortSymbol(waypoint.symbol)}",
-                waypoint.symbol == selected,
-                onPoint = {
-                    if (it) {
-                        pointed = waypoint.symbol
-                    } else if (pointed == waypoint.symbol) {
-                        pointed = null
-                    }
-                },
-                onClick = { onSelect(waypoint.symbol) },
-                reach = { WaypointKind.of(waypoint.type).radius.toPx() * scale * camera.view.bodyScale },
-            )
+            key(waypoint.symbol) {
+                MapNode(
+                    { position(waypoint) },
+                    "${readable(waypoint.type)} ${shortSymbol(waypoint.symbol)}",
+                    waypoint.symbol == selected,
+                    onPoint = {
+                        if (it) {
+                            pointed = waypoint.symbol
+                        } else if (pointed == waypoint.symbol) {
+                            pointed = null
+                        }
+                    },
+                    onClick = { onSelect(waypoint.symbol) },
+                    reach = { WaypointKind.of(waypoint.type).radius.toPx() * scale * camera.view.bodyScale },
+                )
+            }
         }
         shown.firstOrNull { it.symbol == pointed }?.let { waypoint ->
             Callout({ position(waypoint) }, size) {

@@ -1,5 +1,17 @@
 package com.anjo.spacetradersserver
 
+import com.anjo.spacetradersserver.model.Agent
+import com.anjo.spacetradersserver.model.Construction
+import com.anjo.spacetradersserver.model.Contract
+import com.anjo.spacetradersserver.model.Faction
+import com.anjo.spacetradersserver.model.JumpGate
+import com.anjo.spacetradersserver.model.MarketTransaction
+import com.anjo.spacetradersserver.model.Ship
+import com.anjo.spacetradersserver.model.ShipyardTransaction
+import com.anjo.spacetradersserver.model.StarSystem
+import com.anjo.spacetradersserver.model.Survey
+import com.anjo.spacetradersserver.model.TradeType
+import com.anjo.spacetradersserver.model.Waypoint
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -51,7 +63,7 @@ data class WaypointRecord(
 @Serializable
 data class GoodState(
     val symbol: String,
-    val type: String,
+    val type: TradeType,
     val quality: Double,
     val supply: Double,
     val updatedAt: Instant,
@@ -103,6 +115,8 @@ data class DocumentKey(
 )
 
 interface DocumentStore {
+    suspend fun checkConnection()
+
     suspend fun load(): Map<DocumentKey, String>
 
     suspend fun save(
@@ -119,27 +133,40 @@ class World(
 ) {
     private val mutex = Mutex()
     private val documents = LinkedHashMap<DocumentKey, Any>()
+    private var isCurrent = false
 
-    suspend fun start() =
-        mutex.withLock {
-            store.load().forEach { (key, json) ->
-                documents[key] = gameJson.decodeFromString(Kinds.all.getValue(key.kind).serializer, json)
-            }
-        }
+    suspend fun start() = mutex.withLock { load() }
+
+    private suspend fun load() {
+        val stored = store.load().mapValues { (key, json) -> gameJson.decodeFromString(Kinds.all.getValue(key.kind).serializer, json) }
+        documents.clear()
+        documents.putAll(stored)
+        isCurrent = true
+    }
+
+    suspend fun checkStore() = store.checkConnection()
 
     suspend fun <R> play(block: Turn.() -> R): R =
         mutex.withLock {
-            val turn = Turn(documents, Instant.fromEpochMilliseconds(clock.now().toEpochMilliseconds()), settings, random)
-            turn.resetWhenDue()
-            val result = turn.block()
-            val changed = turn.changes.filterValues { it != null }.mapValues { (key, value) -> encode(key, checkNotNull(value)) }
-            val removed = turn.changes.filterValues { it == null }.keys
-            withContext(NonCancellable) {
-                if (turn.changes.isNotEmpty()) store.save(changed, removed)
-                turn.changes.forEach { (key, value) -> if (value == null) documents.remove(key) else documents[key] = value }
-            }
-            result
+            if (!isCurrent) load()
+            commit(nextTurn().apply { resetWhenDue() })
+            val turn = nextTurn()
+            turn.block().also { commit(turn) }
         }
+
+    private fun nextTurn() = Turn(documents, Instant.fromEpochMilliseconds(clock.now().toEpochMilliseconds()), settings, random)
+
+    private suspend fun commit(turn: Turn) {
+        if (turn.changes.isEmpty()) return
+        val changed = turn.changes.filterValues { it != null }.mapValues { (key, value) -> encode(key, checkNotNull(value)) }
+        val removed = turn.changes.filterValues { it == null }.keys
+        withContext(NonCancellable) {
+            isCurrent = false
+            store.save(changed, removed)
+            turn.changes.forEach { (key, value) -> if (value == null) documents.remove(key) else documents[key] = value }
+            isCurrent = true
+        }
+    }
 
     @Suppress("UNCHECKED_CAST")
     private fun encode(

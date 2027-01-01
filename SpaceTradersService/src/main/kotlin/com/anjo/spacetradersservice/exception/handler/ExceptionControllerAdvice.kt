@@ -1,76 +1,94 @@
 package com.anjo.spacetradersservice.exception.handler
 
 import com.anjo.spacetradersservice.exception.AgentAlreadyRegisteredException
+import com.anjo.spacetradersservice.exception.GameResetException
 import com.anjo.spacetradersservice.exception.MissingAccountTokenException
 import com.anjo.spacetradersservice.exception.NoActiveAgentException
-import com.anjo.spacetradersservice.exception.NonSpaceTraderValidException
 import com.anjo.spacetradersservice.exception.NonValidActionException
-import com.anjo.spacetradersservice.exception.parseGameError
+import com.anjo.spacetradersservice.exception.SpaceTraderException
+import com.anjo.spacetradersservice.exception.TokenNotSavedException
+import com.anjo.spacetradersservice.exception.UnreadableTokenException
+import com.anjo.spacetradersservice.exception.gameMessageOf
+import com.anjo.spacetradersservice.model.dto.ErrorBody
+import io.github.oshai.kotlinlogging.KotlinLogging
 import io.netty.handler.timeout.ReadTimeoutException
+import kotlinx.coroutines.CancellationException
+import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.dao.OptimisticLockingFailureException
 import org.springframework.http.HttpStatus
+import org.springframework.http.HttpStatusCode
 import org.springframework.http.ResponseEntity
-import org.springframework.web.bind.annotation.ControllerAdvice
 import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.bind.support.WebExchangeBindException
 import org.springframework.web.reactive.function.client.WebClientRequestException
 import org.springframework.web.reactive.function.client.WebClientResponseException
+import org.springframework.web.server.ResponseStatusException
 import tools.jackson.databind.ObjectMapper
 
-@ControllerAdvice
+private val logger = KotlinLogging.logger {}
+
+@RestControllerAdvice
 class ExceptionControllerAdvice(
     private val objectMapper: ObjectMapper,
 ) {
-    @ExceptionHandler(NonSpaceTraderValidException::class)
-    suspend fun handleNonValidException(nonValidExc: NonSpaceTraderValidException): ResponseEntity<ErrorMessageModel> {
-        val errorResponse = ErrorMessageModel(nonValidExc.message ?: "", HttpStatus.BAD_REQUEST.value())
-        return ResponseEntity(errorResponse, HttpStatus.BAD_REQUEST)
-    }
-
-    @ExceptionHandler(NonValidActionException::class)
-    suspend fun handleNonValidActionException(nonValidExc: NonValidActionException): ResponseEntity<ErrorMessageModel> {
-        val errorResponse = ErrorMessageModel(nonValidExc.message ?: "", HttpStatus.BAD_REQUEST.value())
-        return ResponseEntity(errorResponse, HttpStatus.BAD_REQUEST)
-    }
-
-    @ExceptionHandler(NoActiveAgentException::class)
-    suspend fun handleNoActiveAgent(notFoundExc: NoActiveAgentException): ResponseEntity<ErrorMessageModel> {
-        val errorResponse = ErrorMessageModel(notFoundExc.message ?: "", HttpStatus.NOT_FOUND.value())
-        return ResponseEntity(errorResponse, HttpStatus.NOT_FOUND)
-    }
-
-    @ExceptionHandler(MissingAccountTokenException::class)
-    suspend fun handleMissingAccountToken(missingToken: MissingAccountTokenException): ResponseEntity<ErrorMessageModel> {
-        val errorResponse = ErrorMessageModel(missingToken.message ?: "", HttpStatus.SERVICE_UNAVAILABLE.value())
-        return ResponseEntity(errorResponse, HttpStatus.SERVICE_UNAVAILABLE)
-    }
-
-    @ExceptionHandler(AgentAlreadyRegisteredException::class)
-    suspend fun handleAlreadyRegistered(registeredExc: AgentAlreadyRegisteredException): ResponseEntity<ErrorMessageModel> {
-        val errorResponse = ErrorMessageModel(registeredExc.message ?: "", HttpStatus.CONFLICT.value())
-        return ResponseEntity(errorResponse, HttpStatus.CONFLICT)
+    @ExceptionHandler(SpaceTraderException::class)
+    suspend fun handleRefusal(refusal: SpaceTraderException): ResponseEntity<ErrorBody> {
+        val status =
+            when (refusal) {
+                is NonValidActionException -> HttpStatus.BAD_REQUEST
+                is NoActiveAgentException -> HttpStatus.NOT_FOUND
+                is AgentAlreadyRegisteredException -> HttpStatus.CONFLICT
+                is GameResetException, is MissingAccountTokenException -> HttpStatus.SERVICE_UNAVAILABLE
+                is TokenNotSavedException, is UnreadableTokenException -> HttpStatus.INTERNAL_SERVER_ERROR
+            }
+        return answer(status, refusal.message.orEmpty())
     }
 
     @ExceptionHandler(WebClientRequestException::class)
-    suspend fun handleGameUnavailable(requestExc: WebClientRequestException): ResponseEntity<ErrorMessageModel> {
-        val status = if (requestExc.cause is ReadTimeoutException) HttpStatus.GATEWAY_TIMEOUT else HttpStatus.BAD_GATEWAY
-        return ResponseEntity(ErrorMessageModel("The game API is not available", status.value()), status)
-    }
+    suspend fun handleGameUnavailable(failure: WebClientRequestException): ResponseEntity<ErrorBody> =
+        answer(
+            if (failure.cause is ReadTimeoutException) HttpStatus.GATEWAY_TIMEOUT else HttpStatus.BAD_GATEWAY,
+            "The game API is not available",
+        )
 
     @ExceptionHandler(WebClientResponseException::class)
-    suspend fun handleGameError(gameExc: WebClientResponseException): ResponseEntity<ErrorMessageModel> {
-        val error = parseGameError(gameExc, objectMapper)
-        val status = if (gameExc.statusCode == HttpStatus.UNAUTHORIZED) HttpStatus.BAD_GATEWAY else gameExc.statusCode
-        val errorResponse =
-            ErrorMessageModel(
-                errorMessage = error.message,
-                httpStatusCode = status.value(),
-                gameErrorCode = error.code,
-            )
-        return ResponseEntity(errorResponse, status)
+    suspend fun handleGameError(response: WebClientResponseException): ResponseEntity<ErrorBody> {
+        if (!response.statusCode.isError) return answer(HttpStatus.BAD_GATEWAY, "The game API is not available")
+        val status = if (response.statusCode == HttpStatus.UNAUTHORIZED) HttpStatus.BAD_GATEWAY else response.statusCode
+        return answer(status, gameMessageOf(response, objectMapper))
     }
+
+    @ExceptionHandler(WebExchangeBindException::class)
+    suspend fun handleInvalidInput(invalid: WebExchangeBindException): ResponseEntity<ErrorBody> =
+        answer(HttpStatus.BAD_REQUEST, "The request is not valid", invalid.fieldErrors.map { "${it.field} ${it.defaultMessage}" })
+
+    @ExceptionHandler(ResponseStatusException::class)
+    suspend fun handleUnknownRequest(failure: ResponseStatusException): ResponseEntity<ErrorBody> =
+        answer(
+            failure.statusCode,
+            when (failure.statusCode) {
+                HttpStatus.NOT_FOUND -> "This address does not exist"
+                HttpStatus.BAD_REQUEST -> "The request is not valid"
+                else -> "The request is not supported"
+            },
+        )
+
+    @ExceptionHandler(OptimisticLockingFailureException::class, DataIntegrityViolationException::class)
+    suspend fun handleConflict(): ResponseEntity<ErrorBody> = answer(HttpStatus.CONFLICT, "Something else changed the data, try again")
+
+    @ExceptionHandler(Exception::class)
+    suspend fun handleUnexpected(failure: Exception): ResponseEntity<ErrorBody> {
+        if (failure is CancellationException) throw failure
+        logger.error(failure) { "The request failed" }
+        return answer(HttpStatus.INTERNAL_SERVER_ERROR, "The service failed to handle the request")
+    }
+
+    private fun answer(
+        status: HttpStatusCode,
+        message: String,
+        details: List<String> = emptyList(),
+    ): ResponseEntity<ErrorBody> = ResponseEntity.status(status).body(ErrorBody(titleOf(status), message, details))
 }
 
-data class ErrorMessageModel(
-    val errorMessage: String,
-    val httpStatusCode: Int,
-    val gameErrorCode: Int? = null,
-)
+fun titleOf(status: HttpStatusCode): String = HttpStatus.resolve(status.value())?.reasonPhrase ?: "Error ${status.value()}"

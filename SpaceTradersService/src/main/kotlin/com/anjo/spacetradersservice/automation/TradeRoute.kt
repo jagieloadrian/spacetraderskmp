@@ -42,6 +42,7 @@ fun bestRoute(
 
     fun toll(route: TradeRoute) = trip(here, route.from).toll + trip(route.from, route.to).toll
     return prices
+        .filter { !isEquipment(it.tradeSymbol) }
         .groupBy { it.tradeSymbol }
         .values
         .flatMap { offers -> offers.flatMap { source -> offers.mapNotNull { target -> route(source, target, capacity, budget) } } }

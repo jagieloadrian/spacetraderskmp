@@ -27,13 +27,17 @@ import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,17 +67,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import org.jetbrains.compose.resources.painterResource
 import spacetradersui.composeapp.generated.resources.Res
 import spacetradersui.composeapp.generated.resources.ic_back
+import spacetradersui.composeapp.generated.resources.ic_check
 import spacetradersui.composeapp.generated.resources.ic_next
 import spacetradersui.composeapp.generated.resources.ic_refresh
 
@@ -84,8 +96,10 @@ private val ROW_HEIGHT = 48.dp
 private const val LARGE_TEXT = 1.5f
 private val BAR_HEIGHT = 8.dp
 private val BAR_CELL = 12.dp
-private const val BAR_MILLIS = 700
+private const val BAR_MILLIS = 300
+const val BAR_ALPHA = 0.55f
 private val STATUS_DOT = 10.dp
+private val SMALLEST_TITLE = 14.sp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,13 +120,13 @@ fun GameScreen(
         topBar = {
             Column {
                 TopAppBar(
-                    title = { Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium) },
+                    title = { ScreenTitle(title) },
                     navigationIcon = {
                         if (onBack != null) {
                             IconButton(onClick = onBack) { Icon(painterResource(Res.drawable.ic_back), tr("Back")) }
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Black.copy(alpha = 0.55f)),
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = BAR_ALPHA)),
                     actions = {
                         LanguageMenu()
                         IconButton(onClick = onRefresh) { Icon(painterResource(Res.drawable.ic_refresh), tr("Refresh")) }
@@ -136,6 +150,38 @@ fun GameScreen(
 }
 
 @Composable
+private fun ScreenTitle(title: String) {
+    val style = MaterialTheme.typography.headlineMedium
+    Text(
+        title,
+        Modifier.semantics { heading() },
+        style = style,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(SMALLEST_TITLE, style.fontSize),
+    )
+}
+
+@Composable
+fun ChoiceChip(
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+) {
+    FilterChip(
+        selected = isSelected,
+        onClick = onClick,
+        label = { Text(label) },
+        leadingIcon =
+            if (isSelected) {
+                { Icon(painterResource(Res.drawable.ic_check), contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) }
+            } else {
+                null
+            },
+    )
+}
+
+@Composable
 fun LanguageMenu() {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -154,6 +200,11 @@ fun LanguageMenu() {
             DropdownMenuItem(
                 { Text(tr("Animations")) },
                 onClick = { chooseEffects(!effectsOn) },
+                modifier =
+                    Modifier.semantics {
+                        role = Role.Switch
+                        toggleableState = ToggleableState(effectsOn)
+                    },
                 trailingIcon = { Switch(effectsOn, onCheckedChange = null) },
             )
         }
@@ -372,6 +423,16 @@ fun UnitsDialog(
 ) {
     var text by remember { mutableStateOf(max.toString()) }
     var error by remember { mutableStateOf<String?>(null) }
+
+    fun submit() {
+        val units = text.trim().toIntOrNull()?.takeIf { it in 1..max }
+        if (units == null) {
+            error = tr("Enter a number from 1 to {0}", max)
+        } else {
+            onDismiss()
+            onConfirm(units)
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -383,21 +444,12 @@ fun UnitsDialog(
                 isError = error != null,
                 supportingText = { Text(error ?: tr("From 1 to {0}{1}", max, hint)) },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
             )
         },
         confirmButton = {
-            Button(
-                onClick = {
-                    val units = text.trim().toIntOrNull()?.takeIf { it in 1..max }
-                    if (units == null) {
-                        error = tr("Enter a number from 1 to {0}", max)
-                    } else {
-                        onDismiss()
-                        onConfirm(units)
-                    }
-                },
-            ) { Text(confirmLabel) }
+            Button(onClick = ::submit) { Text(confirmLabel) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
@@ -460,6 +512,14 @@ fun SymbolDialog(
 ) {
     var symbol by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
+
+    fun submit() {
+        error = symbol.count { it == '-' } != 2
+        if (!error) {
+            onDismiss()
+            onConfirm(symbol.trim().uppercase())
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -469,20 +529,16 @@ fun SymbolDialog(
                 onValueChange = { symbol = it },
                 label = { Text(label) },
                 isError = error,
-                supportingText = { Text(tr("For example X1-UA6-AB1C")) },
+                supportingText = {
+                    Text(if (error) tr("Use three parts with hyphens, for example X1-UA6-AB1C") else tr("For example X1-UA6-AB1C"))
+                },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
             )
         },
         confirmButton = {
-            Button(
-                onClick = {
-                    error = symbol.count { it == '-' } != 2
-                    if (!error) {
-                        onDismiss()
-                        onConfirm(symbol.trim().uppercase())
-                    }
-                },
-            ) { Text(confirmLabel) }
+            Button(onClick = ::submit) { Text(confirmLabel) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )

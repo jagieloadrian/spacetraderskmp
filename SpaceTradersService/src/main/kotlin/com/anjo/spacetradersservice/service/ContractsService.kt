@@ -1,5 +1,7 @@
 package com.anjo.spacetradersservice.service
 
+import com.anjo.spacetradersservice.automation.ShipOperations
+import com.anjo.spacetradersservice.automation.openDelivery
 import com.anjo.spacetradersservice.generated.apis.ContractsApi
 import com.anjo.spacetradersservice.generated.models.Contract
 import com.anjo.spacetradersservice.generated.models.ContractsResponse
@@ -12,6 +14,7 @@ import org.springframework.stereotype.Service
 @Service
 class ContractsService(
     private val contractsApi: ContractsApi,
+    private val operations: ShipOperations,
 ) {
     suspend fun getMyContracts(
         token: String,
@@ -21,24 +24,17 @@ class ContractsService(
             .getContracts(prepareToken(token), page, MAX_PAGE_SIZE)
             .awaitSingle()
 
-    suspend fun getMyContract(
-        contractId: String,
-        token: String,
-    ): Contract =
-        contractsApi
-            .getContract(contractId, prepareToken(token))
-            .awaitSingle()
-            .data
-
     suspend fun acceptNewContract(
         contractId: String,
         token: String,
     ): Contract =
-        contractsApi
-            .acceptContract(contractId, prepareToken(token))
-            .awaitSingle()
-            .data
-            .contract
+        operations.changingContracts(token) {
+            contractsApi
+                .acceptContract(contractId, prepareToken(token))
+                .awaitSingle()
+                .data
+                .contract
+        }
 
     suspend fun deliverCargoForContract(
         contractId: String,
@@ -46,27 +42,31 @@ class ContractsService(
         deliverRequest: DeliverContractRequest,
     ): Contract {
         val delivered =
-            contractsApi
-                .deliverContract(contractId, prepareToken(token), deliverRequest)
-                .awaitSingle()
-                .data
-                .contract
-        return if (shouldFulfilled(delivered)) fulfillContract(contractId, token) else delivered
+            operations.changingContracts(token) {
+                contractsApi
+                    .deliverContract(contractId, prepareToken(token), deliverRequest)
+                    .awaitSingle()
+                    .data
+                    .contract
+            }
+        return if (!delivered.terms.deliver.isNullOrEmpty() &&
+            delivered.openDelivery() == null
+        ) {
+            fulfillContract(contractId, token)
+        } else {
+            delivered
+        }
     }
 
     suspend fun fulfillContract(
         contractId: String,
         token: String,
     ): Contract =
-        contractsApi
-            .fulfillContract(contractId, prepareToken(token))
-            .awaitSingle()
-            .data
-            .contract
-
-    private fun shouldFulfilled(contract: Contract): Boolean =
-        contract.terms.deliver
-            .takeIf { !it.isNullOrEmpty() }
-            ?.all { deliver -> deliver.unitsFulfilled >= deliver.unitsRequired }
-            ?: false
+        operations.changingContracts(token) {
+            contractsApi
+                .fulfillContract(contractId, prepareToken(token))
+                .awaitSingle()
+                .data
+                .contract
+        }
 }

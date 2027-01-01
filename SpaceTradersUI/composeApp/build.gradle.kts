@@ -1,4 +1,5 @@
 import com.codingfeline.buildkonfig.compiler.FieldSpec.Type.STRING
+import kotlinx.kover.gradle.plugin.dsl.CoverageUnit
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.targets.js.webpack.KotlinWebpackConfig
@@ -9,6 +10,7 @@ plugins {
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.buildkonfig)
+    alias(libs.plugins.koinCompiler)
     alias(libs.plugins.kover)
     alias(libs.plugins.ktlint)
 }
@@ -34,7 +36,8 @@ kotlin {
 
     jvmToolchain(21)
 
-    jvm("desktop")
+    val desktop = jvm("desktop")
+    desktop.compilations.matching { it.name == "dev" }.all { desktop.compilations.getByName("test").associateWith(this) }
 
     compilerOptions {
         allWarningsAsErrors = true
@@ -55,6 +58,8 @@ kotlin {
             implementation(libs.compose.ui)
             implementation(libs.compose.components.resources)
             implementation(libs.compose.uiToolingPreview)
+            implementation(libs.koin.annotations)
+            implementation(libs.koin.compose.viewmodel)
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.contentNegotiation)
             implementation(libs.ktor.serialization.json)
@@ -91,8 +96,13 @@ kover {
     reports {
         filters {
             excludes {
+                annotatedBy("kotlinx.serialization.Serializable")
                 packages("spacetradersui.composeapp.generated.resources")
             }
+        }
+        verify {
+            rule("lines") { minBound(80, CoverageUnit.LINE) }
+            rule("branches") { minBound(75, CoverageUnit.BRANCH) }
         }
     }
 }
@@ -124,6 +134,9 @@ compose.desktop {
             modules("java.instrument", "java.management", "java.prefs", "jdk.httpserver", "jdk.unsupported")
             packageName = "SpaceTradersKMP"
             packageVersion = providers.gradleProperty("appVersion").get()
+            linux { iconFile = file("src/desktopMain/composeResources/drawable/app_icon.png") }
+            windows { iconFile = file("icons/icon.ico") }
+            macOS { iconFile = file("icons/icon.icns") }
         }
     }
 }

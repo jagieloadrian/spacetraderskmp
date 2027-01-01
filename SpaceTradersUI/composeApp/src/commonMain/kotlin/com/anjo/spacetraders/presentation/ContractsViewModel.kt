@@ -10,6 +10,7 @@ import com.anjo.spacetraders.ui.tr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.koin.core.annotation.KoinViewModel
 
 data class ContractsState(
     val contracts: List<Contract>,
@@ -33,6 +34,7 @@ suspend fun GameApi.deliverFrom(
     return deliver(contract.id, ShipCargoRequest(ship.symbol, delivery.tradeSymbol, units))
 }
 
+@KoinViewModel
 class ContractsViewModel(
     private val api: GameApi,
 ) : GameViewModel() {
@@ -40,7 +42,9 @@ class ContractsViewModel(
 
     val state: StateFlow<Loadable<ContractsState>> = mutableState.asStateFlow()
 
-    fun refresh() = load(mutableState, ::fetch)
+    fun refresh() = load(mutableState, fetch = ::fetch)
+
+    fun poll() = load(mutableState, isQuiet = true, ::fetch)
 
     fun accept(contract: Contract) =
         perform {

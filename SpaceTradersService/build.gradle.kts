@@ -1,5 +1,6 @@
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
+import kotlinx.kover.gradle.plugin.dsl.CoverageUnit
 import org.springframework.boot.gradle.plugin.SpringBootPlugin
 import org.springframework.boot.gradle.tasks.run.BootRun
 import java.util.Properties
@@ -38,12 +39,14 @@ dependencies {
     implementation(libs.spring.boot.starter.data.jpa)
     implementation(libs.spring.boot.starter.flyway)
     implementation(libs.spring.boot.starter.oauth2.resource.server)
+    implementation(libs.spring.boot.starter.validation)
     implementation(libs.spring.boot.starter.webclient)
     implementation(libs.spring.boot.starter.webflux)
     implementation(libs.springdoc.webflux.ui)
     implementation(libs.jackson.module.kotlin)
     implementation(libs.jackson2.module.kotlin)
     implementation(libs.jackson2.datatype.jsr310)
+    implementation(libs.kotlin.logging)
     implementation(libs.kotlin.reflect)
     implementation(libs.kotlinx.coroutines.reactor)
     runtimeOnly(libs.flyway.postgresql)
@@ -93,7 +96,8 @@ listOf("jib", "jibDockerBuild").forEach { name ->
 
 kotlin {
     compilerOptions {
-        freeCompilerArgs.addAll("-Xjsr305=strict")
+        allWarningsAsErrors = true
+        freeCompilerArgs.addAll("-Xjsr305=strict", "-Xwarning-level=DEPRECATION:warning")
     }
     jvmToolchain(21)
 }
@@ -111,6 +115,10 @@ kover {
             excludes {
                 packages("com.anjo.spacetradersservice.generated")
             }
+        }
+        verify {
+            rule("lines") { minBound(80, CoverageUnit.LINE) }
+            rule("branches") { minBound(75, CoverageUnit.BRANCH) }
         }
     }
 }
@@ -171,7 +179,7 @@ jib {
         }
         user = "10001"
         ports = listOf("8080")
-        jvmFlags = listOf("-XX:MaxRAMPercentage=75")
+        jvmFlags = listOf("-XX:MaxRAMPercentage=75", "-Dkotlin-logging.logStartupMessage=false")
     }
 }
 

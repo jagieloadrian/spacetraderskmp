@@ -1,22 +1,33 @@
 package com.anjo.spacetradersservice.service
 
+import com.anjo.spacetradersservice.automation.SystemAtlas
 import com.anjo.spacetradersservice.exception.AgentAlreadyRegisteredException
+import com.anjo.spacetradersservice.exception.GameResetException
 import com.anjo.spacetradersservice.exception.MissingAccountTokenException
-import com.anjo.spacetradersservice.exception.NonSpaceTraderValidException
+import com.anjo.spacetradersservice.exception.TokenNotSavedException
 import com.anjo.spacetradersservice.generated.apis.GlobalApi
 import com.anjo.spacetradersservice.generated.models.RegisterRequest
 import com.anjo.spacetradersservice.model.dto.RegistrationResult
 import com.anjo.spacetradersservice.model.dto.toResult
 import com.anjo.spacetradersservice.utils.prepareToken
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.reactor.awaitSingle
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.springframework.core.NestedRuntimeException
 import org.springframework.stereotype.Service
 import org.springframework.web.reactive.function.client.WebClientResponseException
 import java.time.Instant
 import java.time.OffsetDateTime
+import kotlin.time.Duration.Companion.seconds
+
+private val logger = KotlinLogging.logger {}
+
+private const val SAVE_ATTEMPTS = 5
+private val SAVE_WAIT = 2.seconds
 
 @Service
 class RegisterService(
@@ -24,6 +35,8 @@ class RegisterService(
     private val registeredAgentService: RegisteredAgentService,
     private val accountTokenService: AccountTokenService,
     private val agentsService: AgentsService,
+    private val prices: MarketPriceService,
+    private val atlas: SystemAtlas,
 ) {
     private val registration = Mutex()
 
@@ -38,7 +51,7 @@ class RegisterService(
             }
             val nextReset = fetchNextReset()
             if (nextReset.isBefore(Instant.now())) {
-                throw NonSpaceTraderValidException("Non valid resetDate")
+                throw GameResetException("The game is being reset, try again later")
             }
             withContext(NonCancellable) { registerAndSave(accountToken, request, ownerSub, nextReset) }
         }
@@ -64,8 +77,28 @@ class RegisterService(
         nextReset: Instant,
     ): RegistrationResult {
         val registered = globalApi.register(prepareToken(accountToken), request).awaitSingle().data
-        registeredAgentService.save(ownerSub, registered.agent.symbol, registered.token, nextReset)
+        retrying {
+            if (!registeredAgentService.knowsReset(nextReset)) forgetOldUniverse()
+            registeredAgentService.save(ownerSub, registered.agent.symbol, registered.token, nextReset)
+        }
         return registered.toResult()
+    }
+
+    private suspend fun retrying(save: suspend () -> Unit) {
+        repeat(SAVE_ATTEMPTS) { attempt ->
+            try {
+                return save()
+            } catch (e: NestedRuntimeException) {
+                logger.error(e) { "Could not store the token of a new agent, attempt ${attempt + 1} of $SAVE_ATTEMPTS" }
+            }
+            delay(SAVE_WAIT)
+        }
+        throw TokenNotSavedException("The agent was registered, but its token could not be stored. Try again later and choose another name")
+    }
+
+    private suspend fun forgetOldUniverse() {
+        prices.forgetBefore(Instant.now())
+        atlas.clear()
     }
 
     suspend fun fetchNextReset(): Instant =

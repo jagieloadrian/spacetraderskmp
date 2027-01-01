@@ -43,6 +43,20 @@ class GameApiTest {
         }
 
     @Test
+    fun `should name the wrong field when the backend refuses the input`() =
+        runTest {
+            // given
+            val body = """{"error":"Bad Request","message":"The request is not valid","details":["email must be real"]}"""
+            val api = backend.on("GET /api/agents/me", body, HttpStatusCode.BadRequest).services().api
+
+            // when
+            val error = shouldThrow<ApiException> { api.myAgent() }
+
+            // then
+            error.message shouldBe "The request is not valid: email must be real"
+        }
+
+    @Test
     fun `should read empty lists when the backend sends null`() =
         runTest {
             // given

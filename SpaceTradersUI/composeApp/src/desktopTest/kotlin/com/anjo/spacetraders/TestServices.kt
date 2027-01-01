@@ -1,6 +1,8 @@
 package com.anjo.spacetraders
 
 import com.anjo.spacetraders.api.GameApi
+import com.anjo.spacetraders.api.Meta
+import com.anjo.spacetraders.api.Page
 import com.anjo.spacetraders.api.jsonDefaults
 import com.anjo.spacetraders.auth.AuthorizationCallback
 import com.anjo.spacetraders.auth.PendingSignIn
@@ -13,6 +15,7 @@ import io.ktor.client.engine.mock.toByteArray
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.serialization.json.Json
 import java.util.concurrent.CopyOnWriteArrayList
 
 const val STATUS_JSON =
@@ -24,6 +27,11 @@ data class RecordedRequest(
     val query: String,
     val body: String,
     val authorization: String?,
+)
+
+class AppServices(
+    val session: Session,
+    val api: GameApi,
 )
 
 class FakeBackend {
@@ -40,7 +48,7 @@ class FakeBackend {
         route: String,
         status: Int,
         message: String,
-    ) = on(route, """{"errorMessage":"$message","httpStatusCode":$status}""", HttpStatusCode.fromValue(status))
+    ) = on(route, """{"error":"$status","message":"$message","details":[]}""", HttpStatusCode.fromValue(status))
 
     fun services(): AppServices {
         val engine =
@@ -56,7 +64,7 @@ class FakeBackend {
                     )
                 val (status, body) =
                     responses["${request.method.value} $path"]
-                        ?: (HttpStatusCode.NotFound to """{"errorMessage":"No stub for $path","httpStatusCode":404}""")
+                        ?: (HttpStatusCode.NotFound to """{"error":"404","message":"No stub for $path","details":[]}""")
                 respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
             }
         val session = Session(null, UnusedBrowser)
@@ -74,3 +82,10 @@ private object UnusedBrowser : SignInBrowser {
 
     override fun takeReturned() = null
 }
+
+inline fun <reified T> FakeBackend.on(
+    route: String,
+    body: T,
+) = on(route, Json.encodeToString(body))
+
+fun <T> pageOf(vararg items: T) = Page(items.toList(), Meta(items.size, 1, 20))

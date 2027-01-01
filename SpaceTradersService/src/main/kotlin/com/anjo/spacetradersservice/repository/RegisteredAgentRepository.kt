@@ -10,4 +10,6 @@ interface RegisteredAgentRepository : CrudRepository<RegisteredAgent, UUID> {
         ownerSub: String,
         now: Instant,
     ): RegisteredAgent?
+
+    fun existsByResetDate(resetDate: Instant): Boolean
 }

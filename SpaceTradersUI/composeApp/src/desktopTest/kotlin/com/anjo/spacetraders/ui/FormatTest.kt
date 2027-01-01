@@ -18,6 +18,7 @@ import kotlin.time.Duration.Companion.minutes
 class FormatTest {
     @Test
     fun `should group digits when a number is long`() {
+        // when & then
         formatNumber(0) shouldBe "0"
         formatNumber(999) shouldBe "999"
         formatNumber(1_234_567) shouldBe "1\u00A0234\u00A0567"
@@ -26,6 +27,7 @@ class FormatTest {
 
     @Test
     fun `should read like a sentence when a symbol is shown`() {
+        // when & then
         readable("IRON_ORE") shouldBe "Iron ore"
         readable("MOUNT_GAS_SIPHON_II") shouldBe "Mount gas siphon II"
         systemOf("X1-UA6-AB1C") shouldBe "X1-UA6"
@@ -39,7 +41,7 @@ class FormatTest {
         val far = SystemWaypoint("C", "PLANET", -800, 0)
         val projection = MapProjection(listOf(near, middle, far), Size(200f, 200f))
 
-        // then
+        // when & then
         projection.orbits
             .zipWithNext { a, b -> ((b - a) * 100).roundToInt() }
             .toSet()
@@ -52,7 +54,7 @@ class FormatTest {
         // given
         val systems = listOf(StarSystem("A", "RED_STAR", -900, 40, emptyList()), StarSystem("B", "RED_STAR", 700, 90, emptyList()))
 
-        // then
+        // when & then
         galaxyPositions(systems, Size(300f, 200f), 20f) shouldBe mapOf("A" to Offset(20f, 180f), "B" to Offset(280f, 20f))
     }
 
@@ -63,7 +65,7 @@ class FormatTest {
         val moon = SystemWaypoint("B", "MOON", 100, 0, orbits = "A")
         val projection = MapProjection(listOf(planet, moon), Size(200f, 200f))
 
-        // then
+        // when & then
         (projection.position(moon) - projection.position(planet)).getDistance() shouldBeGreaterThan 10f
     }
 
@@ -72,7 +74,7 @@ class FormatTest {
         // given
         val route = Samples.flyingShip.nav.route
 
-        // then
+        // when & then
         route.copy(departureTime = Samples.now - 21.minutes).progress(Samples.now) shouldBe 0.75f
         route.copy(departureTime = null).progress(Samples.now) shouldBe null
         route.copy(departureTime = route.arrival).progress(Samples.now) shouldBe null
@@ -86,9 +88,21 @@ class FormatTest {
         val below = labelPlace(anchor, label, 5f, emptyList())
         val beside = labelPlace(anchor, label, 5f, listOfNotNull(below))
 
-        // then
+        // when & then
         below shouldBe Rect(Offset(90f, 105f), label)
         beside shouldBe Rect(Offset(90f, 85f), label)
         labelPlace(anchor, label, 5f, listOf(Rect(0f, 0f, 200f, 200f))) shouldBe null
+    }
+
+    @Test
+    fun `should put the description below the place when the sides are too narrow`() {
+        // given
+        val phone = Size(360f, 640f)
+        val box = Size(260f, 120f)
+
+        // when & then
+        calloutCorner(Offset(180f, 200f), box, phone, 20f) shouldBe Offset(50f, 220f)
+        calloutCorner(Offset(180f, 600f), box, phone, 20f) shouldBe Offset(50f, 460f)
+        calloutCorner(Offset(40f, 200f), box, phone, 20f) shouldBe Offset(60f, 140f)
     }
 }

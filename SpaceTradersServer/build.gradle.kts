@@ -1,3 +1,5 @@
+import kotlinx.kover.gradle.plugin.dsl.CoverageUnit
+
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
@@ -20,9 +22,12 @@ dependencies {
     implementation(libs.exposed.jdbc)
     implementation(libs.flyway.postgresql)
     implementation(libs.hikari)
+    implementation(libs.kotlin.logging)
     implementation(libs.ktor.server.config.yaml)
+    implementation(libs.ktor.server.content.negotiation)
     implementation(libs.ktor.server.metrics.micrometer)
     implementation(libs.ktor.server.netty)
+    implementation(libs.ktor.server.request.validation)
     implementation(libs.ktor.server.status.pages)
     implementation(libs.logback.classic)
     implementation(libs.micrometer.prometheus)
@@ -53,7 +58,18 @@ application {
 tasks.test {
     dependsOn("downloadSpec")
     useJUnitPlatform()
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
     inputs.file("../docs/reference/SpaceTraders-2.3.0.json")
+}
+
+kover {
+    reports {
+        filters { excludes { annotatedBy("kotlinx.serialization.Serializable") } }
+        verify {
+            rule("lines") { minBound(80, CoverageUnit.LINE) }
+            rule("branches") { minBound(75, CoverageUnit.BRANCH) }
+        }
+    }
 }
 
 ktlint {
@@ -80,6 +96,6 @@ jib {
     container {
         user = "10001"
         ports = listOf("8080")
-        jvmFlags = listOf("-XX:MaxRAMPercentage=75")
+        jvmFlags = listOf("-XX:MaxRAMPercentage=75", "-Dkotlin-logging.logStartupMessage=false")
     }
 }

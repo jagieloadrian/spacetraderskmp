@@ -3,31 +3,39 @@ package com.anjo.spacetradersservice.automation
 import com.anjo.spacetradersservice.model.BotTask
 import com.anjo.spacetradersservice.model.ShipBot
 import com.anjo.spacetradersservice.repository.ShipBotRepository
+import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.DisposableBean
 import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.context.event.EventListener
 import org.springframework.core.NestedRuntimeException
 import org.springframework.stereotype.Service
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
+private val logger = KotlinLogging.logger {}
+
 private const val STATUS_LENGTH = 500
 private val MIN_WAIT = 1.seconds
+private val STOP_TIMEOUT = 5.seconds
+private val RESUME_RETRY_WAIT = 2.seconds
 private val RESET_CHECK_INTERVAL = 5.minutes
 
 @Service
@@ -41,20 +49,13 @@ class BotService(
         val shipSymbol: String,
     )
 
-    private val log = LoggerFactory.getLogger(javaClass)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val lock = Mutex()
     private val jobs = mutableMapOf<Key, Job>()
 
     @EventListener(ApplicationReadyEvent::class)
     fun resume() {
-        scope.launch {
-            lock.withLock {
-                withContext(Dispatchers.IO) { repository.findByActiveTrue() }
-                    .filter { Key(it.ownerSub, it.shipSymbol) !in jobs }
-                    .forEach(::launchBot)
-            }
-        }
+        launchStoredBots()
         scope.launch {
             while (isActive) {
                 try {
@@ -62,7 +63,7 @@ class BotService(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    log.error("Checking for a server reset failed", e)
+                    logger.error(e) { "Checking for a server reset failed" }
                 }
                 delay(RESET_CHECK_INTERVAL)
             }
@@ -76,8 +77,7 @@ class BotService(
         shipSymbol: String,
         task: BotTask,
     ): ShipBot =
-        lock.withLock {
-            jobs.remove(Key(ownerSub, shipSymbol))?.cancelAndJoin()
+        replacing(ownerSub, shipSymbol) {
             val bot =
                 withContext(Dispatchers.IO) {
                     val now = Instant.now()
@@ -97,16 +97,52 @@ class BotService(
     suspend fun stop(
         ownerSub: String,
         shipSymbol: String,
-    ) = lock.withLock {
-        jobs.remove(Key(ownerSub, shipSymbol))?.cancelAndJoin()
+    ) = replacing(ownerSub, shipSymbol) {
         withContext(Dispatchers.IO) {
             repository.findByOwnerSubAndShipSymbol(ownerSub, shipSymbol)?.let { repository.delete(it) }
         }
     }
 
     override fun destroy() {
+        val stopped = CountDownLatch(1)
+        scope.coroutineContext.job.invokeOnCompletion { stopped.countDown() }
         scope.cancel()
+        if (!stopped.await(STOP_TIMEOUT.inWholeSeconds, TimeUnit.SECONDS)) logger.warn { "Some bots did not stop within $STOP_TIMEOUT" }
     }
+
+    private suspend fun <T> replacing(
+        ownerSub: String,
+        shipSymbol: String,
+        change: suspend () -> T,
+    ): T =
+        lock.withLock {
+            withContext(NonCancellable) {
+                jobs.remove(Key(ownerSub, shipSymbol))?.cancelAndJoin()
+                try {
+                    change()
+                } catch (e: NestedRuntimeException) {
+                    launchStoredBots()
+                    throw e
+                }
+            }
+        }
+
+    private fun launchStoredBots() {
+        scope.launch { while (!resumeBots()) delay(RESUME_RETRY_WAIT) }
+    }
+
+    private suspend fun resumeBots(): Boolean =
+        try {
+            lock.withLock {
+                withContext(Dispatchers.IO) { repository.findByActiveTrue() }
+                    .filter { Key(it.ownerSub, it.shipSymbol) !in jobs }
+                    .forEach(::launchBot)
+            }
+            true
+        } catch (e: NestedRuntimeException) {
+            logger.error(e) { "Could not load the bots, trying again" }
+            false
+        }
 
     private fun launchBot(bot: ShipBot) {
         jobs[Key(bot.ownerSub, bot.shipSymbol)] = scope.launch { run(bot) }
@@ -118,7 +154,7 @@ class BotService(
             try {
                 withContext(Dispatchers.IO) { record(bot, step) }
             } catch (e: NestedRuntimeException) {
-                log.error("Could not save the status of ship {}", bot.shipSymbol, e)
+                logger.error(e) { "Could not save the status of ship ${bot.shipSymbol}" }
             }
             delay(step.wait.coerceAtLeast(MIN_WAIT))
         } while (!step.finished)

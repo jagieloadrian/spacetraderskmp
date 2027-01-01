@@ -18,6 +18,8 @@ fun gameError(
 
 private const val INVALID_INPUT = 3001
 
-fun invalidInput(message: String): Nothing = gameError(INVALID_INPUT, message, HttpStatusCode.UnprocessableEntity)
+fun inputError(message: String) = GameException(INVALID_INPUT, message, HttpStatusCode.UnprocessableEntity)
+
+fun invalidInput(message: String): Nothing = throw inputError(message)
 
 fun notFound(what: String): Nothing = gameError(404, "$what was not found", HttpStatusCode.NotFound)

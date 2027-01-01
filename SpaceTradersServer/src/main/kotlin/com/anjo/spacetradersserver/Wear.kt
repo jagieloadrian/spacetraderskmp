@@ -1,5 +1,8 @@
 package com.anjo.spacetradersserver
 
+import com.anjo.spacetradersserver.model.ConditionEvent
+import com.anjo.spacetradersserver.model.Ship
+
 private const val EVENT_CHANCE = 0.05
 private const val MIN_DAMAGE = 0.005
 private const val MAX_DAMAGE = 0.04

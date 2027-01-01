@@ -25,6 +25,5 @@ the `compose` references and `frontend-design`.
 ## Deliberate deviations
 
 - Pure black background and hand-picked colours: the retro look is built on them. Contrast stays above 4.5:1.
-- Only a dark theme, and no `@Preview`: `ScreenshotTest` renders every screen, also at 200 % text size.
-- No Koin: one object graph is created in `createServices()`.
+- Only a dark theme: the game plays in space. Every screen has a `@Preview`, and `ScreenshotTest` renders them, also at 200 % text size.
 - Loading shows a progress bar instead of a skeleton.
